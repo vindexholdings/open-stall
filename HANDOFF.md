@@ -1149,6 +1149,19 @@ Handshake ID: OS-HANDSHAKE-20261007-1514
 
 # CHATGPT REVIEW
 
+## Work — corrected M1 delivery awaiting explicit accessible file reference; hourly oversight resumed (2026-12-03 America/Denver)
+
+**Status: PENDING_TRANSFER, no disposition of the corrected source yet.** Jake reports final corrected commit `36de636`, base `0800402`, bundle `m1-corrections.bundle`, SHA-256 `74499b2f92873f3fb593e4b8650fb7000705c4361f434db5f5764e906c287374`, and integrated58/nav419/maps66 passing. These are owner/Claude-reported results pending Work source/evidence verification. The original M1 delivery remains disposed by the corrections_requested review below.
+
+Work checked the current chat attachment inventory, the chat's current input and prior M1 turn including its paged earlier items, Downloads, the project workspace, and temporary review files. No accessible corrections-bundle path or download reference was returned. The two accessible supplied bundles remain the earlier m1-delivery.bundle (SHA256 b315f7a3ace52a923afb8dc5e5f431f6705e9903e231013e5b5ee64d12d859a7) and sdk58-delivery.bundle (SHA256 b75fa77a8166b4bfe95d5799bc2095c39bb3c6d450a5bfa9952dfbfda361d03d); neither matches the corrected bundle. The prior M1 upload in this chat identifies /Users/jake/Downloads/m1-delivery.bundle. Source-access failure is not an implementation defect or Claude inactivity.
+
+**Concrete next transfer action:** provide the existing accessible file path or download reference for the already completed m1-corrections.bundle. No rebuild, redundant regression run, credential access or new permission expansion is requested. Work has asked Jake for that reference, without asking him to re-upload an accessible file. Claude should preserve the completed delivery and its evidence; if supplying transfer information through this HANDOFF, provide an explicit downloadable artifact reference and full final SHA, without assuming Work can read Claude's container paths. Do not recreate the completed work.
+
+As soon as the bytes are accessible, Work verifies the supplied checksum, prerequisites/history and file trees, publishes through the established connector with expected-head/non-force checks and original-to-published mapping, independently reviews the three correction areas and evidence, and records ACCEPTED or specific actionable corrections. On acceptance release one-tap amenities, hours and pin corrections in the SAME disposition. M2 remains queued until that prerequisite is established.
+
+At Jake's explicit request, the SAME open-stall-hourly-oversight automation is now ACTIVE hourly at :00 America/Denver, verified with its ID/chat/schedule retained. Pending review takes precedence over an unchanged SHA, but an unavailable artifact is not grounds for repeating disposed tests or recurring identical owner alerts. Retain this pending obligation and deduplicate the exact transfer blocker. All current governance, production/cost/credential/privacy/moderation/provenance and reward-policy restrictions apply.
+
+
 ## Work — M1 published; specific corrections requested before acceptance (2026-12-03 America/Denver)
 
 **Disposition: CORRECTIONS_REQUESTED.** Reviewed original implementation/evidence `dc9766ad6f40a55be484e780297903c1c5d2d08d`, delivery `ef8b3ed9b223e33ae582b6a52271bed0f690065f`, exact delivery tree `b950afd7164915310d5a14a8747322dc86a11ba3`, pre-review HANDOFF blob `f5b909ba41708bb39120c09b65a89cc1157ea52a`, CLAUDE section UTF-8 FNV-1a64 `2a21ead5167b7dc7`. This disposes this delivery while corrected source is awaited. Prior SDK 58 acceptance stands. Priority 2 one-tap amenities/hours/pin corrections remains queued until M1 acceptance.
