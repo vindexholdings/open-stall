@@ -101,7 +101,7 @@ function buildAndServe(extraEnv, reuse) {
   if (!existsSync(join(out, 'index.html'))) {
     execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
       cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-      env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, ...extraEnv },
+      env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`, ...extraEnv },
     });
   }
   const server = createServer((req, res) => {

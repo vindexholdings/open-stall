@@ -86,7 +86,7 @@ const reuse = process.env.E2E_FEEDBACK_REUSE_BUILD;
 const out = reuse ?? mkdtempSync(join(tmpdir(), 'open-stall-feedback-'));
 if (!existsSync(join(out, 'index.html'))) {
   execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
-    cwd: join(root, 'apps/mobile'), stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON },
+    cwd: join(root, 'apps/mobile'), stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png` },
   });
 }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.ttf': 'font/ttf' };

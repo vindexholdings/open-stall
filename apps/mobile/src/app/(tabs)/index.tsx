@@ -285,6 +285,8 @@ export default function NearbyScreen() {
     <Screen dense title="Open Stall" subtitle={origin ? undefined : 'Find the nearest usable restroom fast.'}>
       <LocationNotice state={state} onRetry={() => void request()} />
       {!wide ? searchBlock : null}
+      {/* Before a location is known the home shows the quick actions and progress only; with one, they follow the map/list switch below. */}
+      {!wide && !origin ? restBlock : null}
       {origin ? (
         wide ? (
           <View style={styles.wideRow}>

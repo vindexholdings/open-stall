@@ -104,7 +104,7 @@ const out = reuse ?? mkdtempSync(join(tmpdir(), 'open-stall-detail-'));
 if (!existsSync(join(out, 'index.html'))) {
   execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON },
+    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png` },
   });
 }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.ttf': 'font/ttf' };
@@ -210,9 +210,9 @@ try {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.evaluate((k) => { for (const el of document.querySelectorAll('body *')) { const c = getComputedStyle(el); if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) { el.style.fontSize = `${parseFloat(c.fontSize) * k}px`; if (c.lineHeight !== 'normal') el.style.lineHeight = `${parseFloat(c.lineHeight) * k}px`; } } }, 1.6);
     await page.waitForTimeout(300);
-    // The page content (the main region) must not overflow. The tab bar's labels are capped on real devices with maxFontSizeMultiplier;
+    // The page content (the main region) must not overflow. The map's internal tile panes are clipped by the map container (overflow hidden), so only the container itself is measured. The tab bar's labels are capped on real devices with maxFontSizeMultiplier;
     // a browser CSS emulation like this one cannot honor that cap, so the bar is excluded from this measurement.
-    const bigOverflow = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('[role="main"], [role="main"] *')].map((e) => e.getBoundingClientRect().right - window.innerWidth)));
+    const bigOverflow = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('[role="main"], [role="main"] *')].filter((e) => !e.closest('.leaflet-container') || e.classList.contains('leaflet-container')).map((e) => e.getBoundingClientRect().right - window.innerWidth)));
     check(bigOverflow <= 1, 'D3: at 320 px with 1.6x text (emulated) the feature labels wrap and the page content does not scroll sideways', String(bigOverflow));
     await page.screenshot({ path: join(SHOTS, 'narrow-d3-detail-large-text.png'), fullPage: true });
     await ctx.close();
