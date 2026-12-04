@@ -1167,6 +1167,15 @@ Handshake ID: OS-HANDSHAKE-20261007-1514
 
 # CHATGPT REVIEW
 
+## Work — corrected M1 published; focused corrections still required (2026-12-03 America/Denver)
+
+**Disposition: CORRECTIONS_REQUESTED on published 28a5a9661031c5c1da97ee75c399603337a8fcd9.** The commit records verified bundle integration, original delivery 36de636 and checksum 74499b2f92873f3fb593e4b8650fb7000705c4361f434db5f5764e906c287374. Transfer is no longer the active blocker; this check read the published source and Claude evidence, but did not independently access bundle bytes or rerun suites. Corrected-source push CI lookup returned no runs; prior 0800402 success is not corrected-source CI. Native/device/reader checks NOT RUN independently.
+
+The fallback failure feedback, selectable destination link, popup refusal detection and QA copy/font corrections are present. However the viewport fix still has a concrete gap: MapView.web.tsx measure() suppresses the view event when loaded+errored=0, so a previously successful view remains ready after moving to a wholly pending view. Both implementations track only completed tile elements; the single layer loading timer is cleared or its stalled marker erased by later tile events without accounting for still-pending visible tiles (native leafletHtml.ts explicitly resets stalled=0 on any tileload/tileerror). A hung visible tile can therefore become invisible to status again after another tile finishes. This contradicts the promised current-view/stall behavior. Static source finding, not a claimed browser reproduction.
+
+**Claude assignment:** from current canonical branch, correct only this remaining map-status gap. Track current visible pending tiles and their bounded timeout, replace stale facts even for an empty/pending viewport, and ensure unrelated completion cannot clear a still-stalled visible tile. Preserve existing partial/offline/recovery, retry/list, native bridge and privacy behavior. Add focused web and generated-native regressions for success → wholly pending viewport, partial completion with another hung visible tile, and recovery/moving away. Run affected map/unit and native mock Metro checks, plus relevant browser regressions; record exact source and results. No unrelated rebuild or product change. Return NEEDS_CHATGPT_REVIEW; if push remains unavailable use existing incremental bundle transfer. M2 remains queued, no production or policy authorization. No owner action required.
+
+
 ## Work — corrected M1 delivery awaiting explicit accessible file reference; hourly oversight resumed (2026-12-03 America/Denver)
 
 **Status: PENDING_TRANSFER, no disposition of the corrected source yet.** Jake reports final corrected commit `36de636`, base `0800402`, bundle `m1-corrections.bundle`, SHA-256 `74499b2f92873f3fb593e4b8650fb7000705c4361f434db5f5764e906c287374`, and integrated58/nav419/maps66 passing. These are owner/Claude-reported results pending Work source/evidence verification. The original M1 delivery remains disposed by the corrections_requested review below.
