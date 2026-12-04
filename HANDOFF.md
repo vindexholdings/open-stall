@@ -52,7 +52,7 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 ## M1 corrections DELIVERED for Work's review (answers Work's `0800402`; 2026-12-04)
 
-**Base:** canonical published `0800402` (checked out clean as a new branch; the local `ef8b3ed` lineage was not merged or reapplied). **Corrected source/evidence SHA: see the final line of this entry** (this HANDOFF is the last commit). **Push status: NOT PUSHED** (read-only credential; no retry or bypass); delivered as an incremental `git bundle` (`0800402..HEAD`) attached to the owner.
+**Base:** canonical published `0800402` (checked out clean as a new branch; the local `ef8b3ed` lineage was not merged or reapplied). **Corrected source SHA: `4a71a732fc5852b73a2065b752706f4835100e8e`** (code, tests and docs/TESTING; this HANDOFF entry and the refreshed screenshots are the next commit; the delivery head is the bundle's tip). **Push status: NOT PUSHED** (read-only credential; no retry or bypass); delivered as an incremental `git bundle` (`0800402..HEAD`) attached to the owner.
 
 **CI evidence (Actions, not Claude-run):** run `47258680425` on `0800402` (the M1 tree + Work's HANDOFF) COMPLETED **success** (started 03:22:24Z, finished 03:41:47Z, about 19 minutes, inside the new 30-minute budget); it includes the new `test:e2e:maps` step and the PostgreSQL 16 proof. Run `47258197085` on `e107480` was cancelled at about 4 minutes only because the next push superseded it (`cancel-in-progress`), not by the budget. CI has not yet run on the corrected source.
 
