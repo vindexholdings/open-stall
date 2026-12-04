@@ -18,7 +18,7 @@ A native bundle that compiles (`expo export`, or `qa:selftest --metro`) is **not
 |---|---|
 | Android emulator | impossible: no `/dev/kvm`; `dl.google.com` (SDK, system images) unreachable from this network |
 | iOS Simulator | impossible: needs macOS + Xcode |
-| Expo Go for SDK 57 | **unverifiable here**: `api.expo.dev` and `expo.dev` are unreachable, so the Expo Go builds available for SDK 57 (Android APK, iOS App Store build or simulator build) could not be listed. App is on `expo ~57.0.26`. Check path in section 4. Do not assume a physical iPhone can run SDK 57 in the App Store Expo Go until you have seen it open the project. |
+| Expo Go for SDK 58 | **unverifiable here**: `api.expo.dev` and `expo.dev` are unreachable, so the Expo Go builds available for SDK 58 (Android APK, iOS App Store build or simulator build) could not be listed. App is on `expo ~58.0.26` (upgraded from SDK 57 on 2026-11-30; earlier owner device observations were on older SDKs and do not cover this build). The owner reports Expo Go 58 is installed on his iPhone. Check path in section 4. Do not assume a physical iPhone can run SDK 58 in the App Store Expo Go until you have seen it open the project. |
 | Metro + native bundles against the mock | DONE: `npm run qa:selftest -- --metro` starts Metro (offline, Expo Go mode), serves iOS and Android manifests, builds both native bundles (8.0 / 8.6 MB), confirms they carry the mock URL and placeholder key and contain no live Supabase project reference |
 | Browser engines | Chromium, Firefox 157, WebKitGTK 2.52 and the Firefox AT-SPI tree were run (level A/B only) |
 | Orca screen reader | launched, spoke no page content: no pass claimed |
@@ -98,15 +98,15 @@ Offline: stop `qa:mock` (or turn the phone's Wi-Fi off). Server back = start the
 
 ## 4. Jake's shortest paths (pick one; each about 30-45 minutes the first time)
 **(a) Existing Android phone (shortest, also gives TalkBack).**
-1. Check what Expo Go supports: Play Store "Expo Go" > open > its listed SDK must include 57 (or sign in to expo.dev / the Expo Go "Supported SDK" line). If it opens a project and says "incompatible SDK", stop here and use (b) or (c); do not pay for a build.
+1. Check what Expo Go supports: Play Store "Expo Go" > open > its listed SDK must include 58 (or sign in to expo.dev / the Expo Go "Supported SDK" line). If it opens a project and says "incompatible SDK", stop here and use (b) or (c); do not pay for a build.
 2. On the computer: `npm ci`, Terminal 1 `npm run qa:mock`, Terminal 2 `npm run qa:app -- --target lan --android`. On the phone (same Wi-Fi) open Expo Go and scan the QR code shown in Terminal 2 (or type the `exp://<ip>:8081` URL).
 3. Run the journeys (section 5), then the TalkBack checklist (section 6). Fill in section 8.
 
 **(b) Mac with Xcode + one iOS runtime (simulator; gives Accessibility Inspector and large text, NOT VoiceOver speech on a real device).**
 1. Xcode, Settings > Components > install one iOS runtime. `npm ci`; Terminal 1 `npm run qa:mock`.
-2. Terminal 2 `npm run qa:app -- --target ios-simulator --ios` (the script already runs Expo Go mode; `--ios` opens the simulator and installs Expo Go for SDK 57 itself if the CLI can reach it). If the CLI cannot install a matching Expo Go, that is the answer to the SDK 57 question: record it in section 8.
+2. Terminal 2 `npm run qa:app -- --target ios-simulator --ios` (the script already runs Expo Go mode; `--ios` opens the simulator and installs Expo Go for SDK 58 itself if the CLI can reach it). If the CLI cannot install a matching Expo Go, that is the answer to the SDK 58 question: record it in section 8.
 3. Run journeys 1-5. Large text: Simulator Settings > Accessibility > Display & Text Size > Larger Text, or Xcode Environment Overrides (the slider icon) > Dynamic Type. Accessibility Inspector (Xcode > Open Developer Tool) audits labels and traits on the running app. VoiceOver in the simulator is allowed but is not a substitute for a device pass: record as "simulator".
-A physical iPhone: only if the App Store Expo Go opens an SDK 57 project (see (a) step 1); otherwise it cannot run this app without a paid developer membership, which is not authorized.
+A physical iPhone: only if the App Store Expo Go opens an SDK 58 project (see (a) step 1); otherwise it cannot run this app without a paid developer membership, which is not authorized.
 
 **(c) Android Studio AVD (only if no Android phone).** Android Studio > Device Manager > create a Pixel with a recent Google Play image (the Play image supports TalkBack and Expo Go install); `npm run qa:app -- --target android-emulator --android`. Same journeys. Emulator Extended controls > Location sets GPS; Settings > Accessibility > Font size / Display size for large text; rotation with the toolbar buttons.
 
@@ -132,7 +132,7 @@ Claude ran levels A and B only (plus Metro/bundle verification). C, D and E are 
 ```
 Date / tester:
 Path used (a/b/c) / device model / OS version / Expo Go version / SDK shown:
-Expo Go opened the SDK 57 project? yes/no (if no: exact message)
+Expo Go opened the SDK 58 project? yes/no (if no: exact message)
 Journey 1 PASS/FAIL notes:   Journey 2:   Journey 3:   Journey 4:   Journey 5:
 Large text / safe areas / rotation / keyboard / tab behavior / WebView map:
 GPS: denied / approximate / stale / inaccurate / good:

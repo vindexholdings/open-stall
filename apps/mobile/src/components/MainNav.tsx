@@ -27,6 +27,8 @@ export function MainNav({ state, descriptors, navigation }: MainNavProps) {
     .map((route, i) => ({ route, focused: state.index === i, options: descriptors[route.key]?.options ?? {} }))
     .filter((x) => x.options.href !== null && HREF[x.route.name] !== undefined);
   const isWeb = Platform.OS === 'web';
+  // Items are keyed by route NAME, not route.key: since Expo SDK 58 the navigator can issue a new key for a tab the first time it is
+  // visited, which remounted the activated link and dropped keyboard focus (found by the integrated suite). Names are unique and stable.
   return (
     <View
       {...(isWeb ? { role: 'navigation', 'aria-label': 'Main' } : { accessibilityRole: 'tablist' })}
@@ -44,12 +46,12 @@ export function MainNav({ state, descriptors, navigation }: MainNavProps) {
           </>
         );
         return isWeb ? (
-          <NavLink key={route.key} href={HREF[route.name]!} spoken={spoken} current={focused} style={styles.item}>
+          <NavLink key={route.name} href={HREF[route.name]!} spoken={spoken} current={focused} style={styles.item}>
             {content}
           </NavLink>
         ) : (
           <Pressable
-            key={route.key}
+            key={route.name}
             accessibilityRole="tab"
             accessibilityLabel={spoken}
             accessibilityState={{ selected: focused }}

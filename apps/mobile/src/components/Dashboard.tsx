@@ -1,7 +1,7 @@
 import type { VerificationBadge as Badge } from '@open-stall/domain';
 import { colors, radii, shadows, spacing, tiles, touchTarget, typography, type TileTone } from '@open-stall/ui';
 import type { Ref } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { VerificationBadge } from './VerificationBadge';
 import { enterActivates, useFocusStyle } from './focus';
@@ -137,7 +137,7 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
 export function SearchBar({ value, onChange, activeFilters, onOpenFilters, buttonRef }: {
   value: string; onChange: (next: string) => void; activeFilters: number; onOpenFilters: () => void;
   /** The Filters button, so focus can return to it when the filter sheet closes (native screen readers). */
-  buttonRef?: Ref<View>;
+  buttonRef?: Ref<HostInstance>;
 }) {
   const inputFocus = useFocusStyle();
   const btnFocus = useFocusStyle();

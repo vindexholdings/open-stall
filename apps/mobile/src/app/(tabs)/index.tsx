@@ -19,7 +19,7 @@ import { colors, layout, layoutFor, radii, spacing, touchTarget, typography } fr
 import { getDiscoverySession, saveDiscoverySession, type ResultsView } from '../../state/discoverySession';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { AccessibilityInfo, findNodeHandle, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance, type ViewStyle } from 'react-native';
 import { usePreferences } from '../../account/preferences';
 import { NearestCard, QuickActions, SearchBar, type QuickAction } from '../../components/Dashboard';
 import { ProgressCard } from '../../components/Progress';
@@ -98,7 +98,7 @@ export default function NearbyScreen() {
     setQueryState(next);
   }, []);
   const [filtersOpen, setFiltersOpenState] = useState(false);
-  const filterButton = useRef<View>(null);
+  const filterButton = useRef<HostInstance>(null);
   // Leaving this screen (a link, the browser or system Back) closes the filter dialog and discards its draft, so it can never be left
   // open over another screen.
   useFocusEffect(useCallback(() => () => setFiltersOpenState(false), []));

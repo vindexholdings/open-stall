@@ -112,6 +112,8 @@ let failures = 0;
 let passed = 0;
 const external = [];
 const check = (ok, name, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : `  ${detail}`}`); if (ok) passed++; else failures++; };
+// SDK 58: expo-router commits the browser URL a moment AFTER the screen renders (about one frame), so an assertion that reads the URL right after click() raced it. Read it only once it has stopped changing (bounded; the assertions still compare the final URL).
+const urlSettled = async (p, quietMs = 150, maxMs = 4000) => { const t0 = Date.now(); let last = p.url(); let since = Date.now(); while (Date.now() - t0 < maxMs) { await p.waitForTimeout(25); const u = p.url(); if (u !== last) { last = u; since = Date.now(); } else if (Date.now() - since >= quietMs) break; } return p.url(); };
 const info = (msg) => console.log(`INFO ${msg}`);
 const browser = await chromium.launch({ executablePath: findChrome(), args: ['--no-sandbox', '--disable-gpu', '--no-proxy-server'] });
 const VIEWS = {
@@ -209,7 +211,7 @@ try {
     await page.getByRole('button', { name: 'Apply filters' }).click();
     check(await text(page, '2 restrooms nearby, filtered'), 'journey: the Verified-only filter narrows the list');
     await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
-    check(await text(page, 'Community rating 4.5 / 5 (12 ratings)') && page.url().includes('/location/'), 'journey: a result opens its detail page', `${page.url()} ${(await page.locator('body').innerText()).slice(0, 300).replace(/\n/g, ' | ')}`);
+    check(await text(page, 'Community rating 4.5 / 5 (12 ratings)') && (await urlSettled(page)).includes('/location/'), 'journey: a result opens its detail page', `${(await urlSettled(page))} ${(await page.locator('body').innerText()).slice(0, 300).replace(/\n/g, ' | ')}`);
     await page.goBack();
     check(await text(page, '2 restrooms nearby, filtered') && (await page.getByRole('button', { name: 'Remove filter: Verified only' }).count()) === 1, 'journey: going back keeps the results and the active filter');
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Favorites' }).click();
@@ -217,7 +219,7 @@ try {
     await button(page, 'Sign in or create account').click();
     await fill(page, 'Email', USER.email); await fill(page, 'Password', GOOD_PW);
     await button(page, 'Sign in').click();
-    check(await text(page, 'No favorites yet.') && new URL(page.url()).pathname === '/favorites', 'journey: signing in returns to Favorites, unlocked');
+    check(await text(page, 'No favorites yet.') && new URL((await urlSettled(page))).pathname === '/favorites', 'journey: signing in returns to Favorites, unlocked');
     await page.getByRole('link', { name: 'Nearby restrooms' }).click();
     check(await text(page, '2 restrooms nearby, filtered'), 'journey: the Nearby tab still has its results and filter after the detour');
     await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
@@ -339,7 +341,7 @@ try {
     info(`focus after opening a result with Enter: ${JSON.stringify(where)}`);
     const hiddenFocusable = await page.evaluate(() => [...document.querySelectorAll('a[href], button, input, textarea, select, [tabindex], [role="button"], [role="link"], [role="radio"], [role="checkbox"]')].filter((el) => el.closest('[aria-hidden="true"]') && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.hasAttribute('inert')).map((el) => (el.getAttribute('aria-label') || el.textContent).trim().slice(0, 30)));
     check(hiddenFocusable.length === 0, 'keyboard: after client-side navigation nothing stays focusable inside an inactive (aria-hidden) screen', JSON.stringify(hiddenFocusable.slice(0, 3)));
-    const urlNow = new URL(page.url()).pathname;
+    const urlNow = new URL((await urlSettled(page))).pathname;
     check(urlNow.startsWith('/location/'), 'keyboard: Enter on a result card opens its detail page', urlNow);
     check(where.inMain && where.tag === 'H1', 'keyboard: after opening a result, focus moves to the new page heading (not left in the hidden list)', JSON.stringify(where));
     await ctx.close();

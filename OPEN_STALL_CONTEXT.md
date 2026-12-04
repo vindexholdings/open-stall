@@ -108,7 +108,7 @@ Dates below use Denver where supported; sequence is more reliable than inconsist
 
 ### Phase 0 and Phase 1
 
-Foundation and discovery are built: Expo SDK 57/TypeScript strict/npm workspace app, provider-neutral map/list, distance-sorted nearby results, filters/details, verification badges/nearest-verified hint, external navigation, permission denial/retry and public-data offline cache. No fake/sample records are shipped as real locations. Base backend and Cody seed are live. OS-111 was approved; native/device coverage is not inferred from that approval.
+Foundation and discovery are built: Expo SDK 58 (upgraded from 57 on 2026-11-30)/TypeScript strict/npm workspace app, provider-neutral map/list, distance-sorted nearby results, filters/details, verification badges/nearest-verified hint, external navigation, permission denial/retry and public-data offline cache. No fake/sample records are shipped as real locations. Base backend and Cody seed are live. OS-111 was approved; native/device coverage is not inferred from that approval.
 
 Public ranking remains distance-first. Default radius is five miles; active refresh about 180 seconds. Current walk/bike/drive ETA uses constant speeds and straight-line distance. OSM tile default is development-only. Production tile choice remains unresolved. Apple Maps bike navigation has a historically recorded walk fallback; do not promise identical platform behavior without verifying it.
 

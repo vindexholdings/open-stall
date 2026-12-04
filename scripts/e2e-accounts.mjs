@@ -118,6 +118,8 @@ let failures = 0;
 let passed = 0;
 const external = [];
 const check = (ok, name, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : `  ${detail}`}`); if (ok) passed++; else failures++; };
+// SDK 58: expo-router commits the browser URL a moment AFTER the screen renders (about one frame), so an assertion that reads the URL right after click() raced it. Read it only once it has stopped changing (bounded; the assertions still compare the final URL).
+const urlSettled = async (p, quietMs = 150, maxMs = 4000) => { const t0 = Date.now(); let last = p.url(); let since = Date.now(); while (Date.now() - t0 < maxMs) { await p.waitForTimeout(25); const u = p.url(); if (u !== last) { last = u; since = Date.now(); } else if (Date.now() - since >= quietMs) break; } return p.url(); };
 const browser = await chromium.launch({ executablePath: findChrome(), args: ['--no-sandbox', '--disable-gpu', '--no-proxy-server'] });
 const newPage = async ({ width = 390, height = 844, geolocation = HERE } = {}) => {
   const ctx = await browser.newContext({ viewport: { width, height }, ...(geolocation ? { permissions: ['geolocation'], geolocation } : {}) });
@@ -269,12 +271,12 @@ try {
       const { ctx, page } = await newPage();
       await signIn(page, next);
       await page.waitForURL((u) => !u.pathname.startsWith('/auth/'), { timeout: 15000 }).catch(() => {});
-      check(new URL(page.url()).origin === base && !page.url().includes('evil'), `${name} next parameter never leaves the app`, page.url());
+      check(new URL((await urlSettled(page))).origin === base && !(await urlSettled(page)).includes('evil'), `${name} next parameter never leaves the app`, (await urlSettled(page)));
       await ctx.close();
     }
     const { ctx, page } = await newPage();
     await signIn(page, '/favorites');
-    check(await text(page, 'No favorites yet.') && new URL(page.url()).pathname === '/favorites', 'a safe next path is honored');
+    check(await text(page, 'No favorites yet.') && new URL((await urlSettled(page))).pathname === '/favorites', 'a safe next path is honored');
     await ctx.close();
   }
 
@@ -294,7 +296,7 @@ try {
     check(await text(page, '5 of 5 saved') && await text(page, 'Your favorites are full.'), 'a full list says so and how to make room');
     await page.screenshot({ path: join(SHOTS, 'narrow-2-favorites-full.png'), fullPage: true });
     await page.getByRole('link', { name: /Mock Park Restroom/ }).first().click();
-    check(await text(page, 'Remove from favorites') && page.url().includes('/location/'), 'a favorite opens its detail with a remove action');
+    check(await text(page, 'Remove from favorites') && (await urlSettled(page)).includes('/location/'), 'a favorite opens its detail with a remove action');
     acct.favorites = [];
     // if saved-state cannot be checked, saving is paused and explained (not silently disabled), with a way to retry
     inject = { status: 500, body: { message: 'boom' }, times: 999 }; // sticky: the screen may fetch more than once while the session settles

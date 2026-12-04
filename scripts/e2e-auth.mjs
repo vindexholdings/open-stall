@@ -114,6 +114,8 @@ const base = `http://127.0.0.1:${app.address().port}`;
 // ---------------------------------------------------------------- test harness
 let failures = 0;
 const check = (ok, name, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : `  ${detail}`}`); if (!ok) failures++; };
+// SDK 58: expo-router commits the browser URL a moment AFTER the screen renders (about one frame), so an assertion that reads the URL right after click() raced it. Read it only once it has stopped changing (bounded; the assertions still compare the final URL).
+const urlSettled = async (p, quietMs = 150, maxMs = 4000) => { const t0 = Date.now(); let last = p.url(); let since = Date.now(); while (Date.now() - t0 < maxMs) { await p.waitForTimeout(25); const u = p.url(); if (u !== last) { last = u; since = Date.now(); } else if (Date.now() - since >= quietMs) break; } return p.url(); };
 const browser = await chromium.launch({ executablePath: findChrome(), args: ['--no-sandbox', '--disable-gpu', '--no-proxy-server'] });
 const newPage = async () => {
   const ctx = await browser.newContext({ permissions: ['geolocation'], geolocation: { latitude: 44.5263, longitude: -109.0565, accuracy: 10 } });
@@ -133,7 +135,7 @@ try {
     check(await text(page, 'Sign in to save favorite restrooms'), 'signed-out Favorites asks for sign-in');
     await button(page, 'Sign in or create account').click();
     check(await text(page, 'never need one to find a restroom'), 'sign-in screen says discovery needs no account');
-    check(page.url().includes('next=%2Ffavorites') || page.url().includes('next=/favorites'), 'next=/favorites is carried', page.url());
+    check((await urlSettled(page)).includes('next=%2Ffavorites') || (await urlSettled(page)).includes('next=/favorites'), 'next=/favorites is carried', (await urlSettled(page)));
 
     await fill(page, 'Email', USER.email); await fill(page, 'Password', 'wrong password!!');
     await button(page, 'Sign in').click();
@@ -190,7 +192,7 @@ try {
     await page.waitForURL((u) => !u.href.includes('/auth/callback') && u.origin === base, { timeout: 20000 }).catch(() => {});
     await page.goto(`${base}/account`);
     check(await text(page, `Signed in as ${USER.email}`), 'Google sign-in completes the PKCE round trip and signs in');
-    check(new URL(page.url()).origin === base, 'a hostile next parameter never leaves the app', page.url());
+    check(new URL((await urlSettled(page))).origin === base, 'a hostile next parameter never leaves the app', (await urlSettled(page)));
     await ctx.close();
   }
 

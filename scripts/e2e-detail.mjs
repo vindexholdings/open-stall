@@ -123,6 +123,8 @@ let failures = 0;
 let passed = 0;
 const external = [];
 const check = (ok, name, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : `  ${detail}`}`); if (ok) passed++; else failures++; };
+// SDK 58: expo-router commits the browser URL a moment AFTER the screen renders (about one frame), so an assertion that reads the URL right after click() raced it. Read it only once it has stopped changing (bounded; the assertions still compare the final URL).
+const urlSettled = async (p, quietMs = 150, maxMs = 4000) => { const t0 = Date.now(); let last = p.url(); let since = Date.now(); while (Date.now() - t0 < maxMs) { await p.waitForTimeout(25); const u = p.url(); if (u !== last) { last = u; since = Date.now(); } else if (Date.now() - since >= quietMs) break; } return p.url(); };
 const browser = await chromium.launch({ executablePath: findChrome(), args: ['--no-sandbox', '--disable-gpu', '--no-proxy-server'] });
 const newPage = async ({ width = 390, height = 844 } = {}) => {
   const ctx = await browser.newContext({ viewport: { width, height }, permissions: ['geolocation'], geolocation: HERE });
@@ -278,7 +280,7 @@ try {
     await button(page, 'Report a problem').click();
     check(await text(page, 'Sign in to report a problem'), 'Report a problem explains the sign-in requirement when signed out');
     await button(page, 'Sign in or create account').click();
-    check(page.url().includes('next=%2Freport%3Fid%3D' + RICH) || page.url().includes('next=/report?id=' + RICH), 'the report destination is carried through sign-in', page.url());
+    check((await urlSettled(page)).includes('next=%2Freport%3Fid%3D' + RICH) || (await urlSettled(page)).includes('next=/report?id=' + RICH), 'the report destination is carried through sign-in', (await urlSettled(page)));
     check((await button(page, 'Back').count()) === 1, 'D3: the sign-in screen opened from a restroom flow has a visible Back');
     await button(page, 'Back').click();
     check(await text(page, 'Sign in to report a problem'), 'D3: Back from sign-in returns to the screen that asked for it (no back trap)');
@@ -287,12 +289,12 @@ try {
     await page.getByLabel('Password', { exact: true }).fill(GOOD_PW);
     await button(page, 'Sign in').click();
     check(await text(page, 'What’s wrong with'), 'after sign-in the user lands on the report form for that restroom');
-    check(page.url().includes('/report'), 'the report URL is preserved', page.url());
+    check((await urlSettled(page)).includes('/report'), 'the report URL is preserved', (await urlSettled(page)));
     await button(page, 'Back').click();
-    check(page.url().includes('/location/') && await text(page, 'Cody Library Restroom'), 'D3: Back from the report form after signing in returns to the restroom, not to a stale sign-in or report prompt', page.url());
+    check((await urlSettled(page)).includes('/location/') && await text(page, 'Cody Library Restroom'), 'D3: Back from the report form after signing in returns to the restroom, not to a stale sign-in or report prompt', (await urlSettled(page)));
     await page.goto(`${base}/location/${RICH}`);
     await button(page, 'Suggest a correction').click();
-    check(page.url().includes('/contribute') && page.url().includes(RICH), 'Suggest a correction opens the correction form for this restroom', page.url());
+    check((await urlSettled(page)).includes('/contribute') && (await urlSettled(page)).includes(RICH), 'Suggest a correction opens the correction form for this restroom', (await urlSettled(page)));
     await ctx.close();
   }
 

@@ -139,7 +139,11 @@ async function signIn(page, base, next = '/account') {
   await button(page, 'Sign in').click();
 }
 const reset = (mode = 'normal') => { progress.mode = mode; progress.delayA = 0; progress.revoked = false; progress.disableOnCursor = false; progress.failStatus = 500; progress.calls = 0; progress.failNext = 0; progress.failCursorOnce = false; progress.bodies = []; progress.auths = []; progress.reads = 0; progress.earnedAfter = Infinity; };
-const nav = (page, label) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: new RegExp(label) }).first().click();
+// SDK 58: expo-router commits a navigation about one frame AFTER click() returns, so wait (bounded) until the destination link is the current page before the test moves on.
+const nav = async (page, label) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: new RegExp(label) }).first().click();
+  await page.waitForFunction((l) => { const a = [...document.querySelectorAll('nav[aria-label="Main"] a')].find((x) => new RegExp(l).test(x.textContent || '')); return !!a && a.getAttribute('aria-current') === 'page'; }, label, { timeout: 5000 });
+};
 /** Text-only enlargement at a phone viewport (the project's existing technique): every text node's font and line height are multiplied. */
 const scaleText = (page, k) => page.evaluate((f) => {
   for (const el of document.querySelectorAll('body *')) { const c = getComputedStyle(el); if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) { el.style.fontSize = `${parseFloat(c.fontSize) * f}px`; if (c.lineHeight !== 'normal') el.style.lineHeight = `${parseFloat(c.lineHeight) * f}px`; } }
