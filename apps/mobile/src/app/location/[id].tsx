@@ -49,7 +49,7 @@ function FeatureRow({ fact, muted = false, onCorrect }: { fact: Fact; muted?: bo
   const quiet = muted || fact.value === 'unknown';
   const field = amenityField(fact.key);
   return (
-    <View role="listitem" style={styles.featureRow}>
+    <View role="listitem" aria-label={fact.label} style={styles.featureRow}>
       <View style={styles.featureFact} accessible accessibilityLabel={fact.label}>
         <Icon name={mark.icon} size={18} color={fact.value === 'unknown' ? colors.textMuted : colors.text} inner={colors.surface} />
         <Text style={[styles.featureText, quiet && styles.unknown]}>{fact.label}</Text>
