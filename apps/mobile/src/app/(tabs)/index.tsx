@@ -10,7 +10,6 @@ import {
   quickFacts,
   resultsSummary,
   searchLocations,
-  buildNavigationUrl,
   type TravelMode,
   verificationBadge,
   type LocationFilters,
@@ -19,7 +18,7 @@ import { colors, layout, layoutFor, radii, spacing, touchTarget, typography } fr
 import { getDiscoverySession, saveDiscoverySession, type ResultsView } from '../../state/discoverySession';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { AccessibilityInfo, findNodeHandle, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance, type ViewStyle } from 'react-native';
 import { usePreferences } from '../../account/preferences';
 import { NearestCard, QuickActions, SearchBar, type QuickAction } from '../../components/Dashboard';
 import { ProgressCard } from '../../components/Progress';
@@ -37,6 +36,7 @@ import { LocationNotice } from '../../location/LocationNotice';
 import { useNearbyLocations } from '../../location/useNearbyLocations';
 import { useUserLocation } from '../../location/useUserLocation';
 import { MapView, type MapMarker } from '../../map';
+import { useDirections } from '../../navigation/useDirections';
 
 const VIEW_OPTIONS = [
   { value: 'list', label: 'List' },
@@ -175,12 +175,12 @@ export default function NearbyScreen() {
       }
     : null;
   // Destination only: the maps app uses the device's own position as the origin, so the user's coordinates are never sent.
+  const nav = useDirections();
   const directionsTo = (id: string) => {
     const target = results.find((l) => l.id === id);
     if (!target) return;
     const mode: TravelMode = prefs.transport;
-    const url = buildNavigationUrl(Platform.OS === 'ios' ? 'apple' : 'google', target.coordinates, mode);
-    if (url) void Linking.openURL(url);
+    void nav.go(target.coordinates, mode);
   };
   const directions = () => { if (nearest) directionsTo(nearest.id); };
   const quickActions: QuickAction[] = [
@@ -234,6 +234,8 @@ export default function NearbyScreen() {
       userLocation={origin}
       markers={markers}
       onSelectMarker={openLocation}
+      onShowList={wide ? undefined : () => setView('list')}
+      id="nearby-map"
       height={wide ? layout.mapWideHeight : 360}
     />
   ) : null;
@@ -260,7 +262,7 @@ export default function NearbyScreen() {
 
   // Search and filters come first. Then the compact featured result, compact actions and the honest VIP preview.
   // Phones: stacked at the top. Wide: the top of the left column, beside the map.
-  const top = (
+  const searchBlock = (
     <>
       {origin ? (
         <>
@@ -268,7 +270,12 @@ export default function NearbyScreen() {
           <FilterPanel filters={filters} onChange={setFilters} open={filtersOpen} onOpenChange={setFiltersOpen} />
         </>
       ) : null}
+    </>
+  );
+  const restBlock = (
+    <>
       {origin && nearestItem ? <NearestCard item={nearestItem} onDirections={directions} onOpen={openLocation} narrowed={searching || activeFilters > 0} /> : null}
+      {nav.notice}
       <QuickActions actions={quickActions} />
       <ProgressCard view={progress.view} onSignIn={() => router.push({ pathname: '/auth/sign-in', params: { next: '/account' } })} onOpenList={() => router.push('/account')} onRetry={progress.retry} />
     </>
@@ -277,12 +284,13 @@ export default function NearbyScreen() {
   return (
     <Screen dense title="Open Stall" subtitle={origin ? undefined : 'Find the nearest usable restroom fast.'}>
       <LocationNotice state={state} onRetry={() => void request()} />
-      {!wide ? top : null}
+      {!wide ? searchBlock : null}
       {origin ? (
         wide ? (
           <View style={styles.wideRow}>
             <View style={styles.wideList}>
-              {top}
+              {searchBlock}
+              {restBlock}
               {controls}
               {empty}
               {list}
@@ -291,9 +299,11 @@ export default function NearbyScreen() {
           </View>
         ) : (
           <>
-            {controls}
+            {/* The List/Map switch sits right under search and never moves; the map comes next so it is on the first screen, not below the fold. */}
             <SegmentedControl label="Results view" options={VIEW_OPTIONS} value={view} onChange={setView} />
             {view === 'map' ? map : null}
+            {restBlock}
+            {controls}
             {empty}
             {view === 'list' ? list : null}
           </>

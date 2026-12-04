@@ -31,6 +31,7 @@ const env = {
   EXPO_PUBLIC_SUPABASE_ANON_KEY: 'qa-mock-anon-key',
   EXPO_PUBLIC_MAP_TILE_URL: `${base}/tiles/{z}/{x}/{y}.png`,
   EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles',
+  EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1', // the mock tiles are flat grey squares: the app says so instead of looking like a broken map
   EXPO_PUBLIC_LEAFLET_BASE_URL: `${base}/leaflet`,
   EXPO_NO_TELEMETRY: '1',
   EXPO_NO_DOTENV: '1', // defence in depth for the CLI; dev bundles still read .env files themselves, hence the refusal above

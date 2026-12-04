@@ -1,24 +1,23 @@
 import {
-  buildNavigationUrl,
   communityRatingDetail,
   describeFacts,
   distanceMeters,
   factMark,
   formatDistance,
   hoursLabel,
+  navigationNote,
   parseLocationId,
   provenanceNotes,
   UNVERIFIED_EXPLANATION,
   verificationBadge,
   type Fact,
-  type NavigationProvider,
   type PublicLocation,
   type TravelMode,
 } from '@open-stall/domain';
 import { colors, layoutFor, spacing, typography } from '@open-stall/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { usePreferences } from '../../account/preferences';
 import { Icon } from '../../components/Icon';
 import { LocationActions } from '../../components/LocationActions';
@@ -31,6 +30,9 @@ import { StatusBanner } from '../../components/StatusBanner';
 import { VerificationBadge } from '../../components/VerificationBadge';
 import { locationSource } from '../../data';
 import { useUserLocation } from '../../location/useUserLocation';
+import { MapView, type MapMarker } from '../../map';
+import { providerFor, providerName } from '../../navigation/directions';
+import { useDirections } from '../../navigation/useDirections';
 
 type Load = { id: string; status: 'ready'; location: PublicLocation; fromCache: boolean } | { id: string; status: 'missing' | 'error' };
 
@@ -70,6 +72,7 @@ export default function LocationDetail() {
   const [chosenMode, setMode] = useState<TravelMode | null>(null);
   const mode: TravelMode = chosenMode ?? prefs.transport;
   const { state: access } = useUserLocation();
+  const nav = useDirections();
   const [load, setLoad] = useState<Load | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -142,10 +145,12 @@ export default function LocationDetail() {
   const { access: accessFacts, amenities, secondary } = describeFacts(l);
   const hours = hoursLabel(l.openingHours);
   const rating = communityRatingDetail(l.averageRating, l.ratingCount);
-  const navigate = (provider: NavigationProvider) => {
-    const url = buildNavigationUrl(provider, l.coordinates, mode);
-    if (url) void Linking.openURL(url);
-  };
+  const provider = providerFor({ os: Platform.OS, userAgent: Platform.OS === 'web' && typeof navigator !== 'undefined' ? navigator.userAgent : null });
+  const modeNote = navigationNote(provider, mode);
+  // Public coordinates only: the preview works without the viewer's location and asks for no permission.
+  const previewMarkers: MapMarker[] = [
+    { id: l.id, coordinates: l.coordinates, label: l.verification === 'unverified' ? `${l.name} (unverified)` : l.name, selected: true, variant: l.verification },
+  ];
   const address = [l.addressLine, [l.city, l.region].filter(Boolean).join(', '), l.postalCode].filter(Boolean).join(' · ');
 
   const summary = (
@@ -192,16 +197,31 @@ export default function LocationDetail() {
 
   const getThere = (
     <Section title="Get there">
+        <MapView
+          center={l.coordinates}
+          userLocation={origin ?? undefined}
+          markers={previewMarkers}
+          height={220}
+          label={`Map showing where ${l.name} is`}
+        />
+        <Text style={styles.body}>
+          {meters !== null
+            ? `${formatDistance(meters)} away (straight-line, not a walking route).`
+            : 'Distance isn’t shown because your location isn’t shared. The map and directions still work.'}
+        </Text>
         <RadioGroup
           label="Travel mode"
           options={[{ value: 'walk', label: 'Walk' }, { value: 'bike', label: 'Bike' }, { value: 'drive', label: 'Drive' }] as const}
           value={mode}
           onChange={setMode}
         />
-        <PrimaryButton label="Navigate with Google Maps" onPress={() => navigate('google')} accessibilityHint="Opens directions in Google Maps." />
-        {Platform.OS === 'ios' ? (
-          <PrimaryButton label="Navigate with Apple Maps" onPress={() => navigate('apple')} accessibilityHint="Opens directions in Apple Maps." />
-        ) : null}
+        <PrimaryButton
+          label={`Navigate in ${providerName(provider)}`}
+          onPress={() => void nav.go(l.coordinates, mode)}
+          accessibilityHint={`Opens ${mode} directions to this restroom in ${providerName(provider)}.`}
+        />
+        {modeNote ? <Text style={styles.body}>{modeNote}</Text> : null}
+        {nav.result && !nav.result.ok ? nav.notice : null}
       </Section>
   );
 

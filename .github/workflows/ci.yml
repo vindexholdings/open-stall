@@ -65,6 +65,8 @@ jobs:
         run: npm run test:e2e:integrated
       - name: Navigation at 2x text (real browser, mock backend; 320/390/1024 px, every tab root and pushed screen)
         run: npm run test:e2e:nav
+      - name: Maps and navigation (real browser, mock backend; map sizing, tile states, detail preview, directions dispatch)
+        run: npm run test:e2e:maps
       - name: Mobile QA mock backend self-test (no Metro; the Metro/bundle half is manual)
         run: npm run qa:selftest
       - name: Admin sign-in/MFA/queue UI test (real browser, mock backend)

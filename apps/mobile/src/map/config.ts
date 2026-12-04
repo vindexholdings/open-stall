@@ -2,6 +2,8 @@ export type TileConfig = {
   urlTemplate: string;
   attribution: string;
   maxZoom: number;
+  /** True only for the deliberate flat QA placeholder tiles (the QA launcher sets EXPO_PUBLIC_MAP_TILE_PLACEHOLDER=1 with its mock tile URL). */
+  placeholder: boolean;
 };
 
 /**
@@ -17,6 +19,7 @@ export const tileConfig: TileConfig = {
     process.env.EXPO_PUBLIC_MAP_ATTRIBUTION ??
     '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   maxZoom: 19,
+  placeholder: process.env.EXPO_PUBLIC_MAP_TILE_PLACEHOLDER === '1',
 };
 
 /** Where the native map page loads Leaflet from. */

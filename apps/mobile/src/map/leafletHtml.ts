@@ -35,8 +35,24 @@ export function buildLeafletHtml(
 <script>
 (function () {
   var d = ${data};
+  function post(msg) { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
+  if (typeof L === 'undefined') { post({ type: 'library-error' }); return; }
   var map = L.map('map').setView([d.center.latitude, d.center.longitude], d.zoom);
-  L.tileLayer(d.tiles.urlTemplate, { attribution: d.tiles.attribution, maxZoom: d.tiles.maxZoom }).addTo(map);
+  var layer = L.tileLayer(d.tiles.urlTemplate, { attribution: d.tiles.attribution, maxZoom: d.tiles.maxZoom }).addTo(map);
+  var loaded = 0, errored = 0, pending = null;
+  function report() {
+    if (pending) return;
+    pending = setTimeout(function () {
+      pending = null;
+      post({ type: 'tiles', loaded: loaded, errored: errored, offline: navigator.onLine === false });
+    }, 150);
+  }
+  layer.on('tileload', function () { loaded++; report(); });
+  layer.on('tileerror', function () { errored++; report(); });
+  window.addEventListener('online', report);
+  window.addEventListener('offline', report);
+  window.addEventListener('resize', function () { map.invalidateSize(); });
+  report();
   d.markers.forEach(function (m) {
     var c = m.selected ? d.colors.selected : (m.variant === 'unverified' ? d.colors.unverified : d.colors.marker);
     var marker = L.circleMarker([m.coordinates.latitude, m.coordinates.longitude],
@@ -45,7 +61,7 @@ export function buildLeafletHtml(
     el.textContent = m.label;
     marker.bindTooltip(el);
     marker.on('click', function () {
-      if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'select', id: m.id }));
+      post({ type: 'select', id: m.id });
     });
   });
   if (d.userLocation) {
@@ -68,6 +84,28 @@ export function parseSelectMessage(raw: string): string | null {
     ) {
       return (msg as { id: string }).id;
     }
+  } catch {
+    // ignore malformed messages
+  }
+  return null;
+}
+
+export type MapMessage =
+  | { type: 'select'; id: string }
+  | { type: 'tiles'; loaded: number; errored: number; offline: boolean }
+  | { type: 'library-error' };
+
+const count = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100000 ? v : 0);
+
+/** Validates every message the map page may send; anything else is dropped. Only counts and ids cross the bridge. */
+export function parseMapMessage(raw: string): MapMessage | null {
+  if (typeof raw !== 'string' || raw.length > 2000) return null;
+  try {
+    const msg = JSON.parse(raw) as Record<string, unknown> | null;
+    if (typeof msg !== 'object' || msg === null) return null;
+    if (msg.type === 'select' && typeof msg.id === 'string') return { type: 'select', id: msg.id };
+    if (msg.type === 'tiles') return { type: 'tiles', loaded: count(msg.loaded), errored: count(msg.errored), offline: msg.offline === true };
+    if (msg.type === 'library-error') return { type: 'library-error' };
   } catch {
     // ignore malformed messages
   }

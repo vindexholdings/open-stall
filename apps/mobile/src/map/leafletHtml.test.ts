@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { leafletAssets, tileConfig, type LeafletAssets } from './config';
-import { buildLeafletHtml, parseSelectMessage } from './leafletHtml';
+import { buildLeafletHtml, parseMapMessage, parseSelectMessage } from './leafletHtml';
 
 const cdn: LeafletAssets = { cssUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css', jsUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js', integrity: { css: 'sha256-AAAA', js: 'sha256-BBBB' } };
 const colors = { marker: '#0B63C4', selected: '#00776E', unverified: '#92400E', user: '#111827' };
@@ -61,5 +61,17 @@ describe('default Leaflet assets', () => {
     // (the test environment sets no EXPO_PUBLIC_LEAFLET_BASE_URL, so the defaults apply)
     expect(leafletAssets.integrity).toEqual({ css: sri('leaflet.css'), js: sri('leaflet.js') });
     expect(leafletAssets.jsUrl).toBe('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js');
+  });
+});
+
+describe('parseMapMessage', () => {
+  it('accepts only the three known messages', () => {
+    expect(parseMapMessage('{"type":"select","id":"a"}')).toEqual({ type: 'select', id: 'a' });
+    expect(parseMapMessage('{"type":"tiles","loaded":3,"errored":1,"offline":true}')).toEqual({ type: 'tiles', loaded: 3, errored: 1, offline: true });
+    expect(parseMapMessage('{"type":"library-error"}')).toEqual({ type: 'library-error' });
+  });
+  it('drops anything else and clamps bad counts', () => {
+    for (const bad of ['', 'nope', 'null', '[]', '{"type":"navigate","url":"https://x"}', '{"type":"select","id":5}', 'x'.repeat(2001)]) expect(parseMapMessage(bad)).toBeNull();
+    expect(parseMapMessage('{"type":"tiles","loaded":-4,"errored":"9","offline":"yes"}')).toEqual({ type: 'tiles', loaded: 0, errored: 0, offline: false });
   });
 });

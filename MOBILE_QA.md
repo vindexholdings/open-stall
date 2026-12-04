@@ -106,7 +106,7 @@ Offline: stop `qa:mock` (or turn the phone's Wi-Fi off). Server back = start the
 1. Xcode, Settings > Components > install one iOS runtime. `npm ci`; Terminal 1 `npm run qa:mock`.
 2. Terminal 2 `npm run qa:app -- --target ios-simulator --ios` (the script already runs Expo Go mode; `--ios` opens the simulator and installs Expo Go for SDK 58 itself if the CLI can reach it). If the CLI cannot install a matching Expo Go, that is the answer to the SDK 58 question: record it in section 8.
 3. Run journeys 1-5. Large text: Simulator Settings > Accessibility > Display & Text Size > Larger Text, or Xcode Environment Overrides (the slider icon) > Dynamic Type. Accessibility Inspector (Xcode > Open Developer Tool) audits labels and traits on the running app. VoiceOver in the simulator is allowed but is not a substitute for a device pass: record as "simulator".
-A physical iPhone: only if the App Store Expo Go opens an SDK 58 project (see (a) step 1); otherwise it cannot run this app without a paid developer membership, which is not authorized.
+A physical iPhone: the App Store Expo Go opens a project only if it supports that project's SDK; the owner's iPhone has Expo Go 58, so it can open this SDK 58 build over the local network (see the iPhone commands in section 11). If an Expo Go ever reports an incompatible SDK, a development build would be needed instead, and that is what needs a paid Apple developer membership; it is not authorized and not needed while Expo Go matches the SDK.
 
 **(c) Android Studio AVD (only if no Android phone).** Android Studio > Device Manager > create a Pixel with a recent Google Play image (the Play image supports TalkBack and Expo Go install); `npm run qa:app -- --target android-emulator --android`. Same journeys. Emulator Extended controls > Location sets GPS; Settings > Accessibility > Font size / Display size for large text; rotation with the toolbar buttons.
 
@@ -159,3 +159,26 @@ Evidence kept separate: the owner's visual approval is the only iPhone observati
 | 6 | Before any separately authorized release: targeted final-source regression and secret checks, and review of unresolved hosted/admin/MFA/security/privacy/map-licensing/provider/cost gates. The existing-admin-session read-only /review and /queue UI validation stays a separately documented incomplete production-readiness check: not performed, nothing saved. The already-applied migration is not reapplied. | not run | NOT RUN |
 
 Deployment, merge and live mutations remain unapproved.
+
+## 11. M1 Maps and Navigation: iPhone mock-launch commands and tester checklist (device behavior NOT RUN)
+
+**What is and is not evidence.** Real-browser Chromium runs (`npm run test:e2e:maps`) cover map sizing, tile states, detail preview and the link the app asks the browser to open. A link dispatch asserted in a browser is a MOCK of the launch: it is not native compilation and not observed device behavior. No iPhone, simulator, Expo Go launch, VoiceOver or native large-text pass has been run for M1 by Claude or Work.
+
+**Prerequisites.** Node 22.13+ (or 24.3+ / 26+; the app's `engines` says so), `npm ci` at the repo root, an iPhone with **Expo Go 58** (the App Store build that supports SDK 58) on the same Wi-Fi as the computer, and no VPN that blocks local traffic. No Apple developer membership is needed for Expo Go; one is needed only for a development build, which is not authorized.
+
+**Exact commands (local mock only; nothing live, no credentials).**
+1. Terminal 1: `npm run qa:mock` (in-memory fixture on 0.0.0.0:54800).
+2. Terminal 2: `npm run qa:app -- --target lan`
+3. iPhone Camera: scan the QR code Terminal 2 prints (or in Expo Go enter the printed `exp://<computer-ip>:8081`).
+4. Location: allow "While Using" when asked, then repeat once with it denied (Settings > Privacy > Location Services > Expo Go).
+
+The mock tiles are flat grey squares on purpose. The app labels them "QA placeholder map" (not a failure); the pins are the real fixture locations. With real tiles configured this notice disappears.
+
+**Checklist (record each as PASS / FAIL / NOT RUN in section 8's template):**
+- Nearby: open the **Map** switch. The map is visible without scrolling (just under search and the List/Map switch), shows 4 pins, attribution, and the "QA placeholder map" note.
+- Rotate the phone and back, switch List ↔ Map six times: the map is never blank or the wrong size.
+- Tap a pin: the restroom opens; Back returns to the Map view.
+- Turn Wi-Fi off on the phone (computer stays up) and reopen Map: "You’re offline." with **Try again** and **Show results list**. Turn Wi-Fi on and tap Try again.
+- Detail: a map preview centered on the restroom shows without a location fix (denied) and with distance text when allowed; exactly one **Navigate in Apple Maps** button.
+- Walk / Bike / Drive: Apple Maps opens to the destination; with Bike selected the screen first says Apple Maps will show walking directions.
+- VoiceOver (if available): map region name, Navigate name, notice buttons; Settings > Larger Text at maximum: Navigate and the notice stay reachable.
