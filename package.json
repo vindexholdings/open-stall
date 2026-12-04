@@ -29,6 +29,7 @@
     "test:e2e:integrated": "node scripts/e2e-integrated.mjs",
     "test:e2e:nav": "node scripts/e2e-nav-text200.mjs",
     "test:e2e:maps": "node scripts/e2e-maps.mjs",
+    "test:e2e:corrections": "node scripts/e2e-corrections.mjs",
     "qa:mock": "node scripts/qa-mock-server.mjs",
     "qa:app": "node scripts/qa-app.mjs",
     "qa:selftest": "node scripts/qa-kit-selftest.mjs",

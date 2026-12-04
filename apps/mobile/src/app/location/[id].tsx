@@ -1,5 +1,6 @@
 import {
   communityRatingDetail,
+  amenityField,
   describeFacts,
   distanceMeters,
   factMark,
@@ -14,11 +15,13 @@ import {
   type PublicLocation,
   type TravelMode,
 } from '@open-stall/domain';
-import { colors, layoutFor, spacing, typography } from '@open-stall/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { colors, layoutFor, radii, spacing, touchTarget, typography } from '@open-stall/ui';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { usePreferences } from '../../account/preferences';
+import { CorrectionSheet, type CorrectionTarget } from '../../components/CorrectionSheet';
+import { useFocusStyle } from '../../components/focus';
 import { Icon } from '../../components/Icon';
 import { LocationActions } from '../../components/LocationActions';
 import { PrimaryButton } from '../../components/PrimaryButton';
@@ -41,22 +44,51 @@ type Load = { id: string; status: 'ready'; location: PublicLocation; fromCache: 
  * mark shows the three states apart: a check (known present), a cross (confirmed absent), a question mark (not reported).
  * The words carry the state, so there is no repeated Yes/No column and nothing relies on color or symbol alone.
  */
-function FeatureRow({ fact, muted = false }: { fact: Fact; muted?: boolean }) {
+function FeatureRow({ fact, muted = false, onCorrect }: { fact: Fact; muted?: boolean; onCorrect?: (fact: Fact) => void }) {
   const mark = factMark(fact.value);
   const quiet = muted || fact.value === 'unknown';
+  const field = amenityField(fact.key);
   return (
-    <View role="listitem" style={styles.featureRow} accessible accessibilityLabel={fact.label}>
-      <Icon name={mark.icon} size={18} color={fact.value === 'unknown' ? colors.textMuted : colors.text} inner={colors.surface} />
-      <Text style={[styles.featureText, quiet && styles.unknown]}>{fact.label}</Text>
+    <View role="listitem" aria-label={fact.label} style={styles.featureRow}>
+      <View style={styles.featureFact} accessible accessibilityLabel={fact.label}>
+        <Icon name={mark.icon} size={18} color={fact.value === 'unknown' ? colors.textMuted : colors.text} inner={colors.surface} />
+        <Text style={[styles.featureText, quiet && styles.unknown]}>{fact.label}</Text>
+      </View>
+      {onCorrect && field ? (
+        <ActionButton
+          text={fact.value === 'unknown' ? 'Add' : 'Correct'}
+          name={`${fact.value === 'unknown' ? 'Add' : 'Correct'} ${field.name}`}
+          hint="Opens a small form to suggest this detail. A person reviews it before it is listed."
+          onPress={() => onCorrect(fact)}
+          prominent={fact.value === 'unknown'}
+        />
+      ) : null}
     </View>
   );
 }
 
-function FeatureList({ label, facts, muted = false }: { label: string; facts: Fact[]; muted?: boolean }) {
+/** A compact, 44 px action that sits beside a fact. Unknown facts get the stronger style so they are the easy place to help. */
+function ActionButton({ text, name, hint, onPress, prominent = false }: { text: string; name: string; hint?: string; onPress: () => void; prominent?: boolean }) {
+  const focus = useFocusStyle();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityHint={hint}
+      onPress={onPress}
+      {...focus.handlers}
+      style={({ pressed }) => [styles.actionBtn, prominent && styles.actionBtnProminent, pressed && styles.actionBtnPressed, focus.style]}
+    >
+      <Text style={[styles.actionText, prominent && styles.actionTextProminent]}>{text}</Text>
+    </Pressable>
+  );
+}
+
+function FeatureList({ label, facts, muted = false, onCorrect }: { label: string; facts: Fact[]; muted?: boolean; onCorrect?: (fact: Fact) => void }) {
   return (
     <View role="list" aria-label={label} style={styles.features}>
       {facts.map((f) => (
-        <FeatureRow key={f.key} fact={f} muted={muted} />
+        <FeatureRow key={f.key} fact={f} muted={muted} onCorrect={onCorrect} />
       ))}
     </View>
   );
@@ -75,6 +107,18 @@ export default function LocationDetail() {
   const nav = useDirections();
   const [load, setLoad] = useState<Load | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [sheet, setSheet] = useState<CorrectionTarget | null>(null);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  useFocusEffect(useCallback(() => () => setSheet(null), []));
+  const openSheet = (t: CorrectionTarget) => {
+    // Remember the control that opened the sheet so focus can return to it (the web keeps focus where it was; native returns it itself).
+    setOpener(Platform.OS === 'web' && typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
+    setSheet(t);
+  };
+  const closeSheet = () => {
+    setSheet(null);
+    if (opener) setTimeout(() => opener.focus?.(), 0);
+  };
 
   useEffect(() => {
     if (!locationSource || !id) return;
@@ -151,6 +195,7 @@ export default function LocationDetail() {
   const previewMarkers: MapMarker[] = [
     { id: l.id, coordinates: l.coordinates, label: l.verification === 'unverified' ? `${l.name} (unverified)` : l.name, selected: true, variant: l.verification },
   ];
+  const onCorrectFact = (f: Fact) => openSheet({ kind: 'amenity', factKey: f.key, current: f.value === 'yes' ? true : f.value === 'no' ? false : null });
   const address = [l.addressLine, [l.city, l.region].filter(Boolean).join(', '), l.postalCode].filter(Boolean).join(' · ');
 
   const summary = (
@@ -176,12 +221,21 @@ export default function LocationDetail() {
   const main = (
     <>
       <Section title="Features & Access">
-        <View style={styles.iconLine} accessible accessibilityLabel={`Hours: ${hours.text}`}>
-          <Icon name={hours.reported ? 'clock' : 'help'} size={18} color={hours.reported ? colors.text : colors.textMuted} inner={colors.surface} />
-          <Text style={[styles.hours, !hours.reported && styles.unknown]}>{hours.reported ? `Hours: ${hours.text}` : 'Hours not reported'}</Text>
+        <View style={styles.featureRow}>
+          <View style={styles.featureFact} accessible accessibilityLabel={`Hours: ${hours.text}`}>
+            <Icon name={hours.reported ? 'clock' : 'help'} size={18} color={hours.reported ? colors.text : colors.textMuted} inner={colors.surface} />
+            <Text style={[styles.hours, !hours.reported && styles.unknown]}>{hours.reported ? `Hours: ${hours.text}` : 'Hours not reported'}</Text>
+          </View>
+          <ActionButton
+            text={hours.reported ? 'Correct' : 'Add'}
+            name={hours.reported ? 'Correct hours' : 'Add hours'}
+            hint="Opens a small form to suggest the hours. A person reviews it before it is listed."
+            onPress={() => openSheet({ kind: 'hours', current: hours.reported ? hours.text : null })}
+            prominent={!hours.reported}
+          />
         </View>
-        <FeatureList label="Access and features" facts={[...accessFacts, ...amenities]} />
-        <FeatureList label="Other details" facts={secondary} muted />
+        <FeatureList label="Access and features" facts={[...accessFacts, ...amenities]} onCorrect={onCorrectFact} />
+        <FeatureList label="Other details" facts={secondary} muted onCorrect={onCorrectFact} />
         {l.accessLocation ? <Text style={styles.body}>Where: {l.accessLocation}</Text> : null}
       </Section>
 
@@ -222,6 +276,7 @@ export default function LocationDetail() {
         />
         {modeNote ? <Text style={styles.body}>{modeNote}</Text> : null}
         {nav.result && !nav.result.ok ? nav.notice : null}
+        <SecondaryButton label="Pin in the wrong place?" onPress={() => openSheet({ kind: 'pin' })} accessibilityHint="Opens a small form to suggest a better spot for the pin. A person reviews it before it changes." />
       </Section>
   );
 
@@ -253,6 +308,7 @@ export default function LocationDetail() {
           <LocationActions location={l} />
         </>
       )}
+      <CorrectionSheet location={l} target={sheet} onDismiss={closeSheet} />
     </Screen>
   );
 }
@@ -267,6 +323,12 @@ const styles = StyleSheet.create({
   iconLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' },
   features: { gap: spacing.xs },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
+  featureFact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minHeight: 32 },
+  actionBtn: { minHeight: touchTarget.min, minWidth: touchTarget.min, paddingHorizontal: spacing.sm, justifyContent: 'center', alignItems: 'center', borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  actionBtnProminent: { borderColor: colors.primaryStrong, backgroundColor: colors.background },
+  actionBtnPressed: { opacity: 0.8 },
+  actionText: { ...typography.label, color: colors.text },
+  actionTextProminent: { color: colors.primaryStrong },
   featureText: { ...typography.body, color: colors.text, flex: 1 },
   unknown: { color: colors.textMuted, fontWeight: '400' },
   hours: { ...typography.body, color: colors.text, flex: 1 },
