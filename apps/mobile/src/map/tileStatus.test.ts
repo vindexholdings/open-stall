@@ -79,6 +79,7 @@ describe('statusCopy', () => {
   });
 });
 
+const pick = (s: { loaded: number; errored: number }) => ({ loaded: s.loaded, errored: s.errored });
 describe('summarizeTiles (current viewport, per-tile time limit)', () => {
   const T = 10000;
   const tile = (state: 'loaded' | 'failed' | 'pending', startedAt = 0, zoom = 14, inView = true) => ({ zoom, inView, state, startedAt });
@@ -95,6 +96,15 @@ describe('summarizeTiles (current viewport, per-tile time limit)', () => {
     const hung = tile('pending', 0);
     expect(summarizeTiles([hung, tile('loaded', 9000)], 14, 12000, T)).toMatchObject({ loaded: 1, errored: 1 });
     expect(summarizeTiles([hung, tile('loaded', 9000), tile('loaded', 11900)], 14, 12000, T)).toMatchObject({ loaded: 2, errored: 1 });
+  });
+  it('Work’s late-success sequence on the shared rule (web): 1st succeeds, past the limit, 2nd succeeds, 3rd never answers', () => {
+    const a = tile('pending', 0);
+    const b = tile('pending', 0);
+    const c = tile('pending', 0);
+    const at = (now: number, states: ('loaded' | 'pending')[]) => summarizeTiles([{ ...a, state: states[0]! }, { ...b, state: states[1]! }, c].map((x) => x), 14, now, T);
+    expect(at(10100, ['loaded', 'pending'])).toMatchObject({ loaded: 1, errored: 2 });
+    expect(tileStatusOf({ ...initialFacts(false), ...pick(at(10400, ['loaded', 'loaded'])) })).toBe('partial');
+    expect(at(40000, ['loaded', 'loaded'])).toMatchObject({ loaded: 2, errored: 1, pending: 0, nextCheckMs: null });
   });
   it('an empty viewport is nothing, not fine', () => expect(summarizeTiles([], 14, 0, T)).toEqual({ loaded: 0, errored: 0, pending: 0, nextCheckMs: null }));
 });

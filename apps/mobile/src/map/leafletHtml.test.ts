@@ -204,6 +204,17 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     const e = h.begin(); h.breakIt(e); h.advance(300);
     expect(h.last()).toMatchObject({ loaded: 3, errored: 2 });
   });
+  it('Work’s late-success sequence: 3 visible pending, 1st succeeds, past the limit, 2nd succeeds, 3rd never answers: stays missing, not ready', () => {
+    const h = harness();
+    const a = h.begin(); const b = h.begin(); h.begin();
+    h.advance(500); h.finish(a);
+    h.advance(LIMIT + 100);
+    expect(h.last()).toEqual({ type: 'tiles', loaded: 1, errored: 2, offline: false }); // partial once the limit passes
+    h.finish(b); h.advance(300);
+    expect(h.last()).toEqual({ type: 'tiles', loaded: 2, errored: 1, offline: false }); // the third is still missing
+    h.advance(30000);
+    expect(h.last()).toEqual({ type: 'tiles', loaded: 2, errored: 1, offline: false }); // and stays missing, 30 s later
+  });
   it('recovery: a hung tile that finally loads, or leaves the view, stops counting', () => {
     const h = harness();
     const c = h.begin(); h.load(); h.advance(LIMIT + 300);
