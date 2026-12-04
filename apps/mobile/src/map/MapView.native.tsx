@@ -1,13 +1,13 @@
 import { colors, radii, spacing, typography } from '@open-stall/ui';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { DEFAULT_ZOOM, leafletAssets, tileConfig } from './config';
 import { buildLeafletHtml, parseMapMessage } from './leafletHtml';
-import { statusCopy, TILE_TIMEOUT_MS, tileStatusOf, type TileFacts } from './tileStatus';
+import { applyTileEvent, initialFacts, statusCopy, TILE_TIMEOUT_MS, tileStatusOf, type TileEvent, type TileFacts } from './tileStatus';
 import type { MapViewProps } from './types';
 
-const INITIAL: TileFacts = { loaded: 0, errored: 0, offline: false, timedOut: false, libraryFailed: false, placeholder: tileConfig.placeholder };
+const INITIAL: TileFacts = initialFacts(tileConfig.placeholder);
 
 export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, label }: MapViewProps) {
   // Callers pass fresh arrays every render; rebuild the page only when the content really changes.
@@ -32,25 +32,35 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
   const token = `${attempt}|${key}`;
   const [state, setState] = useState<{ token: string; facts: TileFacts }>({ token, facts: INITIAL });
   const facts = state.token === token ? state.facts : INITIAL;
-  const setFacts = useCallback(
-    (patch: (f: TileFacts) => TileFacts) => setState((s) => ({ token, facts: patch(s.token === token ? s.facts : INITIAL) })),
+  const apply = useCallback(
+    (e: TileEvent) => setState((s) => ({ token, facts: applyTileEvent(s.token === token ? s.facts : INITIAL, e) })),
     [token],
   );
 
+  // If the page never reports anything (it did not load at all), say so after the same time limit the page itself uses.
+  const heard = useRef(false);
   useEffect(() => {
-    const t = setTimeout(() => setFacts((f) => ({ ...f, timedOut: f.loaded === 0 })), TILE_TIMEOUT_MS);
+    heard.current = false;
+    const t = setTimeout(() => {
+      if (!heard.current) apply({ type: 'stalled' });
+    }, TILE_TIMEOUT_MS);
     return () => clearTimeout(t);
-  }, [setFacts]);
+  }, [apply]);
 
   const onMessage = useCallback(
     (raw: string) => {
       const msg = parseMapMessage(raw);
       if (!msg) return;
+      heard.current = true;
       if (msg.type === 'select') onSelectMarker?.(msg.id);
-      else if (msg.type === 'library-error') setFacts((f) => ({ ...f, libraryFailed: true }));
-      else setFacts((f) => ({ ...f, loaded: msg.loaded, errored: msg.errored, offline: msg.offline, timedOut: msg.loaded === 0 ? f.timedOut : false }));
+      else if (msg.type === 'library-error') apply({ type: 'library-failed' });
+      else {
+        // The page measures the CURRENT viewport; a report with no tiles yet changes only the connection state.
+        if (msg.loaded + msg.errored > 0) apply({ type: 'view', loaded: msg.loaded, errored: msg.errored });
+        apply({ type: msg.offline ? 'offline' : 'online' });
+      }
     },
-    [onSelectMarker, setFacts],
+    [onSelectMarker, apply],
   );
 
   const status = tileStatusOf(facts);
@@ -68,7 +78,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
           originWhitelist={['*']}
           source={{ html }}
           onMessage={(e) => onMessage(e.nativeEvent.data)}
-          onError={() => setFacts((f) => ({ ...f, errored: f.errored + 1 }))}
+          onError={() => apply({ type: 'stalled' })}
           onShouldStartLoadWithRequest={(req) => req.url === 'about:blank' || req.url.startsWith('data:') || req.url.startsWith('https://')}
         />
       </View>

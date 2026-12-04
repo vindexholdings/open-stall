@@ -1,4 +1,5 @@
 import type { LeafletAssets, TileConfig } from './config';
+import { TILE_TIMEOUT_MS } from './tileStatus';
 import type { MapViewProps } from './types';
 
 /** JSON that is safe to embed inside an inline <script>. */
@@ -23,7 +24,7 @@ export function buildLeafletHtml(
   assets: LeafletAssets,
 ): string {
   const attr = (u: string, sri?: string) => (sri ? ` integrity="${sri}" crossorigin="anonymous"` : '');
-  const data = safeJson({ ...props, tiles, zoom, colors });
+  const data = safeJson({ ...props, tiles, zoom, colors, stallMs: TILE_TIMEOUT_MS });
   return `<!doctype html>
 <html><head>
 <meta charset="utf-8">
@@ -38,17 +39,41 @@ export function buildLeafletHtml(
   function post(msg) { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
   if (typeof L === 'undefined') { post({ type: 'library-error' }); return; }
   var map = L.map('map').setView([d.center.latitude, d.center.longitude], d.zoom);
-  var layer = L.tileLayer(d.tiles.urlTemplate, { attribution: d.tiles.attribution, maxZoom: d.tiles.maxZoom }).addTo(map);
-  var loaded = 0, errored = 0, pending = null;
+  var layer = L.tileLayer(d.tiles.urlTemplate, { attribution: d.tiles.attribution, maxZoom: d.tiles.maxZoom });
+  // Status describes the tiles of the CURRENT viewport and zoom, measured after every tile event and move (never lifetime totals),
+  // so earlier or cached tiles cannot hide a failure now on screen and a failure ends with its view.
+  var mapEl = document.getElementById('map');
+  var zoomOf = new WeakMap(), failed = new WeakSet();
+  var stall = null, stalled = 0, pending = null, last = '';
+  function measure() {
+    var box = mapEl.getBoundingClientRect(), z = Math.round(map.getZoom()), loaded = 0, errored = 0;
+    mapEl.querySelectorAll('img.leaflet-tile').forEach(function (t) {
+      if (zoomOf.get(t) !== z) return;
+      var r = t.getBoundingClientRect();
+      if (r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom) return;
+      if (failed.has(t)) errored++; else if (t.classList.contains('leaflet-tile-loaded')) loaded++;
+    });
+    return { loaded: loaded, errored: errored };
+  }
   function report() {
     if (pending) return;
     pending = setTimeout(function () {
       pending = null;
-      post({ type: 'tiles', loaded: loaded, errored: errored, offline: navigator.onLine === false });
+      var m = measure();
+      var msg = { type: 'tiles', loaded: m.loaded, errored: m.errored + stalled, offline: navigator.onLine === false };
+      var key = JSON.stringify(msg);
+      if (key !== last) { last = key; post(msg); }
     }, 150);
   }
-  layer.on('tileload', function () { loaded++; report(); });
-  layer.on('tileerror', function () { errored++; report(); });
+  layer.on('loading', function () {
+    clearTimeout(stall);
+    stall = setTimeout(function () { stalled = 1; report(); }, d.stallMs);
+  });
+  layer.on('load', function () { clearTimeout(stall); stalled = 0; report(); });
+  layer.on('tileload', function (e) { zoomOf.set(e.tile, e.coords.z); failed.delete(e.tile); stalled = 0; report(); });
+  layer.on('tileerror', function (e) { zoomOf.set(e.tile, e.coords.z); failed.add(e.tile); stalled = 0; report(); });
+  layer.addTo(map);
+  map.on('moveend zoomend', report);
   window.addEventListener('online', report);
   window.addEventListener('offline', report);
   window.addEventListener('resize', function () { map.invalidateSize(); });

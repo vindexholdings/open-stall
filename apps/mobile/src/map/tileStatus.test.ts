@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { statusCopy, tileStatusOf, type TileFacts } from './tileStatus';
+import { applyTileEvent, initialFacts, statusCopy, tileStatusOf, type TileEvent, type TileFacts } from './tileStatus';
 
-const base: TileFacts = { loaded: 0, errored: 0, offline: false, timedOut: false, libraryFailed: false, placeholder: false };
+const base = initialFacts(false);
+const run = (events: TileEvent[], start: TileFacts = base) => events.reduce(applyTileEvent, start);
+const status = (events: TileEvent[], placeholder = false) => tileStatusOf(run(events, initialFacts(placeholder)));
 
-describe('tileStatusOf', () => {
+describe('tileStatusOf (one view)', () => {
   it('is loading until something happens', () => expect(tileStatusOf(base)).toBe('loading'));
   it('is ready once real tiles load, and placeholder (not an error) for the QA tiles', () => {
     expect(tileStatusOf({ ...base, loaded: 4 })).toBe('ready');
@@ -13,31 +15,66 @@ describe('tileStatusOf', () => {
     expect(tileStatusOf({ ...base, errored: 3, placeholder: true })).toBe('tile-error');
     expect(tileStatusOf({ ...base, errored: 1 })).toBe('tile-error');
   });
-  it('a silent timeout is an error too, but later success recovers', () => {
-    expect(tileStatusOf({ ...base, timedOut: true })).toBe('tile-error');
-    expect(tileStatusOf({ ...base, timedOut: true, loaded: 2 })).toBe('ready');
+  it('some tiles loaded and some failed in the SAME view is partial, for real and placeholder tiles alike', () => {
+    expect(tileStatusOf({ ...base, loaded: 1, errored: 12 })).toBe('partial');
+    expect(tileStatusOf({ ...base, loaded: 1, errored: 12, placeholder: true })).toBe('partial');
   });
-  it('offline is its own state when nothing loaded', () => {
+  it('offline matters only when pictures are missing from the current view', () => {
     expect(tileStatusOf({ ...base, offline: true })).toBe('offline');
     expect(tileStatusOf({ ...base, offline: true, errored: 2 })).toBe('offline');
-    expect(tileStatusOf({ ...base, offline: true, loaded: 1 })).toBe('ready');
+    expect(tileStatusOf({ ...base, offline: true, loaded: 1, errored: 1 })).toBe('offline');
+    expect(tileStatusOf({ ...base, offline: true, loaded: 6 })).toBe('ready');
   });
   it('a library failure wins over everything', () => {
     expect(tileStatusOf({ ...base, libraryFailed: true, loaded: 5, offline: true })).toBe('library-error');
   });
 });
 
+const view = (loaded: number, errored: number): TileEvent => ({ type: 'view', loaded, errored });
+describe('view sequences (the reproduced cases)', () => {
+  it('initial mixed success and failure', () => expect(status([view(2, 2)])).toBe('partial'));
+  it('one tile loaded, then twelve failed (the reported sequence) is never ready or placeholder', () => {
+    expect(status([view(1, 0), view(1, 12)])).toBe('partial');
+    expect(status([view(1, 0), view(1, 12)], true)).toBe('partial');
+  });
+  it('success, then a pan or zoom whose tiles all fail, is an error for the NEW view (cached tiles of the old view do not count)', () => {
+    expect(status([view(3, 0), view(0, 3)])).toBe('tile-error');
+    expect(status([view(3, 0), view(0, 3)], true)).toBe('tile-error');
+  });
+  it('success, then a pan where only some tiles fail, is partial', () => expect(status([view(2, 0), view(1, 1)])).toBe('partial'));
+  it('earlier cached tiles do not hide offline when the current view is missing tiles', () => {
+    expect(status([view(3, 0), { type: 'offline' }, view(0, 2)])).toBe('offline');
+    expect(status([view(3, 0), { type: 'offline' }, view(1, 1)])).toBe('offline');
+  });
+  it('offline with the whole current view already loaded stays ready', () => expect(status([view(2, 0), { type: 'offline' }])).toBe('ready'));
+  it('recovery: a later measurement that is clean has no obsolete failure latch', () => {
+    expect(status([view(1, 2), view(3, 0)])).toBe('ready');
+    expect(status([view(0, 3), view(3, 0)], true)).toBe('placeholder');
+    expect(status([view(0, 2), { type: 'offline' }, { type: 'online' }, view(2, 0)])).toBe('ready');
+    expect(status([view(0, 2), view(1, 0)])).toBe('ready');
+  });
+  it('a stall (no answer in time) counts as missing until the next measurement says otherwise', () => {
+    expect(status([{ type: 'stalled' }])).toBe('tile-error');
+    expect(status([view(2, 0), { type: 'stalled' }])).toBe('partial');
+    expect(status([view(2, 0), { type: 'stalled' }, view(3, 0)])).toBe('ready');
+  });
+  it('the library failing stays failed', () => expect(status([view(2, 0), { type: 'library-failed' }, view(3, 0)])).toBe('library-error'));
+});
+
 describe('statusCopy', () => {
   it('says nothing when the map works and offers recovery only for failures', () => {
     expect(statusCopy('ready')).toBeNull();
     expect(statusCopy('placeholder')).toMatchObject({ retry: false, list: false });
+    expect(statusCopy('partial')).toMatchObject({ retry: true, list: true });
     expect(statusCopy('tile-error')).toMatchObject({ retry: true, list: true });
     expect(statusCopy('offline')).toMatchObject({ retry: true, list: true });
     expect(statusCopy('library-error')).toMatchObject({ retry: false, list: true });
     expect(statusCopy('loading')).toMatchObject({ retry: false, list: false });
   });
-  it('labels the placeholder as a test build, never as a real map', () => {
+  it('labels the placeholder as a test build with test data, never as real places', () => {
     expect(statusCopy('placeholder')!.title).toMatch(/placeholder/i);
     expect(statusCopy('placeholder')!.detail).toMatch(/test build/i);
+    expect(statusCopy('placeholder')!.detail).toMatch(/test data/i);
+    expect(statusCopy('placeholder')!.detail).not.toMatch(/real/i);
   });
 });

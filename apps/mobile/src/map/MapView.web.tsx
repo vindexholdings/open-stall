@@ -3,10 +3,12 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_ZOOM, tileConfig } from './config';
-import { statusCopy, TILE_TIMEOUT_MS, tileStatusOf, type TileFacts } from './tileStatus';
+import { applyTileEvent, initialFacts, statusCopy, TILE_TIMEOUT_MS, tileStatusOf, type TileEvent, type TileFacts } from './tileStatus';
 import type { MapViewProps } from './types';
 
-const INITIAL: TileFacts = { loaded: 0, errored: 0, offline: false, timedOut: false, libraryFailed: false, placeholder: tileConfig.placeholder };
+const INITIAL: TileFacts = initialFacts(tileConfig.placeholder);
+/** The same system font stack the app's own text uses on web (react-native-web's default), so this raw notice matches it. */
+const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
 const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 /**
@@ -39,46 +41,81 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     let map: L.Map | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let observer: ResizeObserver | undefined;
-    const bump = (patch: (f: TileFacts) => TileFacts) => setState((s) => ({ token, facts: patch(s.token === token ? s.facts : INITIAL) }));
+    const bump = (e: TileEvent) => setState((s) => ({ token, facts: applyTileEvent(s.token === token ? s.facts : INITIAL, e) }));
     const start = setTimeout(() => {
-      if (isOffline()) bump((f) => ({ ...f, offline: true }));
+      if (isOffline()) bump({ type: 'offline' });
     }, 0);
-    const onOnline = () => bump((f) => ({ ...f, offline: false }));
-    const onOffline = () => bump((f) => ({ ...f, offline: true }));
+    const onOnline = () => bump({ type: 'online' });
+    const onOffline = () => bump({ type: 'offline' });
+    // Status describes the tiles of the CURRENT viewport and zoom, measured from the page after every tile event and move:
+    // tiles that loaded earlier (or belong to another zoom) never hide a failure now on screen, and a failure ends with its view.
+    const zoomOf = new WeakMap<Element, number>();
+    const failed = new WeakSet<Element>();
+    let stall: ReturnType<typeof setTimeout> | undefined;
     try {
       map = L.map(el).setView([center.latitude, center.longitude], DEFAULT_ZOOM);
-      const layer = L.tileLayer(tileConfig.urlTemplate, { attribution: tileConfig.attribution, maxZoom: tileConfig.maxZoom }).addTo(map);
-      layer.on('tileload', () => bump((f) => ({ ...f, loaded: f.loaded + 1, timedOut: false })));
-      layer.on('tileerror', () => bump((f) => ({ ...f, errored: f.errored + 1 })));
-      for (const m of markers) {
-        const marker = L.circleMarker([m.coordinates.latitude, m.coordinates.longitude], {
-          radius: m.selected ? 11 : 9,
+      const m = map;
+      const measure = () => {
+        const box = el.getBoundingClientRect();
+        const z = Math.round(m.getZoom());
+        let loaded = 0;
+        let errored = 0;
+        el.querySelectorAll('img.leaflet-tile').forEach((t) => {
+          if (zoomOf.get(t) !== z) return;
+          const r = t.getBoundingClientRect();
+          if (r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom) return;
+          if (failed.has(t)) errored++;
+          else if (t.classList.contains('leaflet-tile-loaded')) loaded++;
+        });
+        if (loaded + errored > 0) bump({ type: 'view', loaded, errored });
+      };
+      const layer = L.tileLayer(tileConfig.urlTemplate, { attribution: tileConfig.attribution, maxZoom: tileConfig.maxZoom });
+      // Listeners go on BEFORE the layer is added, so the first load cycle is observed too.
+      layer.on('loading', () => {
+        clearTimeout(stall);
+        stall = setTimeout(() => bump({ type: 'stalled' }), TILE_TIMEOUT_MS);
+      });
+      layer.on('load', () => clearTimeout(stall));
+      layer.on('tileload', (ev: L.TileEvent) => {
+        zoomOf.set(ev.tile, ev.coords.z);
+        failed.delete(ev.tile);
+        measure();
+      });
+      layer.on('tileerror', (ev: L.TileErrorEvent) => {
+        zoomOf.set(ev.tile, ev.coords.z);
+        failed.add(ev.tile);
+        measure();
+      });
+      layer.addTo(map);
+      map.on('moveend zoomend', measure);
+      for (const mk of markers) {
+        const marker = L.circleMarker([mk.coordinates.latitude, mk.coordinates.longitude], {
+          radius: mk.selected ? 11 : 9,
           color: '#ffffff',
           weight: 2,
-          fillColor: m.selected ? colors.accentStrong : m.variant === 'unverified' ? colors.status.unverified.fg : colors.primaryStrong,
+          fillColor: mk.selected ? colors.accentStrong : mk.variant === 'unverified' ? colors.status.unverified.fg : colors.primaryStrong,
           fillOpacity: 1,
         }).addTo(map);
         const text = document.createElement('span');
-        text.textContent = m.label;
+        text.textContent = mk.label;
         marker.bindTooltip(text);
-        marker.on('click', () => select.current?.(m.id));
+        marker.on('click', () => select.current?.(mk.id));
       }
       if (userLocation) {
         L.circleMarker([userLocation.latitude, userLocation.longitude], { radius: 7, color: '#ffffff', weight: 2, fillColor: colors.text, fillOpacity: 1 }).addTo(map);
       }
-      const m = map;
       if (typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver(() => m.invalidateSize());
         observer.observe(el);
       }
-      timer = setTimeout(() => bump((f) => ({ ...f, timedOut: f.loaded === 0 })), TILE_TIMEOUT_MS);
       window.addEventListener('online', onOnline);
       window.addEventListener('offline', onOffline);
     } catch {
-      timer = setTimeout(() => bump((f) => ({ ...f, libraryFailed: true })), 0);
+      timer = setTimeout(() => bump({ type: 'library-failed' }), 0);
     }
     return () => {
       clearTimeout(start);
+      clearTimeout(stall);
       if (timer) clearTimeout(timer);
       observer?.disconnect();
       window.removeEventListener('online', onOnline);
@@ -104,7 +141,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
           role="status"
           aria-live="polite"
           data-map-notice={status}
-          style={{ border: `1px solid ${colors.border}`, borderRadius: radii.md, padding: spacing.md, background: colors.surface, color: colors.text, fontFamily: 'inherit' }}
+          style={{ border: `1px solid ${colors.border}`, borderRadius: radii.md, padding: spacing.md, background: colors.surface, color: colors.text, fontFamily: FONT }}
         >
           <div style={{ fontWeight: 700, fontSize: typography.body.fontSize }}>{copy.title}</div>
           <div style={{ marginTop: 4, fontSize: typography.body.fontSize }}>{copy.detail}</div>
@@ -139,4 +176,5 @@ const buttonStyle = {
   fontSize: typography.body.fontSize,
   fontWeight: 600,
   cursor: 'pointer',
+  fontFamily: FONT,
 } as const;

@@ -29,6 +29,6 @@ export type MapViewProps = {
 
 /**
  * What the map can honestly say about itself. 'placeholder' is the deliberate flat QA tile set (see tileConfig.placeholder); it is
- * NOT a failure. 'tile-error', 'offline' and 'library-error' are failures and offer a retry and the list.
+ * NOT a failure. 'partial', 'tile-error', 'offline' and 'library-error' are failures and offer a retry and the list.
  */
-export type MapTileStatus = 'loading' | 'ready' | 'placeholder' | 'tile-error' | 'offline' | 'library-error';
+export type MapTileStatus = 'loading' | 'ready' | 'placeholder' | 'partial' | 'tile-error' | 'offline' | 'library-error';

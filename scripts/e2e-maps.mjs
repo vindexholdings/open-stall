@@ -38,7 +38,7 @@ const ROWS = [
   row({ id: '3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d05', name: 'Distant Overlook Restroom', lat: 44.56, verification: 'unverified' }),
 ];
 let mode = 'ok'; // ok | error | empty | network
-let tiles = 'ok'; // ok | fail | slow : what the mock tile server does
+let tiles = 'ok'; // ok | fail | half (odd x columns fail) | slow : what the mock tile server does
 const tileHits = [];
 const requests = [];
 
@@ -67,7 +67,7 @@ const mock = createServer(async (req, res) => {
   }
   if (/^\/tiles\/\d+\/\d+\/\d+\.png$/.test(u.pathname)) {
     tileHits.push(u.pathname);
-    if (tiles === 'fail') { res.writeHead(500, cors); return res.end(); }
+    if (tiles === 'fail' || (tiles === 'half' && Number(u.pathname.split('/')[3]) % 2 === 1)) { res.writeHead(500, cors); return res.end(); }
     if (tiles === 'slow') await new Promise((r) => setTimeout(r, 3000));
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', ...cors }); return res.end(TILE);
   }
@@ -264,6 +264,46 @@ try {
     await ctx.close();
     tiles = 'ok';
   }
+  { // the current view decides, not what loaded earlier (Work's reproduced sequences)
+    // Leaflet ignores a zoom click while its zoom animation runs, so let each one finish before the next.
+    const zoomIn = async (page) => { await page.locator('.leaflet-control-zoom-in').click(); await page.waitForTimeout(700); };
+    const zoomOut = async (page) => { await page.locator('.leaflet-control-zoom-out').click(); await page.waitForTimeout(700); };
+    const noticeFont = (page) => page.locator('[data-map-notice]').first().evaluate((e) => getComputedStyle(e).fontFamily);
+    // 1) mixed from the start: some tiles load, some fail
+    const m = await newPage({ width: 390, height: 844 });
+    tiles = 'half';
+    await findNearest(m.page); await showMap(m.page);
+    check(await mapStatus(m.page, 'partial') === 'partial' && (await mapInfo(m.page)).tilesLoaded > 0, 'mixed tiles: some pictures loaded, some failed, and the map says some are missing (not "placeholder")');
+    check(await text(m.page, 'Some map pictures are missing.') && await button(m.page, 'Try again').count() === 1 && await button(m.page, 'Show results list').count() === 1, 'mixed tiles: the notice offers Try again and Show results list');
+    const font = await noticeFont(m.page);
+    check(/apple-system|Segoe|Roboto|Helvetica|Arial/.test(font) && !/serif\s*$/.test(font.replace(/sans-serif/g, '')), 'the notice uses the app’s sans-serif system font, not a serif default', font);
+    await m.page.screenshot({ path: join(SHOTS, '390-map-partial.png') });
+    tiles = 'ok'; await button(m.page, 'Try again').click();
+    check(await mapStatus(m.page, 'placeholder') === 'placeholder' && await m.page.locator('[data-map-notice="partial"]').count() === 0, 'mixed tiles: Try again with working tiles clears the warning');
+    // 2) success first, then a zoom whose tiles all fail: the earlier tiles must not hide it; then recovery without a latch
+    check((await mapInfo(m.page)).tilesLoaded > 0, 'earlier success: tiles are on screen');
+    tiles = 'fail'; await zoomIn(m.page);
+    check(await mapStatus(m.page, 'tile-error') === 'tile-error' && await text(m.page, 'The map pictures couldn’t load.'), 'success, then a zoom whose tiles fail: reported as a failure although earlier tiles loaded');
+    await m.page.screenshot({ path: join(SHOTS, '390-map-failure-after-success.png') });
+    tiles = 'ok'; await zoomOut(m.page);
+    const rec = await mapStatus(m.page, 'placeholder');
+    check(rec === 'placeholder' && await m.page.locator('[data-map-notice]').filter({ hasText: 'couldn’t load' }).count() === 0, 'recovery: moving to a view whose tiles load clears the old failure (no latch)', JSON.stringify({ rec, info: await mapInfo(m.page), hits: tileHits.slice(-8), tiles, tilesDom: await m.page.evaluate(() => [...document.querySelectorAll('img.leaflet-tile')].map((i) => `${i.src.split('/tiles/')[1]}:${i.complete ? (i.naturalWidth ? 'ok' : 'bad') : 'pending'}:${i.className.includes('loaded') ? 'L' : '-'}`)) }));
+    // 3) cached tiles on screen, then offline, then a zoom that needs new tiles
+    await m.ctx.setOffline(true); await m.page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    check(await mapStatus(m.page, 'placeholder') === 'placeholder', 'offline with the whole current view already loaded: no warning');
+    await zoomIn(m.page);
+    check(await mapStatus(m.page, 'offline') === 'offline' && await text(m.page, 'You’re offline.'), 'cached earlier tiles, offline, new view missing tiles: says offline');
+    await m.ctx.setOffline(false); await m.page.evaluate(() => window.dispatchEvent(new Event('online'))); await button(m.page, 'Try again').click();
+    check(await mapStatus(m.page, 'placeholder') === 'placeholder', 'back online: Try again recovers');
+    await m.ctx.close();
+    tiles = 'ok';
+    // 4) the QA copy never calls test data real
+    const c = await newPage({ width: 390, height: 844 });
+    await findNearest(c.page); await showMap(c.page); await mapStatus(c.page, 'placeholder');
+    const note = await c.page.locator('[data-map-notice="placeholder"]').innerText();
+    check(/test build/i.test(note) && /test data/i.test(note) && !/real restroom/i.test(note), 'QA placeholder notice says test data, not real restroom locations', note);
+    await c.ctx.close();
+  }
   { // detail: inline map preview with and without location, one Navigate action, dispatch per platform
     const { ctx, page } = await newPage({ width: 390, height: 844 });
     await findNearest(page);
@@ -313,15 +353,38 @@ try {
     const bu = await clickNavigate(ip, 'Navigate in Apple Maps');
     check(!!bu && bu.includes('dirflg=w'), 'iPhone + Bike: walking directions are what is requested', String(bu));
     await ios.close();
-    // rejected launch: window.open throws → visible, truthful message and a browser fallback
+    // rejected launch, case 1: window.open throws
     const r = await newPage({ width: 390, height: 844 });
     await r.page.addInitScript(() => { window.open = () => { throw new Error('blocked'); }; });
     await r.page.goto(`${base}/location/${LIB}`);
     await r.page.getByRole('button', { name: 'Navigate in Google Maps' }).click();
     check(await r.page.getByRole('alert').filter({ hasText: 'Directions didn’t open' }).count() === 1 && await r.page.getByText('We couldn’t open Google Maps.', { exact: false }).count() >= 1, 'rejected launch: says directions did not open and names the app');
-    check(await r.page.getByRole('button', { name: 'Open in browser' }).count() === 1, 'rejected launch: offers a browser fallback');
-    await r.page.screenshot({ path: join(SHOTS, '390-navigate-rejected.png') });
+    check(await r.page.getByRole('button', { name: 'Open the Google Maps link' }).count() === 1, 'rejected launch: offers the Google Maps web link (worded as a link, not as a forced browser)');
     await r.ctx.close();
+    // case 2: a pop-up blocker refuses (window.open returns null). The fallback is refused too: the error must STAY, with the link to copy.
+    const q = await newPage({ width: 390, height: 844 });
+    await q.page.addInitScript(() => { window.__open = window.open.bind(window); window.__refuse = true; window.open = (...a) => (window.__refuse ? null : window.__open(...a)); });
+    await q.page.goto(`${base}/location/${LIB}`);
+    await q.page.getByRole('button', { name: 'Navigate in Google Maps' }).click();
+    await q.page.getByRole('alert').filter({ hasText: 'Directions didn’t open' }).waitFor({ state: 'visible' });
+    await q.page.screenshot({ path: join(SHOTS, '390-navigate-rejected.png') });
+    await q.page.getByRole('button', { name: 'Open the Google Maps link' }).click();
+    const failed2 = q.page.getByRole('alert').filter({ hasText: 'The directions link didn’t open either' });
+    await failed2.waitFor({ state: 'visible' });
+    const shown = await q.page.getByText(/^https:\/\/www\.google\.com\/maps\/dir\//).first().textContent();
+    check(await failed2.count() === 1 && /destination=44\.5273,-109\.0565&travelmode=/.test(shown ?? '') && !/origin=|44\.5263/.test(shown ?? ''), 'fallback also refused: the error stays, announced, with the destination-only link shown to copy', String(shown));
+    await q.page.screenshot({ path: join(SHOTS, '390-navigate-fallback-failed.png') });
+    check(await q.page.getByRole('button', { name: 'Try the link again' }).count() === 1 && await q.page.getByRole('button', { name: 'Dismiss' }).count() === 1, 'fallback also refused: Try the link again and Dismiss are offered');
+    await q.page.getByRole('button', { name: 'Try the link again' }).click(); await q.page.waitForTimeout(200);
+    check(await failed2.count() === 1, 'a second refusal keeps the error (no silent retry, no dismissal)');
+    await q.page.evaluate(() => { window.__refuse = false; });
+    const before = external.length;
+    const popupP = q.page.context().waitForEvent('page', { timeout: 4000 }).catch(() => null);
+    await q.page.getByRole('button', { name: 'Try the link again' }).click();
+    const pp2 = await popupP; if (pp2) { await pp2.waitForLoadState('domcontentloaded').catch(() => {}); await pp2.close().catch(() => {}); }
+    await q.page.waitForTimeout(200);
+    check(external.slice(before).some((u) => /google\.com\/maps\/dir/.test(u)) && await q.page.getByRole('alert').filter({ hasText: 'didn’t open' }).count() === 0, 'fallback success: the link opens and only then is the notice dismissed');
+    await q.ctx.close();
   }
   { // keyboard order, focus visible and 200% text on the detail screen
     const { ctx, page } = await newPage({ width: 390, height: 844 });
