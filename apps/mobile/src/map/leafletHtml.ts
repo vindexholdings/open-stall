@@ -43,35 +43,43 @@ export function buildLeafletHtml(
   // Status describes the tiles of the CURRENT viewport and zoom, measured after every tile event and move (never lifetime totals),
   // so earlier or cached tiles cannot hide a failure now on screen and a failure ends with its view.
   var mapEl = document.getElementById('map');
-  var zoomOf = new WeakMap(), failed = new WeakSet();
-  var stall = null, stalled = 0, pending = null, last = '';
+  var zoomOf = new WeakMap(), startedAt = new WeakMap(), failed = new WeakSet();
+  var recheck = null, pending = null, last = '';
+  // Same rule as summarizeTiles() in tileStatus.ts: a tile still pending after stallMs is missing BY ITS OWN AGE, so another
+  // tile finishing never clears a visible tile that is still hung; an empty or wholly pending view reports 0 loaded.
   function measure() {
-    var box = mapEl.getBoundingClientRect(), z = Math.round(map.getZoom()), loaded = 0, errored = 0;
+    var box = mapEl.getBoundingClientRect(), z = Math.round(map.getZoom()), now = Date.now();
+    var loaded = 0, errored = 0, next = null;
     mapEl.querySelectorAll('img.leaflet-tile').forEach(function (t) {
+      if (!startedAt.has(t)) startedAt.set(t, now);
       if (zoomOf.get(t) !== z) return;
       var r = t.getBoundingClientRect();
       if (r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom) return;
-      if (failed.has(t)) errored++; else if (t.classList.contains('leaflet-tile-loaded')) loaded++;
+      if (failed.has(t)) errored++;
+      else if (t.classList.contains('leaflet-tile-loaded')) loaded++;
+      else {
+        var age = now - startedAt.get(t);
+        if (age >= d.stallMs) errored++;
+        else { var left = d.stallMs - age; next = next === null ? left : Math.min(next, left); }
+      }
     });
-    return { loaded: loaded, errored: errored };
+    return { loaded: loaded, errored: errored, next: next };
   }
   function report() {
     if (pending) return;
     pending = setTimeout(function () {
       pending = null;
+      clearTimeout(recheck);
       var m = measure();
-      var msg = { type: 'tiles', loaded: m.loaded, errored: m.errored + stalled, offline: navigator.onLine === false };
+      var msg = { type: 'tiles', loaded: m.loaded, errored: m.errored, offline: navigator.onLine === false };
       var key = JSON.stringify(msg);
       if (key !== last) { last = key; post(msg); }
+      if (m.next !== null) recheck = setTimeout(report, m.next + 20);
     }, 150);
   }
-  layer.on('loading', function () {
-    clearTimeout(stall);
-    stall = setTimeout(function () { stalled = 1; report(); }, d.stallMs);
-  });
-  layer.on('load', function () { clearTimeout(stall); stalled = 0; report(); });
-  layer.on('tileload', function (e) { zoomOf.set(e.tile, e.coords.z); failed.delete(e.tile); stalled = 0; report(); });
-  layer.on('tileerror', function (e) { zoomOf.set(e.tile, e.coords.z); failed.add(e.tile); stalled = 0; report(); });
+  layer.on('tileloadstart', function (e) { zoomOf.set(e.tile, e.coords.z); startedAt.set(e.tile, Date.now()); failed.delete(e.tile); report(); });
+  layer.on('tileload', function (e) { zoomOf.set(e.tile, e.coords.z); failed.delete(e.tile); report(); });
+  layer.on('tileerror', function (e) { zoomOf.set(e.tile, e.coords.z); failed.add(e.tile); report(); });
   layer.addTo(map);
   map.on('moveend zoomend', report);
   window.addEventListener('online', report);

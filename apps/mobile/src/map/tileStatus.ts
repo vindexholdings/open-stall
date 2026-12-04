@@ -20,6 +20,39 @@ export type TileFacts = {
   placeholder: boolean;
 };
 
+/** One tile element as the page sees it. */
+export type TileSample = { zoom: number; inView: boolean; state: 'loaded' | 'failed' | 'pending'; startedAt: number };
+
+/**
+ * Classify the tiles of the CURRENT viewport and zoom. A tile still pending after `timeoutMs` counts as missing, by ITS OWN age, so
+ * another tile finishing never clears a visible tile that is still hung. `nextCheckMs` is when the oldest pending tile will cross the
+ * limit (null when nothing is pending), so the caller can re-measure then. An empty viewport is 0/0 (nothing to show yet, not "fine").
+ * The generated native page implements the same rule inline; both are tested against the same table.
+ */
+export function summarizeTiles(
+  samples: readonly TileSample[],
+  zoom: number,
+  now: number,
+  timeoutMs: number,
+): { loaded: number; errored: number; pending: number; nextCheckMs: number | null } {
+  let loaded = 0;
+  let errored = 0;
+  let pending = 0;
+  let next: number | null = null;
+  for (const t of samples) {
+    if (t.zoom !== zoom || !t.inView) continue;
+    if (t.state === 'loaded') loaded++;
+    else if (t.state === 'failed') errored++;
+    else if (now - t.startedAt >= timeoutMs) errored++;
+    else {
+      pending++;
+      const left = timeoutMs - (now - t.startedAt);
+      next = next === null ? left : Math.min(next, left);
+    }
+  }
+  return { loaded, errored, pending, nextCheckMs: next };
+}
+
 export const initialFacts = (placeholder: boolean, offline = false): TileFacts => ({ loaded: 0, errored: 0, offline, libraryFailed: false, placeholder });
 
 export type TileEvent =

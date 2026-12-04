@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { leafletAssets, tileConfig, type LeafletAssets } from './config';
 import { buildLeafletHtml, parseMapMessage, parseSelectMessage } from './leafletHtml';
+import { summarizeTiles } from './tileStatus';
 
 const cdn: LeafletAssets = { cssUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css', jsUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js', integrity: { css: 'sha256-AAAA', js: 'sha256-BBBB' } };
 const colors = { marker: '#0B63C4', selected: '#00776E', unverified: '#92400E', user: '#111827' };
@@ -78,22 +79,17 @@ describe('parseMapMessage', () => {
 
 // The generated native page is run here against a fake Leaflet and DOM, so what the WebView would report is checked, not just the rule.
 describe('native page tile reporting (executed against a fake Leaflet)', () => {
-  type Tile = { z: number; loadedClass: boolean; inView: boolean; classList: { contains: (c: string) => boolean }; getBoundingClientRect: () => { left: number; right: number; top: number; bottom: number } };
+  type Tile = { z: number; state: 'loaded' | 'failed' | 'pending'; inView: boolean; started: number; classList: { contains: (c: string) => boolean }; getBoundingClientRect: () => { left: number; right: number; top: number; bottom: number } };
   function harness() {
     const posted: Record<string, unknown>[] = [];
     const timers: { at: number; fn: () => void; id: number; dead?: boolean }[] = [];
-    let now = 0;
+    let now = 1000;
     let nextId = 1;
     const tiles: Tile[] = [];
     const layerHandlers: Record<string, ((e?: unknown) => void)[]> = {};
     const mapHandlers: Record<string, (() => void)[]> = {};
     let zoom = 14;
     let online = true;
-    const mk = (z: number, inView = true): Tile => {
-      const t: Tile = { z, loadedClass: false, inView, classList: { contains: (c) => c === 'leaflet-tile-loaded' && t.loadedClass }, getBoundingClientRect: () => (t.inView ? { left: 10, right: 50, top: 10, bottom: 50 } : { left: 900, right: 940, top: 900, bottom: 940 }) };
-      tiles.push(t);
-      return t;
-    };
     const chain: Record<string, unknown> = {};
     chain.addTo = () => chain;
     chain.bindTooltip = () => chain;
@@ -110,6 +106,7 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
       document: { getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, right: 300, top: 0, bottom: 300 }), querySelectorAll: () => ({ forEach: (cb: (t: Tile) => void) => tiles.forEach(cb) }) }), createElement: () => ({}) },
       window: { ReactNativeWebView: { postMessage: (m: string) => posted.push(JSON.parse(m)) }, addEventListener: () => undefined },
       navigator: { get onLine() { return online; } },
+      Date: { now: () => now },
       setTimeout: (fn: () => void, ms: number) => { const t = { at: now + ms, fn, id: nextId++ }; timers.push(t); return t.id; },
       clearTimeout: (id: number) => { const t = timers.find((x) => x.id === id); if (t) t.dead = true; },
       WeakMap,
@@ -121,51 +118,124 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).pop()!;
     new Function(...Object.keys(sandbox), script)(...Object.values(sandbox));
     const fire = (n: string, e?: unknown) => (layerHandlers[n] ?? []).forEach((h) => h(e));
+    // advance() runs timers in order, including ones that earlier timers schedule inside the window.
     const advance = (ms: number) => {
-      now += ms;
-      for (const t of [...timers].sort((a, b) => a.at - b.at)) if (!t.dead && t.at <= now) { t.dead = true; t.fn(); }
+      const end = now + ms;
+      for (;;) {
+        const due = timers.filter((t) => !t.dead && t.at <= end).sort((a, b) => a.at - b.at)[0];
+        if (!due) break;
+        now = Math.max(now, due.at);
+        due.dead = true;
+        due.fn();
+      }
+      now = end;
     };
+    const begin = (z = 14, inView = true): Tile => {
+      const t: Tile = { z, state: 'pending', inView, started: now, classList: { contains: (c) => c === 'leaflet-tile-loaded' && t.state === 'loaded' }, getBoundingClientRect: () => (t.inView ? { left: 10, right: 50, top: 10, bottom: 50 } : { left: 900, right: 940, top: 900, bottom: 940 }) };
+      tiles.push(t);
+      fire('tileloadstart', { tile: t, coords: { z } });
+      return t;
+    };
+    const finish = (t: Tile) => { t.state = 'loaded'; fire('tileload', { tile: t, coords: { z: t.z } }); };
+    const breakIt = (t: Tile) => { t.state = 'failed'; fire('tileerror', { tile: t, coords: { z: t.z } }); };
     return {
       posted,
       advance,
-      load: (z = 14, inView = true) => { const t = mk(z, inView); t.loadedClass = true; fire('tileload', { tile: t, coords: { z } }); return t; },
-      fail: (z = 14, inView = true) => { const t = mk(z, inView); fire('tileerror', { tile: t, coords: { z } }); return t; },
-      reload: (t: Tile) => { t.loadedClass = true; fire('tileload', { tile: t, coords: { z: t.z } }); },
-      start: () => fire('loading'),
-      done: () => fire('load'),
+      begin,
+      finish,
+      breakIt,
+      load: (z = 14, inView = true) => { const t = begin(z, inView); finish(t); return t; },
+      fail: (z = 14, inView = true) => { const t = begin(z, inView); breakIt(t); return t; },
       zoomTo: (z: number) => { zoom = z; (mapHandlers.zoomend ?? []).forEach((h) => h()); },
-      setOnline: (v: boolean) => { online = v; },
+      setOnline: (v: boolean) => { online = v; (mapHandlers.moveend ?? []).forEach((h) => h()); },
+      samples: () => tiles.map((t) => ({ zoom: t.z, inView: t.inView, state: t.state, startedAt: t.started })),
+      zoom: () => zoom,
+      now: () => now,
       last: () => posted[posted.length - 1],
     };
   }
+  const LIMIT = 10000;
 
   it('one tile loaded then twelve failed reports the failures (not only the first success)', () => {
     const h = harness();
-    h.start(); h.load();
+    h.load();
     for (let i = 0; i < 12; i++) h.fail();
     h.advance(200);
     expect(h.last()).toEqual({ type: 'tiles', loaded: 1, errored: 12, offline: false });
   });
   it('after a zoom, cached tiles of the old zoom do not count, so a fully failing new view is an error', () => {
     const h = harness();
-    h.start(); h.load(); h.load(); h.advance(200);
+    h.load(); h.load(); h.advance(200);
     expect(h.last()).toMatchObject({ loaded: 2, errored: 0 });
-    h.zoomTo(15); h.start(); h.fail(15); h.fail(15); h.advance(200);
+    h.zoomTo(15); h.fail(15); h.fail(15); h.advance(200);
     expect(h.last()).toEqual({ type: 'tiles', loaded: 0, errored: 2, offline: false });
   });
   it('tiles outside the viewport are ignored, and a retried tile that loads clears its failure (no latch)', () => {
     const h = harness();
-    h.start(); h.fail(14, false); const bad = h.fail(); h.load(); h.advance(200);
+    h.fail(14, false); const bad = h.fail(); h.load(); h.advance(200);
     expect(h.last()).toMatchObject({ loaded: 1, errored: 1 });
-    h.reload(bad); h.advance(200);
+    h.finish(bad); h.advance(200);
     expect(h.last()).toMatchObject({ loaded: 2, errored: 0 });
   });
-  it('tiles that never answer are reported as missing after the time limit, and the report goes online/offline with the connection', () => {
+  it('success, then a wholly pending viewport: the old success is REPLACED (0 loaded), then the hung tiles are reported missing by their own age', () => {
     const h = harness();
-    h.start(); h.load(); h.advance(200);
-    h.advance(10000); h.advance(200);
+    h.load(); h.load(); h.advance(200);
+    expect(h.last()).toMatchObject({ loaded: 2, errored: 0 });
+    h.zoomTo(15); h.begin(15); h.begin(15); h.begin(15); h.advance(200);
+    expect(h.last()).toEqual({ type: 'tiles', loaded: 0, errored: 0, offline: false });
+    h.advance(LIMIT);
+    expect(h.last()).toEqual({ type: 'tiles', loaded: 0, errored: 3, offline: false });
+  });
+  it('an empty viewport (a zoom before any tile exists) reports nothing loaded rather than keeping the last view', () => {
+    const h = harness();
+    h.load(); h.advance(200);
+    h.zoomTo(16); h.advance(200);
+    expect(h.last()).toMatchObject({ loaded: 0, errored: 0 });
+  });
+  it('partial completion with another hung visible tile: finishing other tiles never clears the hung one', () => {
+    const h = harness();
+    const a = h.begin(); const b = h.begin(); h.begin(); // c hangs
+    h.advance(1000); h.finish(a); h.finish(b); h.advance(200);
+    expect(h.last()).toMatchObject({ loaded: 2, errored: 0 }); // c is still within its time limit
+    h.advance(LIMIT);
+    expect(h.last()).toMatchObject({ loaded: 2, errored: 1 }); // c has hung past its own limit
+    const d = h.begin(); h.finish(d); h.advance(300); // unrelated tiles complete later
+    expect(h.last()).toMatchObject({ loaded: 3, errored: 1 });
+    const e = h.begin(); h.breakIt(e); h.advance(300);
+    expect(h.last()).toMatchObject({ loaded: 3, errored: 2 });
+  });
+  it('recovery: a hung tile that finally loads, or leaves the view, stops counting', () => {
+    const h = harness();
+    const c = h.begin(); h.load(); h.advance(LIMIT + 300);
     expect(h.last()).toMatchObject({ loaded: 1, errored: 1 });
-    h.setOnline(false); h.done(); h.advance(200);
+    h.finish(c); h.advance(300);
+    expect(h.last()).toMatchObject({ loaded: 2, errored: 0 });
+    const h2 = harness();
+    h2.begin(); h2.load(); h2.advance(LIMIT + 300);
+    expect(h2.last()).toMatchObject({ loaded: 1, errored: 1 });
+    h2.zoomTo(15); h2.load(15); h2.advance(300);
+    expect(h2.last()).toMatchObject({ loaded: 1, errored: 0 });
+  });
+  it('the report follows the connection', () => {
+    const h = harness();
+    h.load(); h.advance(200);
+    h.setOnline(false); h.advance(200);
     expect(h.last()).toMatchObject({ offline: true });
+  });
+  it('the page and the shared rule (summarizeTiles) agree on every step of a mixed scenario', () => {
+    const h = harness();
+    const steps: (() => void)[] = [
+      () => { h.load(); h.fail(); h.begin(); },
+      () => h.advance(LIMIT + 50),
+      () => { h.zoomTo(15); h.begin(15); h.load(15); },
+      () => h.advance(LIMIT + 50),
+      () => { h.fail(15, false); h.fail(15); },
+    ];
+    for (const step of steps) {
+      step();
+      h.advance(300);
+      const want = summarizeTiles(h.samples(), h.zoom(), h.now(), LIMIT);
+      expect(h.last()).toMatchObject({ loaded: want.loaded, errored: want.errored });
+    }
   });
 });

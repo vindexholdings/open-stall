@@ -38,7 +38,7 @@ const ROWS = [
   row({ id: '3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d05', name: 'Distant Overlook Restroom', lat: 44.56, verification: 'unverified' }),
 ];
 let mode = 'ok'; // ok | error | empty | network
-let tiles = 'ok'; // ok | fail | half (odd x columns fail) | slow : what the mock tile server does
+let tiles = 'ok'; // ok | fail | half (odd x columns fail) | hang (never answers) | halfhang (odd x columns never answer) | slow : what the mock tile server does
 const tileHits = [];
 const requests = [];
 
@@ -67,6 +67,7 @@ const mock = createServer(async (req, res) => {
   }
   if (/^\/tiles\/\d+\/\d+\/\d+\.png$/.test(u.pathname)) {
     tileHits.push(u.pathname);
+    if (tiles === 'hang' || (tiles === 'halfhang' && Number(u.pathname.split('/')[3]) % 2 === 1)) return; // never answers; the connection is dropped when the page or the test ends
     if (tiles === 'fail' || (tiles === 'half' && Number(u.pathname.split('/')[3]) % 2 === 1)) { res.writeHead(500, cors); return res.end(); }
     if (tiles === 'slow') await new Promise((r) => setTimeout(r, 3000));
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', ...cors }); return res.end(TILE);
@@ -297,6 +298,29 @@ try {
     check(await mapStatus(m.page, 'placeholder') === 'placeholder', 'back online: Try again recovers');
     await m.ctx.close();
     tiles = 'ok';
+    // 5) tiles that never answer (hung), judged by their own age
+    const hg = await newPage({ width: 390, height: 844 });
+    tiles = 'ok';
+    await findNearest(hg.page); await showMap(hg.page);
+    check(await mapStatus(hg.page, 'placeholder') === 'placeholder', 'hung tiles: starts from a loaded map');
+    tiles = 'hang'; await zoomIn(hg.page);
+    check(await mapStatus(hg.page, 'loading', 3000) === 'loading' && await text(hg.page, 'Loading the map…'), 'success, then a wholly pending view: the old "ready/placeholder" is replaced by Loading the map… (not kept)');
+    check(await mapStatus(hg.page, 'tile-error', 14000) === 'tile-error' && await text(hg.page, 'The map pictures couldn’t load.'), 'tiles that never answer are reported as failed after the time limit');
+    tiles = 'ok'; await zoomOut(hg.page);
+    check(await mapStatus(hg.page, 'placeholder') === 'placeholder', 'moving away from the hung view recovers');
+    await hg.ctx.close();
+    const hh = await newPage({ width: 390, height: 844 });
+    tiles = 'halfhang';
+    await findNearest(hh.page); await showMap(hh.page);
+    check((await mapInfo(hh.page)).tilesLoaded > 0, 'some tiles answer while others hang');
+    check(await mapStatus(hh.page, 'partial', 14000) === 'partial' && await text(hh.page, 'Some map pictures are missing.'), 'another hung visible tile makes the map partial even though other tiles finished (no clearing by unrelated completion)');
+    await hh.page.waitForTimeout(1500);
+    check((await mapInfo(hh.page)).status === 'partial', 'the hung tile stays visible to status');
+    await hh.page.screenshot({ path: join(SHOTS, '390-map-hung-partial.png') });
+    tiles = 'ok'; await button(hh.page, 'Try again').click();
+    check(await mapStatus(hh.page, 'placeholder') === 'placeholder', 'hung tiles: Try again recovers once they answer');
+    await hh.ctx.close();
+    tiles = 'ok';
     // 4) the QA copy never calls test data real
     const c = await newPage({ width: 390, height: 844 });
     await findNearest(c.page); await showMap(c.page); await mapStatus(c.page, 'placeholder');
@@ -408,6 +432,6 @@ try {
     await t.ctx.close(); tiles = 'ok';
   }
   check(external.filter((u) => !/maps\.apple\.com|google\.com\/maps/.test(u)).length === 0, 'no request left the test machine except the maps links the app was asked to open', external.filter((u) => !/maps\.apple\.com|google\.com\/maps/.test(u)).slice(0, 3).join(' '));
-} finally { await browser.close(); mock.close(); app.close(); if (!reuse) rmSync(out, { recursive: true, force: true }); }
+} finally { await browser.close(); mock.closeAllConnections?.(); mock.close(); app.close(); if (!reuse) rmSync(out, { recursive: true, force: true }); }
 console.log(`\n${passed} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

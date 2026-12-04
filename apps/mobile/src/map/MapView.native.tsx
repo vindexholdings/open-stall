@@ -55,8 +55,8 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
       if (msg.type === 'select') onSelectMarker?.(msg.id);
       else if (msg.type === 'library-error') apply({ type: 'library-failed' });
       else {
-        // The page measures the CURRENT viewport; a report with no tiles yet changes only the connection state.
-        if (msg.loaded + msg.errored > 0) apply({ type: 'view', loaded: msg.loaded, errored: msg.errored });
+        // The page measures the CURRENT viewport and always replaces the counts: a wholly pending view reports 0 loaded.
+        apply({ type: 'view', loaded: msg.loaded, errored: msg.errored });
         apply({ type: msg.offline ? 'offline' : 'online' });
       }
     },

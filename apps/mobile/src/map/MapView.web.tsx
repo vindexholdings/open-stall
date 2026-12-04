@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_ZOOM, tileConfig } from './config';
-import { applyTileEvent, initialFacts, statusCopy, TILE_TIMEOUT_MS, tileStatusOf, type TileEvent, type TileFacts } from './tileStatus';
+import { applyTileEvent, initialFacts, statusCopy, summarizeTiles, TILE_TIMEOUT_MS, tileStatusOf, type TileEvent, type TileFacts, type TileSample } from './tileStatus';
 import type { MapViewProps } from './types';
 
 const INITIAL: TileFacts = initialFacts(tileConfig.placeholder);
@@ -50,32 +50,42 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     // Status describes the tiles of the CURRENT viewport and zoom, measured from the page after every tile event and move:
     // tiles that loaded earlier (or belong to another zoom) never hide a failure now on screen, and a failure ends with its view.
     const zoomOf = new WeakMap<Element, number>();
+    const startedAt = new WeakMap<Element, number>();
     const failed = new WeakSet<Element>();
-    let stall: ReturnType<typeof setTimeout> | undefined;
+    let recheck: ReturnType<typeof setTimeout> | undefined;
     try {
       map = L.map(el).setView([center.latitude, center.longitude], DEFAULT_ZOOM);
       const m = map;
+      // Re-measured after every tile event and move, and again when the oldest still-pending tile crosses the time limit, so a
+      // hung visible tile is judged by its own age and nothing else finishing can hide it. Always replaces the counts, so a view
+      // with nothing loaded yet shows as loading instead of keeping the previous view's "ready".
       const measure = () => {
+        clearTimeout(recheck);
         const box = el.getBoundingClientRect();
-        const z = Math.round(m.getZoom());
-        let loaded = 0;
-        let errored = 0;
+        const now = Date.now();
+        const samples: TileSample[] = [];
         el.querySelectorAll('img.leaflet-tile').forEach((t) => {
-          if (zoomOf.get(t) !== z) return;
           const r = t.getBoundingClientRect();
-          if (r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom) return;
-          if (failed.has(t)) errored++;
-          else if (t.classList.contains('leaflet-tile-loaded')) loaded++;
+          if (!startedAt.has(t)) startedAt.set(t, now);
+          samples.push({
+            zoom: zoomOf.get(t) ?? -1,
+            inView: !(r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom),
+            state: failed.has(t) ? 'failed' : t.classList.contains('leaflet-tile-loaded') ? 'loaded' : 'pending',
+            startedAt: startedAt.get(t) ?? now,
+          });
         });
-        if (loaded + errored > 0) bump({ type: 'view', loaded, errored });
+        const sum = summarizeTiles(samples, Math.round(m.getZoom()), now, TILE_TIMEOUT_MS);
+        bump({ type: 'view', loaded: sum.loaded, errored: sum.errored });
+        if (sum.nextCheckMs !== null) recheck = setTimeout(measure, sum.nextCheckMs + 20);
       };
       const layer = L.tileLayer(tileConfig.urlTemplate, { attribution: tileConfig.attribution, maxZoom: tileConfig.maxZoom });
-      // Listeners go on BEFORE the layer is added, so the first load cycle is observed too.
-      layer.on('loading', () => {
-        clearTimeout(stall);
-        stall = setTimeout(() => bump({ type: 'stalled' }), TILE_TIMEOUT_MS);
+      // Listeners go on BEFORE the layer is added, so the first tiles are observed too.
+      layer.on('tileloadstart', (ev: L.TileEvent) => {
+        zoomOf.set(ev.tile, ev.coords.z);
+        startedAt.set(ev.tile, Date.now());
+        failed.delete(ev.tile);
+        measure();
       });
-      layer.on('load', () => clearTimeout(stall));
       layer.on('tileload', (ev: L.TileEvent) => {
         zoomOf.set(ev.tile, ev.coords.z);
         failed.delete(ev.tile);
@@ -115,7 +125,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     }
     return () => {
       clearTimeout(start);
-      clearTimeout(stall);
+      clearTimeout(recheck);
       if (timer) clearTimeout(timer);
       observer?.disconnect();
       window.removeEventListener('online', onOnline);

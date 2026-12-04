@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTileEvent, initialFacts, statusCopy, tileStatusOf, type TileEvent, type TileFacts } from './tileStatus';
+import { applyTileEvent, initialFacts, statusCopy, summarizeTiles, tileStatusOf, type TileEvent, type TileFacts } from './tileStatus';
 
 const base = initialFacts(false);
 const run = (events: TileEvent[], start: TileFacts = base) => events.reduce(applyTileEvent, start);
@@ -77,4 +77,24 @@ describe('statusCopy', () => {
     expect(statusCopy('placeholder')!.detail).toMatch(/test data/i);
     expect(statusCopy('placeholder')!.detail).not.toMatch(/real/i);
   });
+});
+
+describe('summarizeTiles (current viewport, per-tile time limit)', () => {
+  const T = 10000;
+  const tile = (state: 'loaded' | 'failed' | 'pending', startedAt = 0, zoom = 14, inView = true) => ({ zoom, inView, state, startedAt });
+  it('counts only tiles at this zoom that are in view', () => {
+    expect(summarizeTiles([tile('loaded'), tile('loaded', 0, 13), tile('failed', 0, 14, false), tile('failed')], 14, 500, T)).toMatchObject({ loaded: 1, errored: 1, pending: 0 });
+  });
+  it('a wholly pending view is 0 loaded, 0 errored, until the limit', () => {
+    const t = [tile('pending', 100), tile('pending', 200)];
+    expect(summarizeTiles(t, 14, 5000, T)).toEqual({ loaded: 0, errored: 0, pending: 2, nextCheckMs: 5100 });
+    expect(summarizeTiles(t, 14, 10100, T)).toMatchObject({ loaded: 0, errored: 1, pending: 1 });
+    expect(summarizeTiles(t, 14, 10200, T)).toMatchObject({ loaded: 0, errored: 2, pending: 0, nextCheckMs: null });
+  });
+  it('a hung tile stays missing whatever else finishes (its own age decides)', () => {
+    const hung = tile('pending', 0);
+    expect(summarizeTiles([hung, tile('loaded', 9000)], 14, 12000, T)).toMatchObject({ loaded: 1, errored: 1 });
+    expect(summarizeTiles([hung, tile('loaded', 9000), tile('loaded', 11900)], 14, 12000, T)).toMatchObject({ loaded: 2, errored: 1 });
+  });
+  it('an empty viewport is nothing, not fine', () => expect(summarizeTiles([], 14, 0, T)).toEqual({ loaded: 0, errored: 0, pending: 0, nextCheckMs: null }));
 });
