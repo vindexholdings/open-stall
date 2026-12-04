@@ -67,6 +67,8 @@ jobs:
         run: npm run test:e2e:nav
       - name: Maps and navigation (real browser, mock backend; map sizing, tile states, detail preview, directions dispatch)
         run: npm run test:e2e:maps
+      - name: One-tap corrections (real browser, mock backend; amenity Yes/No/Not sure, hours, pin; no hosted service)
+        run: npm run test:e2e:corrections
       - name: Mobile QA mock backend self-test (no Metro; the Metro/bundle half is manual)
         run: npm run qa:selftest
       - name: Admin sign-in/MFA/queue UI test (real browser, mock backend)

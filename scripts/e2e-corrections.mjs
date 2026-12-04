@@ -5,6 +5,7 @@ import { Buffer } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { deflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -44,6 +45,14 @@ let delay = 0;
 let lose = null; // { fn, times }: the mutation IS recorded, but the response is lost (socket destroyed)
 let logoutFail = false;
 const requests = [];
+
+// A flat 256x256 PNG built with zlib only (the same pattern as scripts/e2e-maps.mjs and the QA mock server), served for every tile request.
+const crcTable = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (b) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]); };
+const flatPng = (w, h, rgb) => { const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2; const raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) { raw[y * (w * 3 + 1)] = 0; for (let x = 0; x < w; x++) raw.set(rgb, y * (w * 3 + 1) + 1 + x * 3); } return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]); };
+const TILE = flatPng(256, 256, [221, 224, 229]);
+let tiles = 'ok'; // ok | fail : an explicit injected mode, so a failing tile server is never passed off as the happy path
 const WRITES = ['add_favorite', 'remove_favorite', 'submit_location', 'submit_location_edit', 'update_my_profile', 'delete_my_account', 'list_my_favorites'];
 const mock = createServer(async (req, res) => {
   const u = new URL(req.url, `http://127.0.0.1:${MOCK_PORT}`);
@@ -53,6 +62,10 @@ const mock = createServer(async (req, res) => {
   const data = body ? JSON.parse(body) : {};
   const json = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json', ...cors }); res.end(JSON.stringify(obj)); };
   requests.push({ path: u.pathname, auth: req.headers.authorization ?? null, body: data });
+  if (/^\/tiles\/\d+\/\d+\/\d+\.png$/.test(u.pathname)) {
+    if (tiles === 'fail') { res.writeHead(500, cors); return res.end(); }
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', ...cors }); return res.end(TILE);
+  }
   if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') {
     if (netFail) return req.socket.destroy();
     if (delay) await new Promise((r) => setTimeout(r, delay));
@@ -97,7 +110,7 @@ const out = reuse ?? mkdtempSync(join(tmpdir(), 'open-stall-corrections-'));
 if (!existsSync(join(out, 'index.html'))) {
   execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png` },
+    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1' },
   });
 }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.ttf': 'font/ttf' };
@@ -289,6 +302,9 @@ try {
     acct.edits.length = 0;
     await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     await dialog(page).getByRole('region', { name: /Map to correct the pin/ }).waitFor({ state: 'visible' });
+    const mapState = async () => { const t0 = Date.now(); let st = null; while (Date.now() - t0 < 8000) { st = await dialog(page).locator('[data-map-status]').first().getAttribute('data-map-status'); if (st === 'placeholder' || st === 'ready') return st; await page.waitForTimeout(100); } return st; };
+    const mapSt = await mapState();
+    check(mapSt === 'placeholder' && await text(page, 'QA placeholder map') && await dialog(page).getByText('couldn’t load', { exact: false }).count() === 0, 'pin: the sheet map reaches the labeled QA placeholder (tiles load; not a tile error) before any move', String(mapSt));
     check(await page.evaluate(() => window.__geo) === 0, 'pin: the device position is NOT requested just by opening the sheet');
     check(await text(page, 'The pin has not moved yet.'), 'pin: says the pin has not moved');
     await acceptAttestation(page); await sendBtn(page).click();
@@ -309,7 +325,7 @@ try {
     // current position, only when chosen
     await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     await button(page, 'Use my current position').click();
-    await text(page, 'About');
+    await dialog(page).getByText(/of the current pin\./).waitFor({ state: 'visible' }); // the move is described only once the position arrived
     const geoCalls = await page.evaluate(() => window.__geo);
     check(geoCalls >= 1 && geoCalls <= 2, 'pin: the device position is requested only after choosing it', String(geoCalls));
     await acceptAttestation(page); await sendBtn(page).click(); await text(page, 'Sent for review');
