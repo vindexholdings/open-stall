@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { openDirections, providerFor, providerName } from './directions';
+import { openDirections, openFallback, providerFor, providerName } from './directions';
 
 const dest = { latitude: 44.5273, longitude: -109.0565 };
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
@@ -70,5 +70,25 @@ describe('openDirections', () => {
       expect(r.message).toMatch(/Apple Maps/);
       expect(r.fallbackUrl).toBe('https://www.google.com/maps/dir/?api=1&destination=44.5273,-109.0565&travelmode=walking');
     }
+  });
+});
+
+describe('openFallback', () => {
+  const url = 'https://www.google.com/maps/dir/?api=1&destination=44.5273,-109.0565&travelmode=walking';
+  it('reports opened only when the launch resolved', async () => {
+    const open = vi.fn().mockResolvedValue(undefined);
+    expect(await openFallback(url, open)).toBe('opened');
+    expect(open).toHaveBeenCalledWith(url);
+  });
+  it('reports failed when the second launch also fails, once, without retrying by itself', async () => {
+    const open = vi.fn().mockRejectedValue(new Error('refused'));
+    expect(await openFallback(url, open)).toBe('failed');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+  it('never launches a URL that is not a known maps link', async () => {
+    const open = vi.fn().mockResolvedValue(undefined);
+    expect(await openFallback('https://evil.example/maps/dir/?api=1&destination=1,2', open)).toBe('failed');
+    expect(await openFallback('javascript:alert(1)', open)).toBe('failed');
+    expect(open).not.toHaveBeenCalled();
   });
 });

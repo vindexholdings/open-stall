@@ -64,9 +64,24 @@ export async function openDirections(args: {
       ok: false,
       provider,
       reason: 'open-failed',
-      message: `We couldn’t open ${providerName(provider)}. You can open the directions in your browser instead.`,
+      message: `We couldn’t open ${providerName(provider)}. You can try the Google Maps web link instead.`,
       fallbackUrl,
       note,
     };
+  }
+}
+
+/**
+ * Open the plain Google Maps web link after the maps app could not be opened. Reports what actually happened, so the screen can keep
+ * its error up (and offer the link to copy) when this fails too. One attempt per call; never retries by itself. The link is only
+ * used if it is a known maps URL. Note the same launch call is used on phones, so this does not force a particular browser.
+ */
+export async function openFallback(url: string, open: (url: string) => Promise<unknown>): Promise<'opened' | 'failed'> {
+  if (!isKnownNavigationUrl(url)) return 'failed';
+  try {
+    await open(url);
+    return 'opened';
+  } catch {
+    return 'failed';
   }
 }
