@@ -1,9 +1,9 @@
 # Project State
-Last updated: 2026-11-30 (Expo SDK 58 upgrade delivered for Work review; rewards P1-P4, OS-APP-FEEDBACK F1 and F2 ACCEPTED locally; F3 navigation 2x text and integrated closure ACCEPTED locally by Work 36545bf; local App Feedback milestone closed)
+Last updated: 2026-12-04 (M1 Maps and Navigation delivered locally for Work's review, not pushed: read-only credential, bundle delivery; Expo SDK 58 upgrade delivered for Work review; rewards P1-P4, OS-APP-FEEDBACK F1 and F2 ACCEPTED locally; F3 navigation 2x text and integrated closure ACCEPTED locally by Work 36545bf; local App Feedback milestone closed)
 Authority and single decision register: GOVERNANCE.md; latest CHATGPT REVIEW supplies the bounded current assignment. Older completed/historical entries below preserve provenance and do not reopen superseded owner gates.
 Current milestone: Expo SDK 58 upgrade (57 -> 58) DELIVERED locally for Work's review (exact SHAs in HANDOFF; versions, fixes and results in TESTING.md). App Feedback F1-F3 and rewards P1-P4 remain accepted locally; native/device/reader release tests remain open and now apply to the SDK 58 build.
 Active blocker: none. Standing constraint: disposable PG16 only, no hosted DB, migration promotion, activation or GitHub issue creation. OS-A11Y-NAV-TEXT200 CLOSED for the measured browser scope (native large text NOT RUN). Status: WAITING_OWNER_RELEASE_READINESS.
-Next authorized action: wait for Work's review of the SDK 58 delivery; Work has queued mobile product priorities behind it (HANDOFF 9d78a34). Physical iPhone/Android, Simulator/emulator, Expo Go launch and EAS builds are NOT RUN.
+Next authorized action: wait for Work's focused review of M1 (HANDOFF top entry; branch m1-maps-navigation, base de63999); SDK 58 is accepted (de63999). Previously: wait for Work's review of the SDK 58 delivery; Work has queued mobile product priorities behind it (HANDOFF 9d78a34). Physical iPhone/Android, Simulator/emulator, Expo Go launch and EAS builds are NOT RUN.
 (superseded: P1-P4 accepted by Work; historical provenance is in HANDOFF.)
 (superseded: P1-P4 accepted by Work; historical provenance is in HANDOFF.)
 Branch/source of truth: vindexholdings/open-stall, origin/claude-local. main/PR#1/old branch remain unmerged. Rewards disabled/budget unset outside explicit disposable fixtures.
