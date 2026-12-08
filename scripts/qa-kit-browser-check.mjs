@@ -11,6 +11,7 @@ import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
 import { refuseIfEnvFiles } from './qa-env-guard.mjs';
 import { expoArgv } from './qa-expo.mjs';
+import { buildQaEnv } from './qa-env.mjs';
 import { startQaMock } from './qa-mock-server.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -34,7 +35,7 @@ if (!existsSync(join(out, 'index.html'))) {
   const [expoBin, ...expoRest] = expoArgv(['export', '--clear', '--platform', 'web', '--output-dir', out]);
   execFileSync(expoBin, expoRest, {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-    env: { ...process.env, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_SUPABASE_URL: U, EXPO_PUBLIC_SUPABASE_ANON_KEY: 'qa-mock-anon-key', EXPO_PUBLIC_MAP_TILE_URL: `${U}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_LEAFLET_BASE_URL: `${U}/leaflet`, EXPO_PUBLIC_QA_MOCK: '1' },
+    env: buildQaEnv(process.env, U), // the launcher's own environment (provider flags forced off even if this shell sets them)
   });
 }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.ttf': 'font/ttf' };

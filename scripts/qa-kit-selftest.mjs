@@ -11,6 +11,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { envFilesIn } from './qa-env-guard.mjs';
+import { buildQaEnv } from './qa-env.mjs';
 import { expoCli } from './qa-expo.mjs';
 import { environmentSummary, freePort, hintsFor, probeStatus, reachableUrl, redactor, startMetro } from './qa-metro.mjs';
 import { startQaMock } from './qa-mock-server.mjs';
@@ -196,6 +197,15 @@ try {
     check(msg.includes('not installed') && msg.includes('npm ci') && msg.includes('Nothing was downloaded'), 'launcher: a missing Expo install gives an actionable message (npm ci at the repository root), not "command not found"', msg.slice(0, 200));
     const run = spawnSync(process.execPath, ['scripts/qa-app.mjs', '--target', 'ios-simulator'], { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8', timeout: 30000, env: { ...process.env, QA_EXPO_RESOLVE_FROM: tmpdir() } });
     check(run.status === 4 && `${run.stderr}`.includes('npm ci'), 'launcher: qa-app exits 4 with that message when Expo cannot be resolved', `status ${run.status} ${run.stderr.slice(0, 200)}`);
+    { // QA isolation (Work's M4 review): a parent shell that enables the real-provider sign-in flags must not leak into the QA app build.
+      // The parent environment here is CONSTRUCTED (never the real shell): both provider flags set to 1, plus other public values.
+      const parent = { PATH: '/usr/bin', EXPO_PUBLIC_GOOGLE_SIGN_IN: '1', EXPO_PUBLIC_APPLE_SIGN_IN: '1', EXPO_PUBLIC_QA_MOCK: '0', EXPO_PUBLIC_SUPABASE_URL: 'https://not-the-mock.example', EXPO_PUBLIC_SUPABASE_ANON_KEY: 'parent-key' };
+      const child = buildQaEnv(parent, 'http://192.168.0.5:54800');
+      check(child.EXPO_PUBLIC_GOOGLE_SIGN_IN !== '1' && child.EXPO_PUBLIC_APPLE_SIGN_IN !== '1' && child.EXPO_PUBLIC_GOOGLE_SIGN_IN === '0' && child.EXPO_PUBLIC_APPLE_SIGN_IN === '0', 'launcher: an inherited Google/Apple sign-in flag of 1 is forced OFF in the QA build env', JSON.stringify([child.EXPO_PUBLIC_GOOGLE_SIGN_IN, child.EXPO_PUBLIC_APPLE_SIGN_IN]));
+      check(child.EXPO_PUBLIC_QA_MOCK === '1' && child.EXPO_PUBLIC_SUPABASE_URL === 'http://192.168.0.5:54800' && child.EXPO_PUBLIC_SUPABASE_ANON_KEY === 'qa-mock-anon-key', 'launcher: the QA build still points at the mock and shows the QA account (QA flag on, mock URL and placeholder key win over the parent)');
+      check(child.PATH === '/usr/bin' && parent.EXPO_PUBLIC_GOOGLE_SIGN_IN === '1', 'launcher: unrelated parent values pass through and the parent object is not mutated');
+      check(/buildQaEnv\(process\.env, base\)/.test(readFileSync(new URL('./qa-app.mjs', import.meta.url), 'utf8')), 'launcher: qa-app.mjs builds its child env with buildQaEnv (an inline env block would bypass the isolation)');
+    }
   }
 
   const qaEnv = (extra = {}) => { const b = { ...process.env, CI: '1', EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1', EXPO_NO_DOTENV: '1', EXPO_PUBLIC_SUPABASE_URL: U, EXPO_PUBLIC_SUPABASE_ANON_KEY: 'qa-mock-anon-key', EXPO_PUBLIC_MAP_TILE_URL: `${U}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_LEAFLET_BASE_URL: `${U}/leaflet`, ...extra }; delete b.EXPO_PUBLIC_MAP_ATTRIBUTION; return b; };

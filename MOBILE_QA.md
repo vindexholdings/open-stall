@@ -226,22 +226,29 @@ Limits, stated where testers need them: signed-out discovery needs no account; a
 
 ### 13.3 Callback and configuration matrix (from repository files; public identifiers only, no secrets)
 
-| Surface | Redirect URL the app sends | Allowed by the documented hosted allowlist (`ENVIRONMENT.md`)? | Google/Apple usable? |
-|---|---|---|---|
-| QA mock, browser | `http://localhost:<port>/auth/callback` | n/a (mock only) | no provider in the mock; test-only mock provider in `e2e-auth` |
-| Web, local dev | `http://localhost:8081/auth/callback` | yes | needs Google provider configured |
-| Standalone/dev **native build** (scheme `openstall`) | `openstall://auth/callback` | yes | Google needs the provider; Apple needs the paid Apple Developer program and bundle id `com.vindexholdings.openstall` |
-| **Expo Go on an iPhone** (the beta route) | `exp://<computer-ip>:8081/--/auth/callback` (from `Linking.createURL`) | **no** | Google would be refused by the allowlist unless an `exp://` entry is added (a wide pattern, not recommended for production). **Apple cannot work in Expo Go:** the identity token is issued for Expo Go's bundle id, not `com.vindexholdings.openstall`. |
-| Google OAuth client | redirect URI is Supabase's fixed `https://<project>.supabase.co/auth/v1/callback` | owner-configured in Google Cloud | requested scope: email and profile only |
+Two different URLs are involved and must not be confused: (a) the **Google → Supabase callback** (the authorized redirect URI in the Google Cloud OAuth client, Supabase's own `https://<project>.supabase.co/auth/v1/callback`), and (b) the **Supabase → app redirect URLs** (Supabase's allowed-redirect list, which the app's `redirectTo` must match). "Documented" below means what `ENVIRONMENT.md` records; the **actual hosted configuration was not read and is unverified**.
 
-Conclusion for iPhone testers: **email/password against the local mock is the supported beta path.** Real Google or Apple sign-in on a phone needs a development or standalone build, which is not authorized (account and cost gate).
+| Surface | Redirect the app sends (`Linking.createURL`) | In the documented allowlist? | Google/Apple status |
+|---|---|---|---|
+| QA mock, browser | `http://localhost:<port>/auth/callback` | n/a (mock only) | no provider in the mock; the QA build forces both flags off; the mock-provider PKCE round trip is `e2e-auth` |
+| Web, local dev | `http://localhost:8081/auth/callback` | yes (documented) | needs the Google provider configured by the owner |
+| Standalone/dev **native build** (scheme `openstall`) | `openstall://auth/callback` | yes (documented) | Google: needs the provider; Apple: needs a build whose identifiers match this project's Apple provider (unverified) |
+| Expo Go on an iPhone | `exp://<computer-ip>:8081/--/auth/callback` | not documented | see below |
+
+Primary-source qualifications (read, not assumed):
+- **Google OAuth in Expo Go.** Expo's [authentication guide](https://docs.expo.dev/guides/authentication/) says Expo Go is unsuitable for testing OAuth/OIDC with an app scheme and recommends a development build. That limitation stands. This repository does **not** propose a broad `exp://` allowlist entry as the answer.
+- **Apple in Expo Go.** Expo's [AppleAuthentication documentation](https://docs.expo.dev/versions/latest/sdk/apple-authentication/) supports testing the library in Expo Go on iOS, while warning that the identifiers differ from a standalone app. Whether **this project's** Supabase Apple provider would accept those identifiers is **unverified** (no hosted configuration or token was inspected), and the provider stays off. No Apple work is requested.
+- **Cost.** Free local and mock testing is available now (Expo Go + the QA mock + email/password). A development or native build has platform build and signing requirements; that is **not** the same as a purchase, and nothing here says a paid plan or build is automatically required or asks for an upgrade. The concrete native signing and account path is an **unverified owner/platform gate** to be identified when a native build is actually wanted.
+
+Conclusion for iPhone testers: **email/password against the local mock in Expo Go is the supported beta path.** Real Google or Apple sign-in on a phone is a separate, unverified, owner-gated step; no browser, Metro or CI result here implies it works.
 
 ### 13.4 Remaining gates (nothing here is done or pre-authorized)
 
-1. **Owner, one batched Google step (only if Google sign-in is wanted for a hosted beta):** in Google Cloud create an OAuth client with the Supabase callback above; in the Supabase dashboard enable Google with that client id (public) and secret (**secret entered only in the dashboard, never in Git, chat or logs**); add exactly the redirect URLs you intend (`openstall://auth/callback` for a native build, and the web origin), no wildcard in production. Verify: one real sign-in on the chosen surface, then the owner sets `EXPO_PUBLIC_GOOGLE_SIGN_IN=1` for that build. Rollback: unset the flag and disable the provider. Data requested: email and profile only; accounts are linked by verified email (`AUTH_DECISIONS.md`).
-2. Apple: paid Apple Developer program plus a build with the real bundle id (cost and account gate).
-3. Not run: physical iPhone/Android, Expo Go launch of this build, simulator/native binary, VoiceOver/TalkBack, native large text and keyboard overlap, real tile provider.
-4. Unchanged: production/hosted promotion, admin MFA on live, tile provider and ODbL, retention/legal/privacy policy, moderation and reward rules.
+1. **Owner, one batched Google step (only if Google sign-in is wanted for a hosted beta):** in Google Cloud create an OAuth client whose authorized redirect URI is the Google → Supabase callback (a); in the Supabase dashboard enable Google with that client id (public) and secret (**the secret is entered only in the owner/provider controls, never in Git, chat or logs**); add only the Supabase → app redirect URLs intended (b), no production wildcard. Scopes: the standard minimal set from [Supabase's Google guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), **`openid`, `email` and `profile`**, and no additional data scopes. Verify with one real sign-in on the chosen surface (a development build, per Expo's guidance, for a native one), then the owner sets `EXPO_PUBLIC_GOOGLE_SIGN_IN=1` for that build. Rollback: unset the flag and disable the provider. Accounts link by verified email (`AUTH_DECISIONS.md`).
+2. **Apple:** unverified for this project (see 13.3); the provider stays off and no Apple work is requested.
+3. **Native signing/account path** for any native build: unverified owner/platform step; not assumed to cost anything.
+4. Not run: physical iPhone/Android, Expo Go launch of this build, simulator/native binary, VoiceOver/TalkBack, native large text and keyboard overlap, real Google/Apple sign-in anywhere, real tiles.
+5. Unchanged: production/hosted promotion, admin MFA on live, tile provider and ODbL, retention/legal/privacy policy, moderation and reward rules.
 
 ### 13.5 Verified iPhone mock-launch commands (against the current launcher)
 
