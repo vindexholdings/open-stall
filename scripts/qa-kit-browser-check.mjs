@@ -82,19 +82,21 @@ try {
   check(await seen(page, 'QA Library Restroom'), 'results are listed before any filter is applied');
   await page.getByRole('button', { name: /show filters/i }).click().catch(() => {});
   await page.getByRole('checkbox', { name: 'Baby changing', exact: true }).click();
-  check(await seen(page, 'No restrooms match your filters') && !(await seen(page, 'No restrooms found nearby yet', 1500)), 'filtered-empty: "No restrooms match your filters" (not the nothing-nearby message)');
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  check(await seen(page, 'No restrooms match your filters') && !(await seen(page, 'No restrooms within', 1500)), 'filtered-empty: "No restrooms match your filters" (not the nothing-nearby message)');
   await ctx.close();
 
   // 3. unfiltered-empty (the server has nothing): a different message
   await post('/__qa/mode', { empty: true });
   ({ ctx, page } = await open());
   await locate(page);
-  check(await seen(page, 'No restrooms found nearby yet') && !(await seen(page, 'No restrooms match your filters', 1500)), 'unfiltered-empty: "No restrooms found nearby yet" (not the filter message)');
+  check(await seen(page, 'No restrooms within') && !(await seen(page, 'No restrooms match your filters', 1500)), 'unfiltered-empty: "No restrooms within ... yet" (not the filter message)');
   await ctx.close();
 
   // 4. expired session: sign in as the QA user, expire every token, the next account call must NOT look like success
   await post('/__qa/reset');
   ({ ctx, page } = await open('/auth/sign-in'));
+  await page.getByLabel('Email', { exact: false }).first().waitFor({ state: 'visible' });
   { // tester access: the QA build says exactly which synthetic account to use, offers no provider that cannot work, and a wrong password is refused
     const signInBody = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
     const tb = await signInBody();
