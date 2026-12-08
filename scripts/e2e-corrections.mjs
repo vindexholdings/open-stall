@@ -353,6 +353,8 @@ try {
       await scaleText(page, 2); await page.waitForTimeout(400);
       const send2 = await sendBtn(page).boundingBox();
       check(!!send2 && send2.y >= 0 && send2.y + send2.height <= h && !(await overflowX(page)), `${w}x${h} at 200% text: Send is still reachable and nothing scrolls sideways`, JSON.stringify(send2));
+      const firstChoice = await page.getByRole('radio').first().boundingBox();
+      check(!!firstChoice && firstChoice.y >= 0 && firstChoice.y + firstChoice.height <= h, `${w}x${h} at 200% text: the first Yes/No choice is on screen without scrolling (the title and Cancel scroll away instead of being pinned)`, JSON.stringify(firstChoice));
       await page.screenshot({ path: join(SHOTS, `${w}-amenity-sheet-text200.png`) });
       await ctx.close();
     }
