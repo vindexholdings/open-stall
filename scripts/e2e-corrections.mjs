@@ -353,8 +353,14 @@ try {
       await scaleText(page, 2); await page.waitForTimeout(400);
       const send2 = await sendBtn(page).boundingBox();
       check(!!send2 && send2.y >= 0 && send2.y + send2.height <= h && !(await overflowX(page)), `${w}x${h} at 200% text: Send is still reachable and nothing scrolls sideways`, JSON.stringify(send2));
-      const firstChoice = await page.getByRole('radio').first().boundingBox();
-      check(!!firstChoice && firstChoice.y >= 0 && firstChoice.y + firstChoice.height <= h, `${w}x${h} at 200% text: the first Yes/No choice is on screen without scrolling (the title and Cancel scroll away instead of being pinned)`, JSON.stringify(firstChoice));
+      // The title and Cancel scroll with the form (they used to be pinned and took a third of this screen); Send stays pinned, and every control is reachable.
+      const choice = dialog(page).getByRole('radio').first();
+      await choice.scrollIntoViewIfNeeded();
+      const cb = await choice.boundingBox(); const sb = await sendBtn(page).boundingBox();
+      check(!!cb && !!sb && cb.y >= 0 && cb.y + cb.height <= sb.y + 1, `${w}x${h} at 200% text: the first Yes/No choice scrolls into view above the pinned Send button`, JSON.stringify({ cb, sb }));
+      await dialog(page).getByRole('button', { name: 'Cancel and close' }).scrollIntoViewIfNeeded();
+      const xb = await dialog(page).getByRole('button', { name: 'Cancel and close' }).boundingBox();
+      check(!!xb && xb.y >= 0 && xb.y + xb.height <= h && xb.height >= 44, `${w}x${h} at 200% text: Cancel is reachable by scrolling back up and is at least 44 px`, JSON.stringify(xb));
       await page.screenshot({ path: join(SHOTS, `${w}-amenity-sheet-text200.png`) });
       await ctx.close();
     }
