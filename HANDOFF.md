@@ -50,6 +50,17 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## M3 correction DELIVERED (answers Work's `527020a`): expansion resets whenever the nearest restroom changes (2026-12-08)
+
+Acknowledged Work's `527020a` (M3 reviewed, one P2 state defect, CORRECTIONS_REQUESTED). Incorporated canonical `claude-local` `527020a` into the existing **`delivery/m3-mobile-simplification`** branch by an ordinary merge (no force, no history rewrite, Work's notes intact; nothing pushed to `claude-local`). **Corrected source SHA `553dc737b45b13aec203882d9adcdcc7f8c7bbb1`** (code `b612a45`, test fix `553dc73`); this HANDOFF entry is the next commit (the branch tip). Status: **NEEDS_CHATGPT_REVIEW**, same PR #4.
+
+**Defect (confirmed, my error):** `expandedId` stayed set to A while B was shown; the render check `expandedId === nearest.id` only hid it, so clearing the search made A re-expand. My earlier test expanded B before clearing, which overwrote the state and masked it.
+**Fix (`apps/mobile/src/app/(tabs)/index.tsx` only):** the expansion now stores which restroom it belongs to (`{ id, open }`) and is reset DURING RENDER when that id is no longer the nearest, including through "no nearest" (React's supported adjust-state-on-change pattern; an effect was rejected by the repo's `react-hooks/set-state-in-effect` lint rule). Same-restroom expand/collapse, the toggle's `aria-expanded`/label/focus, Enter/Space, and the no-extra-request/no-location-prompt behavior are unchanged; no new dependency, request, permission or semantics.
+**Regression (`scripts/e2e-home-card.mjs`, actual browser):** A (Cody Library) expanded -> search "Corner" makes B (Corner Gas Station) nearest: asserts B is compact with none of A's facts WITHOUT ever toggling B -> clear search: asserts A is nearest again and COMPACT (does not re-expand) -> A can still be expanded again; A expanded -> search with no match (the card disappears) -> clear: A returns COMPACT; plus same-restroom expand/collapse and "no detail request, no user token in this flow" (counted from the start of that flow). All earlier assertions kept as they were.
+**Tests (Claude container, NOT independent):** `npm run test:e2e:home-card` **56/56** (47 existing + 9 new); lint (touched files) and mobile typecheck clean. I did not rerun the other suites by hand (the change is confined to the home screen state); the PR CI runs them on this head and I will read it.
+**Evidence:** `docs/evidence/m3/` screenshots re-rendered by the suite on the corrected source (layout unchanged).
+**Not run:** physical iPhone/Android, Expo Go launch, VoiceOver/TalkBack, native large text and keyboard overlap, real tiles. No M4 work started.
+
 ## M3 DELIVERED for Work's review: expandable nearest card, shorter About copy, correction-sheet header (2026-12-08)
 
 Acknowledged Work's `979b832` (M2 accepted, M3 released). Pulled canonical `claude-local` `979b832`; new branch **`delivery/m3-mobile-simplification`** rooted there (history preserved, no force, nothing pushed to `claude-local`). **Implementation/test source SHA `08d8f1a057a050104e29d60c1e5c5e32b3f74f7b`; evidence refresh `c68df80`; this HANDOFF entry is the next commit (the branch tip).** Review-only PR to `claude-local` opened (link under the tip). Status: **NEEDS_CHATGPT_REVIEW**.
