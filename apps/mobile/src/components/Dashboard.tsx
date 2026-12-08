@@ -90,22 +90,24 @@ export function NearestCard({ item, onDirections, onOpen, narrowed = false, expa
           accessibilityHint="Opens restroom details."
           onPress={() => onOpen(item.id)}
         />
-      </View>
-      {d && onToggle ? (
-        <>
+        {d && onToggle ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={expanded ? `Show fewer details about ${item.name}` : `Show more details about ${item.name}`}
             accessibilityState={{ expanded }}
             aria-expanded={expanded}
-            aria-controls={panelId}
+            aria-controls={expanded ? panelId : undefined}
             onPress={onToggle}
             {...toggleFocus.handlers}
             style={({ pressed }) => [styles.heroToggle, pressed && styles.dim, toggleFocus.style && { ...toggleFocus.style, outlineColor: colors.onHero }]}
           >
-            <Text style={styles.heroToggleText}>{expanded ? 'Fewer details' : 'More details'}</Text>
+            <Text style={styles.heroToggleText}>{expanded ? 'Less' : 'More'}</Text>
             <View style={expanded ? styles.chevronUp : styles.chevronDown}><Icon name="chevron" size={16} color={colors.onHero} inner={colors.hero} /></View>
           </Pressable>
+        ) : null}
+      </View>
+      {d && onToggle && expanded ? (
+        <>
           {expanded ? (
             <View nativeID={panelId} id={panelId} role="group" aria-label={`More about ${item.name}`} style={styles.heroPanel}>
               {item.subtitle ? <Text style={styles.heroPanelText}>{item.subtitle}</Text> : null}
@@ -240,7 +242,7 @@ const styles = StyleSheet.create({
   heroBtnPrimary: { backgroundColor: colors.onHero },
   heroBtnGhost: { borderWidth: 2, borderColor: colors.onHero },
   heroBtnText: { ...typography.label, fontSize: 16, lineHeight: 20 },
-  heroToggle: { minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderRadius: radii.pill },
+  heroToggle: { minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm + 2, borderRadius: radii.pill, borderWidth: 2, borderColor: colors.onHero, flexGrow: 0 },
   heroToggleText: { ...typography.label, fontSize: 15, color: colors.onHero },
   chevronDown: { transform: [{ rotate: '90deg' }] },
   chevronUp: { transform: [{ rotate: '-90deg' }] },

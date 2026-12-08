@@ -123,14 +123,14 @@ try {
     const card = region(page);
     check(await card.getByRole('heading', { name: 'Cody Library Restroom' }).count() === 1, 'home: the nearest card names the nearest restroom');
     check(await text(page, 'straight-line') && await card.getByRole('link', { name: 'Details for Cody Library Restroom' }).count() === 1 && await card.getByRole('button', { name: 'Directions to Cody Library Restroom' }).count() === 1, 'home: compact card keeps distance, Directions and Details');
-    check(await toggle(page).getAttribute('aria-expanded') === 'false' && await toggle(page).innerText() === 'More details', 'home: the card is compact by default and the toggle says it is collapsed');
+    check(await toggle(page).getAttribute('aria-expanded') === 'false' && await toggle(page).innerText() === 'More', 'home: the card is compact by default and the toggle says it is collapsed');
     check(await page.getByText('Behind the main entrance').count() === 0 && await page.getByText('Hours:').count() === 0, 'home: no extra facts are shown while collapsed');
     const compactH = (await card.boundingBox()).height;
     await page.screenshot({ path: join(SHOTS, '390-home-collapsed.png') });
     const before = { nearby: calls('/rest/v1/rpc/nearby_locations'), detail: calls('/rest/v1/rpc/get_public_location'), geo: await page.evaluate(() => window.__geo) };
     const urlBefore = page.url();
     await toggle(page).click();
-    check(await toggle(page).getAttribute('aria-expanded') === 'true' && await toggle(page).innerText() === 'Fewer details', 'home: expanding sets aria-expanded and changes the label');
+    check(await toggle(page).getAttribute('aria-expanded') === 'true' && await toggle(page).innerText() === 'Less', 'home: expanding sets aria-expanded and changes the label');
     check(await text(page, 'Hours: Mo-Su 06:00-22:00 (may be out of date)') && await text(page, 'Where: Behind the main entrance') && await text(page, 'Hot water available') && await text(page, 'Wheelchair accessible') && await text(page, 'No key needed'), 'home: expanded shows reported hours, where to find it, access and amenities');
     check(await text(page, 'Fee not reported') && await text(page, 'Baby changing not reported'), 'home: unreported facts say "not reported" (unknown is never "No")');
     check(await text(page, 'Verified Sep 2026: Open Stall confirmed this restroom exists'), 'home: expanded shows the verification line');
@@ -140,8 +140,8 @@ try {
     check(requests.every((r) => r.auth === null || r.auth === `Bearer ${ANON}`), 'home: signed-out discovery stays anonymous (only the public anon key is ever sent; no user token)');
     const group = await page.getByRole('group', { name: 'More about Cody Library Restroom' }).count();
     check(group === 1 && await toggle(page).getAttribute('aria-controls') === await page.getByRole('group', { name: 'More about Cody Library Restroom' }).getAttribute('id'), 'home: the toggle controls a labeled region');
-    const order = await page.evaluate(() => { const r = [...document.querySelectorAll('[role="region"]')].find((e) => /^Nearest/.test(e.getAttribute('aria-label') || '')); const i = (s) => r.innerText.indexOf(s); return [i('Directions'), i('Details'), i('Fewer details'), i('Hours:'), i('Verified Sep 2026: Open')]; });
-    check(order.every((n, k) => n >= 0 && (k === 0 || n > order[k - 1])), 'home: reading order is summary, actions, toggle, then the extra facts', JSON.stringify(order));
+    const order = await page.evaluate(() => { const r = [...document.querySelectorAll('[role="region"]')].find((e) => /^Nearest/.test(e.getAttribute('aria-label') || '')); const i = (s) => r.innerText.indexOf(s); return [i('Directions'), i('Details'), i('Less'), i('Hours:'), i('Verified Sep 2026: Open')]; });
+    check(order.every((n, k) => n >= 0 && (k === 0 || n > order[k - 1])), 'home: reading order is summary, actions (with the toggle), then the extra facts', JSON.stringify(order));
     const box = await toggle(page).boundingBox();
     check(box.height >= 44 && box.width >= 44, 'home: the toggle is at least 44 px', JSON.stringify(box));
     await page.screenshot({ path: join(SHOTS, '390-home-expanded.png') });

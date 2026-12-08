@@ -195,12 +195,12 @@ The mock tiles are flat grey squares on purpose. The app labels them "QA placeho
 (The launcher refuses to start while an `apps/mobile/.env*` file exists, as in section 3. Real tiles are not configured: the grey squares are labeled "QA placeholder map".)
 
 **Beta tester checklist (record PASS / FAIL / NOT RUN with section 8's template):**
-- Home: tap **Find Nearest Restroom**. The card shows the nearest place with its distance, **Directions** and **Details**, and a **More details** button. It starts compact.
-- Tap **More details**: the card grows in place (no new screen, no spinner) and shows the address, hours (or "Hours not reported"), a "Where:" line only if the place has one, every access and amenity line (unknown ones say "not reported", never "No"), and the verification line. The button now says **Fewer details**; tap it to collapse.
+- Home: tap **Find Nearest Restroom**. The card shows the nearest place with its distance, **Directions** and **Details**, and a small **More** button beside them. It starts compact.
+- Tap **More**: the card grows in place (no new screen, no spinner) and shows the address, hours (or "Hours not reported"), a "Where:" line only if the place has one, every access and amenity line (unknown ones say "not reported", never "No"), and the verification line. The button now says **Less**; tap it to collapse.
 - Type in search so a different place becomes the nearest match: the card returns to compact (it never shows another place's facts). Clear the search: back to the nearest.
 - **Details** still opens the restroom page; Back returns to the home card.
 - Restroom page: **About these details** is two short lines (status, and what "not reported" means), plus the real attribution if the place has one.
 - Restroom page, **Add** or **Correct** beside a fact, Hours, or **Pin in the wrong place?**: at Settings > Larger Text maximum on a small iPhone the title and Cancel scroll with the form, **Send for review** stays at the bottom, and every choice is reachable.
-- VoiceOver (if available): the card reads as "Nearest restroom" region; the toggle reads "Show more details about <name>, button, collapsed" and "expanded" after; focus stays on the toggle. TalkBack likewise on Android.
+- VoiceOver (if available): the card reads as "Nearest restroom" region; the button reads "Show more details about <name>, button, collapsed" and "expanded" after; focus stays on the toggle. TalkBack likewise on Android.
 - Keyboard overlap: open the Hours sheet, tap the field; the field and Send must stay visible above the keyboard (NOT RUN on a device).
 
