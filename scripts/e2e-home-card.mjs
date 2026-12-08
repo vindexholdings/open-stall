@@ -187,6 +187,7 @@ try {
   }
   { // Work's M3 review: the expansion must reset whenever the nearest restroom changes, so A -> B -> A never re-expands A
     const { ctx, page } = await newPage();
+    const reqStart = requests.length;
     await home(page);
     const search = page.getByLabel('Search these restrooms');
     const nameOf = () => region(page).getByRole('heading', { level: 2 }).first().innerText();
@@ -211,7 +212,8 @@ try {
     // same-restroom behavior is unchanged: expand, collapse and expand again without any change of nearest
     await toggle(page).click(); await toggle(page).click(); await toggle(page).click();
     check(await toggle(page).getAttribute('aria-expanded') === 'true', 'same restroom: normal expand/collapse still works');
-    check(calls('/rest/v1/rpc/get_public_location') === 0 && requests.every((r) => r.auth === null || r.auth === `Bearer ${ANON}`), 'round trip: still no extra detail request and no user token');
+    const mine = requests.slice(reqStart);
+    check(mine.filter((r) => r.path === '/rest/v1/rpc/get_public_location').length === 0 && mine.every((r) => r.auth === null || r.auth === `Bearer ${ANON}`), 'round trip: no detail request and no user token in this flow');
     await ctx.close();
   }
   { // widths and 200% text: collapsed and expanded fit with nothing sideways
