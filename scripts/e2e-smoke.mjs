@@ -48,10 +48,10 @@ const CHECKS_SIGNED_OUT = [
   ['/', ['Find Nearest Restroom']],
   ['/favorites', ['Sign in to save favorite restrooms']],
   ['/account', ['Sign in or create account', 'never need an account to find a restroom']],
-  ['/auth/sign-in', ['Sign in', 'Continue with Google', 'Create an account', 'Forgot password?', 'Email', 'Password', 'Not now, back to restrooms']],
+  ['/auth/sign-in', ['Sign in', 'Google or Apple isn’t available in this build yet', 'Create an account', 'Forgot password?', 'Email', 'Password', 'Not now, back to restrooms']],
   ['/auth/reset', ['Open the reset link from your email']],
 ];
-const NOT_PRESENT = [['/', ['Sign in to', 'Create account']]];
+const NOT_PRESENT = [['/', ['Sign in to', 'Create account']], ['/auth/sign-in', ['Continue with Google', 'QA test build']]];
 
 async function runSuite(name, env, checks, absent = []) {
   const out = mkdtempSync(join(tmpdir(), 'open-stall-web-'));
