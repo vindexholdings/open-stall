@@ -11,6 +11,7 @@ import { Screen } from '../../components/Screen';
 import { StatusBanner } from '../../components/StatusBanner';
 import { SecondaryButton } from '../../components/SecondaryButton';
 import { TextField } from '../../components/TextField';
+import { QA_ACCOUNT, signInOptions } from '../../auth/signInOptions';
 import { useAuth } from '../../auth/AuthProvider';
 import {
   requestPasswordReset, signInWithApple, signInWithEmail, signInWithGoogleNative, signInWithGoogleWeb, signUpWithEmail, type Result,
@@ -116,6 +117,14 @@ export default function SignInScreen() {
         An account lets you save favorites and contribute. You never need one to find a restroom.
       </Text>
 
+      {signInOptions.qaMock ? (
+        <StatusBanner
+          tone="info"
+          title="QA test build"
+          message={`Sign in with the test account ${QA_ACCOUNT.email} and the password "${QA_ACCOUNT.password}". It exists only on the local QA test server; it is not a real account and does not work anywhere else. Google and Apple sign-in are not part of this test.`}
+        />
+      ) : null}
+
       {notice ? <StatusBanner tone={notice.kind === 'error' ? 'danger' : 'success'} urgent={notice.kind === 'error'} title={notice.title} message={notice.message} /> : null}
 
       <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" returnKeyType="next" />
@@ -139,17 +148,23 @@ export default function SignInScreen() {
         disabled={busy}
       />
 
-      <Text style={styles.divider}>or</Text>
-      <SecondaryButton label="Continue with Google" onPress={() => void google()} disabled={busy} />
-      {appleAvailable ? (
-        <AppleAuthentication.AppleAuthenticationButton
-          buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-          buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-          cornerRadius={radii.lg}
-          style={styles.apple}
-          onPress={() => void apple()}
-        />
-      ) : null}
+      {signInOptions.google || (signInOptions.apple && appleAvailable) ? (
+        <>
+          <Text style={styles.divider}>or</Text>
+          {signInOptions.google ? <SecondaryButton label="Continue with Google" onPress={() => void google()} disabled={busy} /> : null}
+          {signInOptions.apple && appleAvailable ? (
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={radii.lg}
+              style={styles.apple}
+              onPress={() => void apple()}
+            />
+          ) : null}
+        </>
+      ) : (
+        <Text style={styles.body}>Sign-in with Google or Apple isn’t available in this build yet. Use your email and password.</Text>
+      )}
       <SecondaryButton label="Not now, back to restrooms" onPress={() => router.replace('/')} />
     </Screen>
   );

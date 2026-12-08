@@ -34,7 +34,7 @@ if (!existsSync(join(out, 'index.html'))) {
   const [expoBin, ...expoRest] = expoArgv(['export', '--clear', '--platform', 'web', '--output-dir', out]);
   execFileSync(expoBin, expoRest, {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-    env: { ...process.env, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_SUPABASE_URL: U, EXPO_PUBLIC_SUPABASE_ANON_KEY: 'qa-mock-anon-key', EXPO_PUBLIC_MAP_TILE_URL: `${U}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_LEAFLET_BASE_URL: `${U}/leaflet` },
+    env: { ...process.env, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_SUPABASE_URL: U, EXPO_PUBLIC_SUPABASE_ANON_KEY: 'qa-mock-anon-key', EXPO_PUBLIC_MAP_TILE_URL: `${U}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_LEAFLET_BASE_URL: `${U}/leaflet`, EXPO_PUBLIC_QA_MOCK: '1' },
   });
 }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.ttf': 'font/ttf' };
@@ -95,6 +95,18 @@ try {
   // 4. expired session: sign in as the QA user, expire every token, the next account call must NOT look like success
   await post('/__qa/reset');
   ({ ctx, page } = await open('/auth/sign-in'));
+  { // tester access: the QA build says exactly which synthetic account to use, offers no provider that cannot work, and a wrong password is refused
+    const signInBody = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+    const tb = await signInBody();
+    check(/QA test build/.test(tb) && tb.includes('qa.user@open-stall.test') && tb.includes('correct horse battery') && /not a real account/i.test(tb), 'tester access: the sign-in screen shows the synthetic QA account and says it is not real', tb.slice(0, 260));
+    check((await page.getByRole('button', { name: 'Continue with Google' }).count()) === 0 && /Google or Apple isn’t available in this build yet/.test(tb), 'tester access: no Google/Apple button in the QA build (the note says so; email and password is the path)');
+    await page.getByLabel('Email', { exact: false }).first().fill('qa.user@open-stall.test');
+    await page.getByLabel('Password', { exact: false }).first().fill('wrong password here');
+    await page.getByRole('button', { name: /^sign in$/i }).first().click();
+    await page.waitForTimeout(1500);
+    const wrong = await signInBody();
+    check(/email or password|incorrect|invalid|couldn.t sign/i.test(wrong) && !/Signed in as/i.test(wrong) && (await page.getByLabel('Email', { exact: false }).count()) > 0, 'tester access: a wrong password is refused with a message and the sign-in form stays (no session)', wrong.slice(0, 220));
+  }
   await page.getByLabel('Email', { exact: false }).first().fill('qa.user@open-stall.test');
   await page.getByLabel('Password', { exact: false }).first().fill('correct horse battery');
   await page.getByRole('button', { name: /^sign in$/i }).first().click();

@@ -99,7 +99,7 @@ await new Promise((r) => mock.listen(MOCK_PORT, '127.0.0.1', r));
 const out = mkdtempSync(join(tmpdir(), 'open-stall-auth-'));
 execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
   cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-  env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png` },
+  env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_GOOGLE_SIGN_IN: '1' /* this suite's mock IS a Google provider; the default build leaves it off (see e2e-accounts) */ },
 });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const app = createServer((req, res) => {

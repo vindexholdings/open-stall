@@ -204,3 +204,51 @@ The mock tiles are flat grey squares on purpose. The app labels them "QA placeho
 - VoiceOver (if available): the card reads as "Nearest restroom" region; the button reads "Show more details about <name>, button, collapsed" and "expanded" after; focus stays on the toggle. TalkBack likewise on Android.
 - Keyboard overlap: open the Hours sheet, tap the field; the field and Send must stay visible above the keyboard (NOT RUN on a device).
 
+## 13. M4 Tester access, Google sign-in readiness and beta gate inventory (local only; nothing hosted changed)
+
+**Scope and evidence.** Repository inspection plus local mocks. No hosted provider setting, redirect allowlist, credential, `.env*` file, keychain or personal account was read or changed. Browser runs against the real app and the mock are not a phone, Expo Go launch or real Google round trip: those are **NOT RUN**.
+
+### 13.1 Tester access (synthetic accounts only)
+
+| Account | Where it exists | What it can do | Notes |
+|---|---|---|---|
+| `qa.user@open-stall.test` / `correct horse battery` | the local QA mock (`npm run qa:mock`) only | an ordinary signed-in user: favorites, ratings, check-ins, reports, corrections, submissions, settings, delete account | Synthetic. Not a real address, not a hosted user, and it does **not** work on production or any hosted project. The QA build shows it on the **Sign in** screen (`EXPO_PUBLIC_QA_MOCK=1`, set by `qa:app`); a normal build never shows it. |
+| Sign up with any `@open-stall.test` address | the mock | the mock accepts the sign-up and says a confirmation email was sent; **no email is ever delivered** | Use the QA account to test signed-in features. Password reset behaves the same: the mock accepts it, nothing arrives. |
+| Administrator / MFA | **not available to phone testers** | the admin console is a separate web app with its own mock in `npm run test:e2e:admin`; MFA is never weakened or bypassed | Ordinary tester access and admin access are separate on purpose. |
+
+Limits, stated where testers need them: signed-out discovery needs no account; an authenticated test cannot be replaced by anonymous browsing (signed-in screens ask you to sign in); **Continue with Google / Apple are not offered in the QA build** because the mock has no provider, and the sign-in screen says so instead of showing a button that cannot work.
+
+### 13.2 Google and Apple sign-in: what the code does today (inspected, then tested against mocks)
+
+- **Already built and tested before M4:** Google via Supabase OAuth with PKCE (`flowType: 'pkce'`, public anon key only); native opens a system browser session and exchanges the returned code (`signInWithGoogleNative`), web redirects and the client picks the code up on return; cancel is reported as cancelled, errors become plain messages; `/auth/callback` handles code, `error` and `error_description`, ignores anything else and times out with a retry path; `next` is passed through `safeNextPath` (no open redirect). Apple uses a nonce-bound identity token (`signInWithApple`), iOS native only. Tests: `authService.test.ts`, `e2e-auth` (mock PKCE round trip, hostile `next`), `e2e-accounts`.
+- **Changed in M4:** the Google and Apple buttons were always shown, although the hosted provider is not configured. They are now **off unless the build sets `EXPO_PUBLIC_GOOGLE_SIGN_IN=1` / `EXPO_PUBLIC_APPLE_SIGN_IN=1`** (exact value `1` only; public settings, not secrets). Off, the screen says "Sign-in with Google or Apple isn't available in this build yet. Use your email and password." Email/password, recovery, sign-up and signed-out discovery are unchanged. Turning a flag on is an owner step after the provider is configured and proven (13.4); nothing in this repository turns it on.
+- **Not changed:** no new dependency, provider, token handling, client secret, redirect rule or custom token exchange.
+
+### 13.3 Callback and configuration matrix (from repository files; public identifiers only, no secrets)
+
+| Surface | Redirect URL the app sends | Allowed by the documented hosted allowlist (`ENVIRONMENT.md`)? | Google/Apple usable? |
+|---|---|---|---|
+| QA mock, browser | `http://localhost:<port>/auth/callback` | n/a (mock only) | no provider in the mock; test-only mock provider in `e2e-auth` |
+| Web, local dev | `http://localhost:8081/auth/callback` | yes | needs Google provider configured |
+| Standalone/dev **native build** (scheme `openstall`) | `openstall://auth/callback` | yes | Google needs the provider; Apple needs the paid Apple Developer program and bundle id `com.vindexholdings.openstall` |
+| **Expo Go on an iPhone** (the beta route) | `exp://<computer-ip>:8081/--/auth/callback` (from `Linking.createURL`) | **no** | Google would be refused by the allowlist unless an `exp://` entry is added (a wide pattern, not recommended for production). **Apple cannot work in Expo Go:** the identity token is issued for Expo Go's bundle id, not `com.vindexholdings.openstall`. |
+| Google OAuth client | redirect URI is Supabase's fixed `https://<project>.supabase.co/auth/v1/callback` | owner-configured in Google Cloud | requested scope: email and profile only |
+
+Conclusion for iPhone testers: **email/password against the local mock is the supported beta path.** Real Google or Apple sign-in on a phone needs a development or standalone build, which is not authorized (account and cost gate).
+
+### 13.4 Remaining gates (nothing here is done or pre-authorized)
+
+1. **Owner, one batched Google step (only if Google sign-in is wanted for a hosted beta):** in Google Cloud create an OAuth client with the Supabase callback above; in the Supabase dashboard enable Google with that client id (public) and secret (**secret entered only in the dashboard, never in Git, chat or logs**); add exactly the redirect URLs you intend (`openstall://auth/callback` for a native build, and the web origin), no wildcard in production. Verify: one real sign-in on the chosen surface, then the owner sets `EXPO_PUBLIC_GOOGLE_SIGN_IN=1` for that build. Rollback: unset the flag and disable the provider. Data requested: email and profile only; accounts are linked by verified email (`AUTH_DECISIONS.md`).
+2. Apple: paid Apple Developer program plus a build with the real bundle id (cost and account gate).
+3. Not run: physical iPhone/Android, Expo Go launch of this build, simulator/native binary, VoiceOver/TalkBack, native large text and keyboard overlap, real tile provider.
+4. Unchanged: production/hosted promotion, admin MFA on live, tile provider and ODbL, retention/legal/privacy policy, moderation and reward rules.
+
+### 13.5 Verified iPhone mock-launch commands (against the current launcher)
+
+Prerequisites: Node `^22.13 || ^24.3 || >=26` (the app's `engines`; this repository was exercised on 22.23), `npm ci`, **Expo Go 58** from the App Store (free; matches SDK 58), same Wi-Fi, no VPN, no `apps/mobile/.env*` file (the launcher refuses to start otherwise).
+1. Terminal 1: `npm run qa:mock`
+2. Terminal 2: `npm run qa:app -- --target lan` (optional `--offline`)
+3. iPhone Camera: scan the QR code, or enter the printed `exp://<computer-ip>:8081` in Expo Go. Allow location "While Using", then repeat once denied.
+4. Sign in with the account shown on the sign-in screen (13.1). Expected: signed in; favorites persist after killing and reopening Expo Go; sign out returns to the signed-out state.
+No install, paid build or account upgrade is needed. A bundle that builds is **not** an observed phone launch: record the real result with the section 8 template.
+

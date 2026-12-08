@@ -7,6 +7,7 @@
 //   EXPO_PUBLIC_SUPABASE_ANON_KEY   qa-mock-anon-key          (a placeholder; the mock accepts it)
 //   EXPO_PUBLIC_MAP_TILE_URL        http://<host>:<port>/tiles/{z}/{x}/{y}.png     (flat grey tiles, no third-party tile server)
 //   EXPO_PUBLIC_LEAFLET_BASE_URL    http://<host>:<port>/leaflet                   (Leaflet served by the mock, no CDN)
+//   EXPO_PUBLIC_QA_MOCK             1                                               (sign-in screen shows the synthetic QA account; Google/Apple sign-in are not offered)
 import { spawn } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
 import { refuseIfEnvFiles } from './qa-env-guard.mjs';
@@ -33,6 +34,7 @@ const env = {
   EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles',
   EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1', // the mock tiles are flat grey squares: the app says so instead of looking like a broken map
   EXPO_PUBLIC_LEAFLET_BASE_URL: `${base}/leaflet`,
+  EXPO_PUBLIC_QA_MOCK: '1', // the sign-in screen shows the synthetic QA test account; Google/Apple stay OFF (no provider exists in the mock)
   EXPO_NO_TELEMETRY: '1',
   EXPO_NO_DOTENV: '1', // defence in depth for the CLI; dev bundles still read .env files themselves, hence the refusal above
 };

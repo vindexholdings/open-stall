@@ -165,6 +165,11 @@ try {
     const { ctx, page } = await newPage();
     await page.goto(`${base}/auth/sign-in?next=%2Faccount`);
     check((await h1s(page)) === 1 && (await unlabeledInputs(page)) === 0, 'sign-in has one h1 and every input is labeled', `${JSON.stringify(await h1texts(page))} ${await unlabeledInputs(page)}`);
+    { // M4: the default build offers no provider that cannot work, and it is not a QA build
+      const body = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+      check((await page.getByRole('button', { name: 'Continue with Google' }).count()) === 0 && /Google or Apple isn’t available in this build yet\. Use your email and password\./.test(body), 'default build: no Google button, an honest note points to email and password');
+      check(!/QA test build/.test(body) && !body.includes('correct horse battery'), 'default build: the QA test account is never shown outside the QA build');
+    }
     await fill(page, 'Email', USER.email); await fill(page, 'Password', 'wrong password!!');
     await button(page, 'Sign in').click();
     check(await alerted(page, /Email or password is incorrect/), 'a wrong password is announced as an alert');
