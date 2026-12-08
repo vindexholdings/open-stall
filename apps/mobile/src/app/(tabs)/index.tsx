@@ -176,9 +176,13 @@ export default function NearbyScreen() {
         details: homeCardDetails(nearest),
       }
     : null;
-  // Expanded state belongs to ONE restroom: if the nearest changes (filters, search, a new fix) the card returns to compact.
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const toggleNearest = useCallback(() => setExpandedId((cur) => (nearest && cur !== nearest.id ? nearest.id : null)), [nearest]);
+  // The expansion remembers WHICH restroom it belongs to. When that is no longer the nearest one it is reset during render (React's supported
+  // "adjust state when a value changes" pattern, not an effect), so A -> B -> A, or A -> no result -> A, always comes back compact.
+  const nearestId = nearest?.id ?? null;
+  const [expansion, setExpansion] = useState<{ id: string | null; open: boolean }>({ id: null, open: false });
+  if (expansion.id !== nearestId) setExpansion({ id: nearestId, open: false });
+  const nearestExpanded = expansion.id === nearestId && expansion.open;
+  const toggleNearest = useCallback(() => setExpansion((cur) => ({ id: nearestId, open: cur.id === nearestId ? !cur.open : true })), [nearestId]);
   // Destination only: the maps app uses the device's own position as the origin, so the user's coordinates are never sent.
   const nav = useDirections();
   const directionsTo = (id: string) => {
@@ -279,7 +283,7 @@ export default function NearbyScreen() {
   );
   const restBlock = (
     <>
-      {origin && nearestItem ? <NearestCard item={nearestItem} onDirections={directions} onOpen={openLocation} narrowed={searching || activeFilters > 0} expanded={expandedId === nearestItem.id} onToggle={toggleNearest} /> : null}
+      {origin && nearestItem ? <NearestCard item={nearestItem} onDirections={directions} onOpen={openLocation} narrowed={searching || activeFilters > 0} expanded={nearestExpanded} onToggle={toggleNearest} /> : null}
       {nav.notice}
       <QuickActions actions={quickActions} />
       <ProgressCard view={progress.view} onSignIn={() => router.push({ pathname: '/auth/sign-in', params: { next: '/account' } })} onOpenList={() => router.push('/account')} onRetry={progress.retry} />

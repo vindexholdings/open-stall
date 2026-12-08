@@ -185,6 +185,35 @@ try {
     check(await page.getByRole('button', { name: 'Map' }).count() >= 1 && await page.getByRole('link', { name: 'Favorites, your saved restrooms' }).count() === 1, 'regression: the List/Map switch and quick actions are still there');
     await ctx.close();
   }
+  { // Work's M3 review: the expansion must reset whenever the nearest restroom changes, so A -> B -> A never re-expands A
+    const { ctx, page } = await newPage();
+    await home(page);
+    const search = page.getByLabel('Search these restrooms');
+    const nameOf = () => region(page).getByRole('heading', { level: 2 }).first().innerText();
+    check(await nameOf() === 'Cody Library Restroom', 'round trip: A (Cody Library Restroom) is nearest');
+    await toggle(page).click();
+    check(await toggle(page).getAttribute('aria-expanded') === 'true' && await text(page, 'Where: Behind the main entrance'), 'round trip: A is expanded');
+    await search.fill('Corner');
+    await region(page).getByRole('heading', { name: 'Corner Gas Station' }).waitFor({ state: 'visible' });
+    check(await toggle(page).getAttribute('aria-expanded') === 'false' && await page.getByText('Where: Behind the main entrance').count() === 0, 'round trip: B (Corner Gas Station) is nearest and compact, with none of A\u2019s facts; B was never toggled');
+    await search.fill('');
+    await region(page).getByRole('heading', { name: 'Cody Library Restroom' }).waitFor({ state: 'visible' });
+    check(await toggle(page).getAttribute('aria-expanded') === 'false' && await page.getByText('Where: Behind the main entrance').count() === 0, 'round trip: A is nearest again and is COMPACT (it does not re-expand)');
+    await toggle(page).click();
+    check(await toggle(page).getAttribute('aria-expanded') === 'true' && await text(page, 'Where: Behind the main entrance'), 'round trip: the person can still expand A again');
+    // through no result at all: A expanded -> nothing matches -> A again
+    await search.fill('zzzz-no-such-restroom');
+    await region(page).waitFor({ state: 'detached' }).catch(() => {});
+    check(await region(page).count() === 0, 'no result: the nearest card is gone');
+    await search.fill('');
+    await region(page).getByRole('heading', { name: 'Cody Library Restroom' }).waitFor({ state: 'visible' });
+    check(await toggle(page).getAttribute('aria-expanded') === 'false' && await page.getByText('Where: Behind the main entrance').count() === 0, 'no result: A -> none -> A returns COMPACT');
+    // same-restroom behavior is unchanged: expand, collapse and expand again without any change of nearest
+    await toggle(page).click(); await toggle(page).click(); await toggle(page).click();
+    check(await toggle(page).getAttribute('aria-expanded') === 'true', 'same restroom: normal expand/collapse still works');
+    check(calls('/rest/v1/rpc/get_public_location') === 0 && requests.every((r) => r.auth === null || r.auth === `Bearer ${ANON}`), 'round trip: still no extra detail request and no user token');
+    await ctx.close();
+  }
   { // widths and 200% text: collapsed and expanded fit with nothing sideways
     for (const [w, h, tag] of [[320, 568, '320'], [390, 844, '390'], [1100, 800, 'wide']]) {
       const { ctx, page } = await newPage({ width: w, height: h });
