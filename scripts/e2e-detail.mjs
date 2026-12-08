@@ -175,7 +175,7 @@ try {
     check(JSON.stringify(await page.getByRole('list', { name: 'Other details' }).getByRole('listitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['Cold water not reported']), 'D3: cold water is still listed, as lower-emphasis other details');
     check((await page.getByText('Yes', { exact: true }).count()) === 0 && (await page.getByText('No', { exact: true }).count()) === 0 && (await page.getByText('Not reported', { exact: true }).count()) === 0, 'D3: no repeated Yes / No / Not reported column');
     check(!(await page.locator('body').innerText()).includes('No fee to use'), 'D3: "no purchase required" does not imply "no fee": the unknown fee is not shown as absent');
-    check(await text(page, 'Hours: Mo-Su 06:00-22:00 (from public sources, may be inaccurate)'), 'hours carry the public-source caveat');
+    check(await text(page, 'Hours: Mo-Su 06:00-22:00 (may be out of date)'), 'hours carry the public-source caveat');
     check(await text(page, 'Where: Behind the main desk'), 'the access location note is shown');
     check(!/min (walk|bike|drive)/i.test(await page.locator('body').innerText()), 'D3: no invented walking, biking or driving minutes on the details page');
     check((await page.getByRole('button', { name: 'Back', exact: true }).count()) === 0 && (await page.getByRole('button', { name: 'Go to nearby restrooms' }).count()) === 1, 'D3: opened directly, the control is the named "Nearby restrooms", never a fake Back');
@@ -204,7 +204,7 @@ try {
     const body = await page.locator('body').innerText();
     check(!/\bNo (key|purchase|fee|baby|hot|cold)\b|\bNot (wheelchair|gender)/.test(body), 'D3: no unknown feature is ever written as a negative');
     check(await text(page, 'Unverified: Open Stall has not confirmed this restroom yet.'), 'provenance states the unverified status');
-    check(await text(page, 'described as “not reported” is unknown'), 'provenance explains unknown vs no');
+    check(await text(page, '“Not reported” means unknown, not “no”'), 'provenance explains unknown vs no');
     await page.screenshot({ path: join(SHOTS, 'narrow-2-detail-sparse.png'), fullPage: true });
     // large text at the narrowest width: labels wrap, nothing clips or scrolls sideways
     await page.setViewportSize({ width: 320, height: 700 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
+import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, homeCardDetails, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
 import type { PublicLocation } from './publicLocation';
 
 const loc = { keyRequired: true, purchaseRequired: false, wheelchairAccessible: null, feeRequired: true } as PublicLocation;
@@ -56,7 +56,7 @@ describe('labels', () => {
 
 describe('hoursLabel', () => {
   it('flags source hours as possibly inaccurate and reports missing hours honestly', () => {
-    expect(hoursLabel('Mo-Su 08:00-20:00')).toEqual({ text: 'Mo-Su 08:00-20:00 (from public sources, may be inaccurate)', reported: true });
+    expect(hoursLabel('Mo-Su 08:00-20:00')).toEqual({ text: 'Mo-Su 08:00-20:00 (may be out of date)', reported: true });
     expect(hoursLabel(null)).toEqual({ text: 'Not reported', reported: false });
     expect(hoursLabel('  ').reported).toBe(false);
   });
@@ -101,13 +101,33 @@ describe('detail presentation (R2)', () => {
     const unverified = provenanceNotes({ verification: 'unverified', lastVerifiedAt: null, attribution: '© Contributors' });
     expect(unverified[0]).toBe('Unverified: Open Stall has not confirmed this restroom yet.');
     expect(unverified.at(-1)).toBe('© Contributors');
-    for (const n of [verified, unverified]) expect(n.join(' ')).toMatch(/“not reported” is unknown/);
+    for (const n of [verified, unverified]) expect(n.join(' ')).toMatch(/“Not reported” means unknown, not “no”/);
     expect(verified.join(' ')).not.toMatch(/community/i);
     // No blanket source claim: without attribution nothing says where the details came from.
     for (const l of [{ verification: 'verified' as const, lastVerifiedAt: null, attribution: null }, { verification: 'unverified' as const, lastVerifiedAt: null, attribution: null }]) {
       expect(provenanceNotes(l).join(' ')).not.toMatch(/public source|openstreetmap|from .* sources/i);
     }
     expect(UNVERIFIED_EXPLANATION).not.toMatch(/public source/i);
-    expect(provenanceNotes({ verification: 'verified', lastVerifiedAt: null, attribution: null }).at(-1)).toBe('Details can change. If something here is out of date, tell us.');
+    expect(provenanceNotes({ verification: 'verified', lastVerifiedAt: null, attribution: null }).at(-1)).toBe('“Not reported” means unknown, not “no”. If something is out of date, tell us.');
+  });
+});
+
+describe('homeCardDetails (expanded home card)', () => {
+  const base = { verification: 'verified', lastVerifiedAt: '2026-09-01T00:00:00Z', attribution: null, openingHours: null, accessLocation: null } as unknown as PublicLocation;
+  it('shows only what is reported: unknown stays unknown, nothing is invented', () => {
+    const d = homeCardDetails(base);
+    expect(d.hours).toEqual({ text: 'Not reported', reported: false });
+    expect(d.where).toBeNull();
+    expect(d.facts).toHaveLength(8);
+    expect(d.facts.every((f) => f.value === 'unknown' && /not reported/i.test(f.label))).toBe(true);
+    expect(d.verification).toMatch(/^Verified Sep 2026: Open Stall confirmed this restroom exists/);
+  });
+  it('carries hours, where to find it and known facts when reported', () => {
+    const d = homeCardDetails({ ...base, openingHours: 'Mo-Su 06:00-22:00', accessLocation: '  Behind the main office  ', keyRequired: false, feeRequired: true } as PublicLocation);
+    expect(d.hours.reported).toBe(true);
+    expect(d.where).toBe('Behind the main office');
+    expect(d.facts.find((f) => f.key === 'key')).toMatchObject({ value: 'no', label: 'No key needed' });
+    expect(d.facts.find((f) => f.key === 'fee')).toMatchObject({ value: 'yes', label: 'Fee to use' });
+    expect(homeCardDetails({ ...base, verification: 'unverified', lastVerifiedAt: null } as PublicLocation).verification).toBe('Unverified: Open Stall has not confirmed this restroom yet.');
   });
 });

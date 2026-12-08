@@ -139,20 +139,21 @@ function Body({ location, target, onDismiss }: { location: PublicLocation; targe
           accessibilityViewIsModal
           style={[styles.sheet, wide ? styles.sheetWide : { maxHeight: height * 0.92, paddingBottom: Math.max(insets.bottom, spacing.sm) }, shadows.hero]}
         >
-          <View style={styles.header}>
-            <Text accessibilityRole="header" aria-level={2} style={styles.title}>{title(target)}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Cancel and close"
-              onPress={onDismiss}
-              {...closeFocus.handlers}
-              style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed, closeFocus.style]}
-            >
-              <Icon name="close" size={20} color={colors.text} />
-              <Text style={styles.closeText}>Cancel</Text>
-            </Pressable>
-          </View>
+          {/* The title and Cancel scroll with the form (they used to be pinned and ate a third of a 320x568 screen at 200% text); Send stays pinned. Cancel is also Escape, Back and a tap outside. */}
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+            <View style={styles.header}>
+              <Text accessibilityRole="header" aria-level={2} style={styles.title}>{title(target)}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel and close"
+                onPress={onDismiss}
+                {...closeFocus.handlers}
+                style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed, closeFocus.style]}
+              >
+                <Icon name="close" size={20} color={colors.text} />
+                <Text style={styles.closeText}>Cancel</Text>
+              </Pressable>
+            </View>
             <Text style={styles.subject}>{location.name}</Text>
             {done ? (
               <StatusBanner tone="success" title="Sent for review" message={done}>
@@ -218,7 +219,7 @@ const styles = StyleSheet.create({
   kav: { width: '100%' },
   sheet: { backgroundColor: colors.background, borderTopLeftRadius: radii.lg + 4, borderTopRightRadius: radii.lg + 4, width: '100%', overflow: 'hidden' },
   sheetWide: { width: 560, maxWidth: '92%', maxHeight: '86%', borderRadius: radii.lg + 4 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.xs },
   title: { ...typography.heading, color: colors.text, flex: 1 },
   closeBtn: { minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm },
   closeText: { ...typography.label, fontSize: 15, color: colors.text },

@@ -1,4 +1,4 @@
-import type { VerificationBadge as Badge } from '@open-stall/domain';
+import { factMark, type HomeCardDetails, type VerificationBadge as Badge } from '@open-stall/domain';
 import { colors, radii, shadows, spacing, tiles, touchTarget, typography, type TileTone } from '@open-stall/ui';
 import type { Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from 'react-native';
@@ -18,6 +18,8 @@ export type NearestRestroom = {
   /** Known facts only (never an unknown shown as a negative). */
   facts: string[];
   subtitle?: string;
+  /** What the expanded card shows (from data already loaded; nothing is fetched on expand). */
+  details?: HomeCardDetails;
 };
 
 function HeroButton({ label, accessibilityLabel, accessibilityHint, icon, primary, onPress, role = 'button' }: {
@@ -45,8 +47,15 @@ function HeroButton({ label, accessibilityLabel, accessibilityHint, icon, primar
  * two real actions side by side. Nothing has a fixed height, so larger text simply makes the card taller.
  * `narrowed`: a search or filter is active, so this is the nearest MATCH and the card says so.
  */
-export function NearestCard({ item, onDirections, onOpen, narrowed = false }: { item: NearestRestroom; onDirections: () => void; onOpen: (id: string) => void; narrowed?: boolean }) {
+export function NearestCard({ item, onDirections, onOpen, narrowed = false, expanded = false, onToggle }: {
+  item: NearestRestroom; onDirections: () => void; onOpen: (id: string) => void; narrowed?: boolean;
+  /** Expanded in place (default is compact and distance-first). */
+  expanded?: boolean; onToggle?: () => void;
+}) {
   const kicker = narrowed ? 'Nearest match' : 'Nearest restroom';
+  const toggleFocus = useFocusStyle();
+  const d = item.details;
+  const panelId = 'nearest-details';
   return (
     <View role="region" aria-label={kicker} style={styles.hero}>
       <View style={styles.heroHead}>
@@ -82,6 +91,39 @@ export function NearestCard({ item, onDirections, onOpen, narrowed = false }: { 
           onPress={() => onOpen(item.id)}
         />
       </View>
+      {d && onToggle ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={expanded ? `Show fewer details about ${item.name}` : `Show more details about ${item.name}`}
+            accessibilityState={{ expanded }}
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            onPress={onToggle}
+            {...toggleFocus.handlers}
+            style={({ pressed }) => [styles.heroToggle, pressed && styles.dim, toggleFocus.style && { ...toggleFocus.style, outlineColor: colors.onHero }]}
+          >
+            <Text style={styles.heroToggleText}>{expanded ? 'Fewer details' : 'More details'}</Text>
+            <View style={expanded ? styles.chevronUp : styles.chevronDown}><Icon name="chevron" size={16} color={colors.onHero} inner={colors.hero} /></View>
+          </Pressable>
+          {expanded ? (
+            <View nativeID={panelId} id={panelId} role="group" aria-label={`More about ${item.name}`} style={styles.heroPanel}>
+              {item.subtitle ? <Text style={styles.heroPanelText}>{item.subtitle}</Text> : null}
+              <Text style={[styles.heroPanelText, !d.hours.reported && styles.heroPanelMuted]}>{d.hours.reported ? `Hours: ${d.hours.text}` : 'Hours not reported'}</Text>
+              {d.where ? <Text style={styles.heroPanelText}>{`Where: ${d.where}`}</Text> : null}
+              <View role="list" aria-label="Nearest restroom features" style={styles.heroFactList}>
+                {d.facts.map((f) => (
+                  <View key={f.key} role="listitem" aria-label={f.label} style={styles.heroFactRow}>
+                    <Icon name={factMark(f.value).icon} size={16} color={f.value === 'unknown' ? colors.heroMuted : colors.onHero} inner={colors.hero} />
+                    <Text style={[styles.heroPanelText, f.value === 'unknown' && styles.heroPanelMuted]}>{f.label}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={styles.heroPanelMuted}>{d.verification}</Text>
+            </View>
+          ) : null}
+        </>
+      ) : null}
     </View>
   );
 }
@@ -184,11 +226,11 @@ export function SearchBar({ value, onChange, activeFilters, onOpenFilters, butto
 const styles = StyleSheet.create({
   dim: { opacity: 0.85 },
   hero: { backgroundColor: colors.hero, borderRadius: radii.lg, padding: spacing.md - 2, gap: spacing.sm, ...shadows.hero },
-  heroHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  heroTitleBlock: { flex: 1, minWidth: 0, gap: 2 },
+  heroHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
+  heroTitleBlock: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0, gap: 2 },
   heroKicker: { ...typography.label, fontSize: 12, lineHeight: 16, color: colors.heroMuted, textTransform: 'uppercase', letterSpacing: 0.8 },
   heroName: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: colors.onHero },
-  heroDistanceBlock: { alignItems: 'flex-end' },
+  heroDistanceBlock: { alignItems: 'flex-end', flexGrow: 1 },
   heroDistance: { fontSize: 26, lineHeight: 30, fontWeight: '800', color: colors.onHero },
   heroTravel: { ...typography.label, fontWeight: '400', color: colors.heroMuted },
   heroMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
@@ -198,6 +240,15 @@ const styles = StyleSheet.create({
   heroBtnPrimary: { backgroundColor: colors.onHero },
   heroBtnGhost: { borderWidth: 2, borderColor: colors.onHero },
   heroBtnText: { ...typography.label, fontSize: 16, lineHeight: 20 },
+  heroToggle: { minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderRadius: radii.pill },
+  heroToggleText: { ...typography.label, fontSize: 15, color: colors.onHero },
+  chevronDown: { transform: [{ rotate: '90deg' }] },
+  chevronUp: { transform: [{ rotate: '-90deg' }] },
+  heroPanel: { gap: spacing.xs + 2, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.heroMuted },
+  heroPanelText: { ...typography.body, color: colors.onHero, flexShrink: 1 },
+  heroPanelMuted: { ...typography.body, color: colors.heroMuted, flexShrink: 1 },
+  heroFactList: { gap: spacing.xs },
+  heroFactRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs + 2 },
   pill: { minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, paddingLeft: spacing.xs + 2, paddingRight: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, ...shadows.card },
   pillIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

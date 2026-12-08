@@ -63,7 +63,7 @@ export function ratingLabel(average: number | null, count: number): string {
 /** Raw source opening hours with an honesty caveat; null means hours are not reported. */
 export function hoursLabel(openingHours: string | null): { text: string; reported: boolean } {
   const t = openingHours?.trim();
-  return t ? { text: `${t} (from public sources, may be inaccurate)`, reported: true } : { text: 'Not reported', reported: false };
+  return t ? { text: `${t} (may be out of date)`, reported: true } : { text: 'Not reported', reported: false };
 }
 
 /**
@@ -104,16 +104,37 @@ export function communityRatingDetail(average: number | null, count: number): { 
   };
 }
 
-/** Plain-language provenance for the "About these details" block. Never claims more than the data supports. */
+/** Concise provenance for the "About these details" block: status, what "not reported" means, how to correct, and the real attribution. Never claims more than the data supports (no blanket source claim). */
 export function provenanceNotes(l: Pick<PublicLocation, 'verification' | 'lastVerifiedAt' | 'attribution'>): string[] {
   const badge = verificationBadge(l);
   const out = [
     l.verification === 'verified'
-      ? `${badge.label}: Open Stall confirmed this restroom exists. Other details can still change.`
+      ? `${badge.label}: Open Stall confirmed this restroom exists. Other details can change.`
       : 'Unverified: Open Stall has not confirmed this restroom yet.',
-    'Anything described as “not reported” is unknown. It does not mean “no”.',
-    'Details can change. If something here is out of date, tell us.',
+    '“Not reported” means unknown, not “no”. If something is out of date, tell us.',
   ];
   if (l.attribution) out.push(l.attribution);
   return out;
+}
+
+/**
+ * What the home "nearest restroom" card shows when expanded, from data the list already holds (no extra request): hours,
+ * every access/amenity fact with its honest known/unknown state, where to find it (only if reported) and the verification line.
+ */
+export type HomeCardDetails = {
+  hours: { text: string; reported: boolean };
+  facts: Fact[];
+  where: string | null;
+  verification: string;
+};
+
+export function homeCardDetails(l: PublicLocation): HomeCardDetails {
+  const { access, amenities, secondary } = describeFacts(l);
+  const where = l.accessLocation?.trim();
+  return {
+    hours: hoursLabel(l.openingHours),
+    facts: [...access, ...amenities, ...secondary],
+    where: where ? where : null,
+    verification: provenanceNotes(l)[0] ?? '',
+  };
 }

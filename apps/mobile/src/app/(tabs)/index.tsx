@@ -4,6 +4,7 @@ import {
   countActiveFilters,
   DEFAULT_FILTERS,
   formatDistance,
+  homeCardDetails,
   nearestVerifiedContext,
   nextWiderRadius,
   radiusLabel,
@@ -172,8 +173,12 @@ export default function NearbyScreen() {
         badge: verificationBadge(nearest),
         facts: quickFacts(nearest),
         subtitle: [nearest.addressLine, nearest.city].filter(Boolean).join(', ') || undefined,
+        details: homeCardDetails(nearest),
       }
     : null;
+  // Expanded state belongs to ONE restroom: if the nearest changes (filters, search, a new fix) the card returns to compact.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const toggleNearest = useCallback(() => setExpandedId((cur) => (nearest && cur !== nearest.id ? nearest.id : null)), [nearest]);
   // Destination only: the maps app uses the device's own position as the origin, so the user's coordinates are never sent.
   const nav = useDirections();
   const directionsTo = (id: string) => {
@@ -274,7 +279,7 @@ export default function NearbyScreen() {
   );
   const restBlock = (
     <>
-      {origin && nearestItem ? <NearestCard item={nearestItem} onDirections={directions} onOpen={openLocation} narrowed={searching || activeFilters > 0} /> : null}
+      {origin && nearestItem ? <NearestCard item={nearestItem} onDirections={directions} onOpen={openLocation} narrowed={searching || activeFilters > 0} expanded={expandedId === nearestItem.id} onToggle={toggleNearest} /> : null}
       {nav.notice}
       <QuickActions actions={quickActions} />
       <ProgressCard view={progress.view} onSignIn={() => router.push({ pathname: '/auth/sign-in', params: { next: '/account' } })} onOpenList={() => router.push('/account')} onRetry={progress.retry} />
