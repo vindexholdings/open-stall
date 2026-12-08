@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   heroTitleBlock: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0, gap: 2 },
   heroKicker: { ...typography.label, fontSize: 12, lineHeight: 16, color: colors.heroMuted, textTransform: 'uppercase', letterSpacing: 0.8 },
   heroName: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: colors.onHero },
-  heroDistanceBlock: { alignItems: 'flex-end', flexGrow: 1 },
+  heroDistanceBlock: { alignItems: 'flex-end', marginLeft: 'auto' },
   heroDistance: { fontSize: 26, lineHeight: 30, fontWeight: '800', color: colors.onHero },
   heroTravel: { ...typography.label, fontWeight: '400', color: colors.heroMuted },
   heroMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
