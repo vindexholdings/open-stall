@@ -1,7 +1,7 @@
 import {
   communityRatingDetail,
   amenityField,
-  describeFacts,
+  groupDetailFacts,
   distanceMeters,
   factMark,
   formatDistance,
@@ -21,9 +21,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { usePreferences } from '../../account/preferences';
 import { CorrectionSheet, type CorrectionTarget } from '../../components/CorrectionSheet';
+import { Disclosure } from '../../components/Disclosure';
 import { useFocusStyle } from '../../components/focus';
 import { Icon } from '../../components/Icon';
-import { LocationActions } from '../../components/LocationActions';
+import { CheckInAction, LocationActions } from '../../components/LocationActions';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { RadioGroup } from '../../components/RadioGroup';
 import { Screen } from '../../components/Screen';
@@ -40,35 +41,11 @@ import { useDirections } from '../../navigation/useDirections';
 type Load = { id: string; status: 'ready'; location: PublicLocation; fromCache: boolean } | { id: string; status: 'missing' | 'error' };
 
 /**
- * One feature, written for this restroom's own value ("No key needed", "Hot water available", "Fee not reported"). The
- * mark shows the three states apart: a check (known present), a cross (confirmed absent), a question mark (not reported).
- * The words carry the state, so there is no repeated Yes/No column and nothing relies on color or symbol alone.
+ * The small "?" that sits right after a label and opens the existing moderated correction form. It is an ACTION, not a claim that
+ * the fact is unknown: a known fact says "Correct <it>", a not-reported one says "Add <it>" (the stronger color). The drawn mark is
+ * small, but the control keeps the full 48 px touch target and a visible focus ring; its name is specific ("Correct hot water").
  */
-function FeatureRow({ fact, muted = false, onCorrect }: { fact: Fact; muted?: boolean; onCorrect?: (fact: Fact) => void }) {
-  const mark = factMark(fact.value);
-  const quiet = muted || fact.value === 'unknown';
-  const field = amenityField(fact.key);
-  return (
-    <View role="listitem" aria-label={fact.label} style={styles.featureRow}>
-      <View style={styles.featureFact} accessible accessibilityLabel={fact.label}>
-        <Icon name={mark.icon} size={18} color={fact.value === 'unknown' ? colors.textMuted : colors.text} inner={colors.surface} />
-        <Text style={[styles.featureText, quiet && styles.unknown]}>{fact.label}</Text>
-      </View>
-      {onCorrect && field ? (
-        <ActionButton
-          text={fact.value === 'unknown' ? 'Add' : 'Correct'}
-          name={`${fact.value === 'unknown' ? 'Add' : 'Correct'} ${field.name}`}
-          hint="Opens a small form to suggest this detail. A person reviews it before it is listed."
-          onPress={() => onCorrect(fact)}
-          prominent={fact.value === 'unknown'}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-/** A compact, 44 px action that sits beside a fact. Unknown facts get the stronger style so they are the easy place to help. */
-function ActionButton({ text, name, hint, onPress, prominent = false }: { text: string; name: string; hint?: string; onPress: () => void; prominent?: boolean }) {
+function QuestionButton({ name, hint, onPress, prominent = false }: { name: string; hint?: string; onPress: () => void; prominent?: boolean }) {
   const focus = useFocusStyle();
   return (
     <Pressable
@@ -77,18 +54,45 @@ function ActionButton({ text, name, hint, onPress, prominent = false }: { text: 
       accessibilityHint={hint}
       onPress={onPress}
       {...focus.handlers}
-      style={({ pressed }) => [styles.actionBtn, prominent && styles.actionBtnProminent, pressed && styles.actionBtnPressed, focus.style]}
+      style={({ pressed }) => [styles.qBtn, pressed && styles.actionBtnPressed, focus.style]}
     >
-      <Text style={[styles.actionText, prominent && styles.actionTextProminent]}>{text}</Text>
+      <Icon name="help" size={20} color={prominent ? colors.primaryStrong : colors.textMuted} inner={colors.background} />
     </Pressable>
   );
 }
 
-function FeatureList({ label, facts, muted = false, onCorrect }: { label: string; facts: Fact[]; muted?: boolean; onCorrect?: (fact: Fact) => void }) {
+/**
+ * One fact, written for this restroom's own value ("No key needed", "Hot water available", "Fee not reported"), with the small
+ * correction control right after it in the same wrapping group. The mark and the words carry the state, never color alone.
+ */
+function FactItem({ fact, onCorrect }: { fact: Fact; onCorrect?: (fact: Fact) => void }) {
+  const mark = factMark(fact.value);
+  const field = amenityField(fact.key);
+  const unknown = fact.value === 'unknown';
   return (
-    <View role="list" aria-label={label} style={styles.features}>
+    <View role="listitem" aria-label={fact.label} style={styles.factItem}>
+      <View style={styles.factText} accessible accessibilityLabel={fact.label}>
+        <Icon name={mark.icon} size={16} color={unknown ? colors.textMuted : colors.text} inner={colors.background} />
+        <Text style={[styles.featureText, unknown && styles.unknown]}>{fact.label}</Text>
+      </View>
+      {onCorrect && field ? (
+        <QuestionButton
+          name={`${unknown ? 'Add' : 'Correct'} ${field.name}`}
+          hint="Opens a small form to suggest this detail. A person reviews it before it is listed."
+          onPress={() => onCorrect(fact)}
+          prominent={unknown}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function FactGroup({ label, facts, onCorrect }: { label: string; facts: Fact[]; onCorrect?: (fact: Fact) => void }) {
+  if (facts.length === 0) return null;
+  return (
+    <View role="list" aria-label={label} style={styles.factGroup}>
       {facts.map((f) => (
-        <FeatureRow key={f.key} fact={f} muted={muted} onCorrect={onCorrect} />
+        <FactItem key={f.key} fact={f} onCorrect={onCorrect} />
       ))}
     </View>
   );
@@ -186,7 +190,7 @@ export default function LocationDetail() {
   const l = current.location;
   const origin = access.kind === 'ready' ? access.coordinates : null;
   const meters = origin ? distanceMeters(origin, l.coordinates) : null;
-  const { access: accessFacts, amenities, secondary } = describeFacts(l);
+  const groups = groupDetailFacts(l);
   const hours = hoursLabel(l.openingHours);
   const rating = communityRatingDetail(l.averageRating, l.ratingCount);
   const provider = providerFor({ os: Platform.OS, userAgent: Platform.OS === 'web' && typeof navigator !== 'undefined' ? navigator.userAgent : null });
@@ -198,14 +202,15 @@ export default function LocationDetail() {
   const onCorrectFact = (f: Fact) => openSheet({ kind: 'amenity', factKey: f.key, current: f.value === 'yes' ? true : f.value === 'no' ? false : null });
   const address = [l.addressLine, [l.city, l.region].filter(Boolean).join(', '), l.postalCode].filter(Boolean).join(' · ');
 
+  // The first screen: what it is, how fresh the confirmation is, what you must know before walking over, what it offers, and Check In.
   const summary = (
     <View style={styles.summary}>
-      {address ? <Text style={styles.body}>{address}</Text> : null}
+      {address ? <Text style={styles.addr}>{address}</Text> : null}
       {meters !== null ? (
         <View style={styles.iconLine} accessible accessibilityLabel={`${formatDistance(meters)} away, straight-line distance`} accessibilityLiveRegion="polite">
-          <Icon name="pin" size={18} color={colors.primaryStrong} inner={colors.background} />
-          <Text style={styles.strong}>{formatDistance(meters)}</Text>
-          <Text style={styles.body}>straight-line</Text>
+          <Icon name="pin" size={16} color={colors.primaryStrong} inner={colors.background} />
+          <Text style={styles.strongSmall}>{formatDistance(meters)}</Text>
+          <Text style={styles.addr}>straight-line</Text>
         </View>
       ) : null}
       <View style={styles.badges}>
@@ -215,69 +220,75 @@ export default function LocationDetail() {
           <Text style={rating.hasRatings ? styles.rating : styles.ratingNone}>{rating.headline}</Text>
         </View>
       </View>
+      <FactGroup label="Access" facts={groups.restrictions} onCorrect={onCorrectFact} />
+      <View style={styles.factItem}>
+        <View style={styles.factText} accessible accessibilityLabel={`Hours: ${hours.text}`}>
+          <Icon name={hours.reported ? 'clock' : 'help'} size={16} color={hours.reported ? colors.text : colors.textMuted} inner={colors.background} />
+          <Text style={[styles.featureText, !hours.reported && styles.unknown]}>{hours.reported ? `Hours: ${hours.text}` : 'Hours not reported'}</Text>
+        </View>
+        <QuestionButton
+          name={hours.reported ? 'Correct hours' : 'Add hours'}
+          hint="Opens a small form to suggest the hours. A person reviews it before it is listed."
+          onPress={() => openSheet({ kind: 'hours', current: hours.reported ? hours.text : null })}
+          prominent={!hours.reported}
+        />
+      </View>
+      <FactGroup label="Amenities" facts={groups.positives} onCorrect={onCorrectFact} />
+      {l.attribution ? <Text style={styles.addr}>{l.attribution}</Text> : null}
+      <CheckInAction
+        location={l}
+        suggestions={groups.more.filter((f) => f.value === 'unknown')}
+        onSuggest={(f) => openSheet({ kind: 'amenity', factKey: f.key, current: null })}
+      />
     </View>
   );
 
   const main = (
     <>
-      <Section title="Features & Access">
-        <View style={styles.featureRow}>
-          <View style={styles.featureFact} accessible accessibilityLabel={`Hours: ${hours.text}`}>
-            <Icon name={hours.reported ? 'clock' : 'help'} size={18} color={hours.reported ? colors.text : colors.textMuted} inner={colors.surface} />
-            <Text style={[styles.hours, !hours.reported && styles.unknown]}>{hours.reported ? `Hours: ${hours.text}` : 'Hours not reported'}</Text>
-          </View>
-          <ActionButton
-            text={hours.reported ? 'Correct' : 'Add'}
-            name={hours.reported ? 'Correct hours' : 'Add hours'}
-            hint="Opens a small form to suggest the hours. A person reviews it before it is listed."
-            onPress={() => openSheet({ kind: 'hours', current: hours.reported ? hours.text : null })}
-            prominent={!hours.reported}
-          />
-        </View>
-        <FeatureList label="Access and features" facts={[...accessFacts, ...amenities]} onCorrect={onCorrectFact} />
-        <FeatureList label="Other details" facts={secondary} muted onCorrect={onCorrectFact} />
+      <Disclosure id="more-details" title="More details">
+        <FactGroup label="More details" facts={groups.more} onCorrect={onCorrectFact} />
         {l.accessLocation ? <Text style={styles.body}>Where: {l.accessLocation}</Text> : null}
-      </Section>
-
-      <Section title="About these details" hint={rating.note}>
+      </Disclosure>
+      <Disclosure id="about-details" title="About these details">
+        <Text style={styles.note}>{rating.note}</Text>
         {provenanceNotes(l).map((n) => (
           <Text key={n} style={styles.note}>
             {n}
           </Text>
         ))}
-      </Section>
+      </Disclosure>
     </>
   );
 
   const getThere = (
-    <Section title="Get there">
-        <MapView
-          center={l.coordinates}
-          userLocation={origin ?? undefined}
-          markers={previewMarkers}
-          height={220}
-          label={`Map showing where ${l.name} is`}
-        />
-        <Text style={styles.body}>
-          {meters !== null
-            ? `${formatDistance(meters)} away (straight-line, not a walking route).`
-            : 'Distance isn’t shown because your location isn’t shared. The map and directions still work.'}
-        </Text>
-        <RadioGroup
-          label="Travel mode"
-          options={[{ value: 'walk', label: 'Walk' }, { value: 'bike', label: 'Bike' }, { value: 'drive', label: 'Drive' }] as const}
-          value={mode}
-          onChange={setMode}
-        />
-        <PrimaryButton
-          label={`Navigate in ${providerName(provider)}`}
-          onPress={() => void nav.go(l.coordinates, mode)}
-          accessibilityHint={`Opens ${mode} directions to this restroom in ${providerName(provider)}.`}
-        />
-        {modeNote ? <Text style={styles.body}>{modeNote}</Text> : null}
-        {nav.result && !nav.result.ok ? nav.notice : null}
-        <SecondaryButton label="Pin in the wrong place?" onPress={() => openSheet({ kind: 'pin' })} accessibilityHint="Opens a small form to suggest a better spot for the pin. A person reviews it before it changes." />
-      </Section>
+    <Section compact title="Get there">
+      <MapView
+        center={l.coordinates}
+        userLocation={origin ?? undefined}
+        markers={previewMarkers}
+        height={170}
+        label={`Map showing where ${l.name} is`}
+      />
+      <Text style={styles.body}>
+        {meters !== null
+          ? `${formatDistance(meters)} away (straight-line, not a walking route).`
+          : 'Distance isn’t shown because your location isn’t shared. The map and directions still work.'}
+      </Text>
+      <RadioGroup
+        label="Travel mode"
+        options={[{ value: 'walk', label: 'Walk' }, { value: 'bike', label: 'Bike' }, { value: 'drive', label: 'Drive' }] as const}
+        value={mode}
+        onChange={setMode}
+      />
+      <PrimaryButton
+        label={`Navigate in ${providerName(provider)}`}
+        onPress={() => void nav.go(l.coordinates, mode)}
+        accessibilityHint={`Opens ${mode} directions to this restroom in ${providerName(provider)}.`}
+      />
+      {modeNote ? <Text style={styles.body}>{modeNote}</Text> : null}
+      {nav.result && !nav.result.ok ? nav.notice : null}
+      <SecondaryButton label="Pin in the wrong place?" onPress={() => openSheet({ kind: 'pin' })} accessibilityHint="Opens a small form to suggest a better spot for the pin. A person reviews it before it changes." />
+    </Section>
   );
 
   const side = (
@@ -315,25 +326,22 @@ export default function LocationDetail() {
 
 const styles = StyleSheet.create({
   body: { ...typography.body, color: colors.textMuted },
-  summary: { gap: spacing.sm },
-  strong: { ...typography.heading, color: colors.text },
-  badges: { gap: spacing.xs },
-  rating: { ...typography.body, color: colors.text },
-  ratingNone: { ...typography.body, color: colors.textMuted },
+  addr: { ...typography.label, fontWeight: '400', color: colors.textMuted },
+  summary: { gap: spacing.xs + 2 },
+  strongSmall: { ...typography.label, fontSize: 15, color: colors.text },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
+  rating: { ...typography.label, fontWeight: '400', color: colors.text },
+  ratingNone: { ...typography.label, fontWeight: '400', color: colors.textMuted },
   iconLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' },
-  features: { gap: spacing.xs },
-  featureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
-  featureFact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minHeight: 32 },
-  actionBtn: { minHeight: touchTarget.min, minWidth: touchTarget.min, paddingHorizontal: spacing.sm, justifyContent: 'center', alignItems: 'center', borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  actionBtnProminent: { borderColor: colors.primaryStrong, backgroundColor: colors.background },
+  factGroup: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: 0 },
+  factItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minHeight: touchTarget.min },
+  factText: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexShrink: 1 },
+  qBtn: { minHeight: touchTarget.min, minWidth: touchTarget.min, justifyContent: 'center', alignItems: 'center', borderRadius: radii.md },
   actionBtnPressed: { opacity: 0.8 },
-  actionText: { ...typography.label, color: colors.text },
-  actionTextProminent: { color: colors.primaryStrong },
-  featureText: { ...typography.body, color: colors.text, flex: 1 },
-  unknown: { color: colors.textMuted, fontWeight: '400' },
-  hours: { ...typography.body, color: colors.text, flex: 1 },
-  note: { ...typography.body, color: colors.textMuted },
+  featureText: { ...typography.label, fontWeight: '400', fontSize: 15, color: colors.text, flexShrink: 1 },
+  unknown: { color: colors.textMuted },
+  note: { ...typography.label, fontWeight: '400', color: colors.textMuted },
   wideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
-  wideMain: { flex: 3, gap: spacing.md },
-  wideSide: { flex: 2, gap: spacing.md },
+  wideMain: { flex: 3, gap: spacing.sm },
+  wideSide: { flex: 2, gap: spacing.sm },
 });

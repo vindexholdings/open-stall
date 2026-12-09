@@ -138,3 +138,22 @@ export function homeCardDetails(l: PublicLocation): HomeCardDetails {
     verification: provenanceNotes(l)[0] ?? '',
   };
 }
+
+/**
+ * The compact detail screen shows facts in three places, every fact in exactly one of them (nothing is dropped, and unknown never becomes "No"):
+ * `restrictions` are the KNOWN key, purchase and fee facts (yes or no; "Key required" and "No key needed" both matter before you walk over),
+ * `positives` are reported useful amenities (a true wheelchair, gender-neutral, baby-changing or water fact; a fee or key is never a benefit),
+ * and `more` is everything else (confirmed-absent amenities and every not-reported fact), reachable under a labeled disclosure.
+ */
+export type DetailFactGroups = { restrictions: Fact[]; positives: Fact[]; more: Fact[] };
+
+const RESTRICTION_KEYS = ['key', 'purchase', 'fee'];
+
+export function groupDetailFacts(l: PublicLocation): DetailFactGroups {
+  const { access, amenities, secondary } = describeFacts(l);
+  const all = [...access, ...amenities, ...secondary];
+  const restrictions = all.filter((f) => RESTRICTION_KEYS.includes(f.key) && f.value !== 'unknown');
+  const positives = all.filter((f) => !RESTRICTION_KEYS.includes(f.key) && f.value === 'yes');
+  const more = all.filter((f) => !restrictions.includes(f) && !positives.includes(f));
+  return { restrictions, positives, more };
+}

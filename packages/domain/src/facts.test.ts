@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, homeCardDetails, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
+import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, groupDetailFacts, homeCardDetails, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
 import type { PublicLocation } from './publicLocation';
 
 const loc = { keyRequired: true, purchaseRequired: false, wheelchairAccessible: null, feeRequired: true } as PublicLocation;
@@ -129,5 +129,36 @@ describe('homeCardDetails (expanded home card)', () => {
     expect(d.facts.find((f) => f.key === 'key')).toMatchObject({ value: 'no', label: 'No key needed' });
     expect(d.facts.find((f) => f.key === 'fee')).toMatchObject({ value: 'yes', label: 'Fee to use' });
     expect(homeCardDetails({ ...base, verification: 'unverified', lastVerifiedAt: null } as PublicLocation).verification).toBe('Unverified: Open Stall has not confirmed this restroom yet.');
+  });
+});
+
+describe('groupDetailFacts (compact detail screen)', () => {
+  const none = {} as unknown as PublicLocation;
+  const keys = (fs: { key: string }[]) => fs.map((f) => f.key);
+  it('puts every fact in exactly one group, in the original order within a group', () => {
+    for (const l of [none, { keyRequired: true, feeRequired: false, wheelchairAccessible: true, hasHotWater: false, babyChanging: true } as PublicLocation]) {
+      const g = groupDetailFacts(l);
+      const all = [...g.restrictions, ...g.positives, ...g.more];
+      expect(all).toHaveLength(8);
+      expect(new Set(keys(all)).size).toBe(8);
+    }
+  });
+  it('unknown facts are never promoted or shown as a restriction: a place with nothing reported has them all under "more"', () => {
+    const g = groupDetailFacts(none);
+    expect(g.restrictions).toEqual([]);
+    expect(g.positives).toEqual([]);
+    expect(keys(g.more)).toEqual(['key', 'purchase', 'fee', 'wheelchair', 'genderNeutral', 'babyChanging', 'hotWater', 'coldWater']);
+    expect(g.more.every((f) => f.value === 'unknown')).toBe(true);
+  });
+  it('known key, purchase and fee are restrictions whether yes or no; a fee or key is never a positive', () => {
+    const g = groupDetailFacts({ keyRequired: true, purchaseRequired: false, feeRequired: true } as PublicLocation);
+    expect(g.restrictions.map((f) => [f.key, f.value])).toEqual([['key', 'yes'], ['purchase', 'no'], ['fee', 'yes']]);
+    expect(g.positives).toEqual([]);
+  });
+  it('only reported-true amenities are positives; a confirmed-absent one stays reachable and is not a positive', () => {
+    const g = groupDetailFacts({ wheelchairAccessible: true, genderNeutral: true, babyChanging: false, hasHotWater: false, hasColdWater: true } as PublicLocation);
+    expect(keys(g.positives)).toEqual(['wheelchair', 'genderNeutral', 'coldWater']);
+    expect(g.more.filter((f) => f.value === 'no').map((f) => f.key)).toEqual(['babyChanging', 'hotWater']);
+    expect(g.more.find((f) => f.key === 'babyChanging')?.label).toBe('No baby changing');
   });
 });
