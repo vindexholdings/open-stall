@@ -462,7 +462,11 @@ try {
     await page.getByRole('group', { name: 'Quick actions' }).getByRole('link', { name: 'Add restroom', exact: true }).click();
     check(/\/contribute$/.test((await urlSettled(page))), 'dashboard: Add restroom opens the existing contribution screen (which keeps its own sign-in rule)');
     // keyboard + focus ring on the new controls
-    await page.goto(`${base}/`); await button(page, 'Find Nearest Restroom').click(); await text(page, 'Nearest restroom');
+    await page.goto(`${base}/`); await button(page, 'Find Nearest Restroom').click();
+    // Wait for the REAL card, not for text: text() is a case-insensitive substring match, so "Nearest restroom" is already satisfied by the
+    // "Find Nearest Restroom" button that is still on screen while the location resolves. Pressing Tab that early outran the render (40 presses
+    // can finish before the results arrive on a slow runner), so Directions did not exist yet. The assertion itself is unchanged and strict.
+    await page.getByRole('region', { name: 'Nearest restroom', exact: true }).waitFor({ state: 'visible' });
     check(await tabTo(page, 'Directions to Cody Library Restroom', 40), 'dashboard: Directions is reachable with Tab');
     const ring = await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle === 'solid' && parseFloat(s.outlineWidth) >= 2; });
     check(ring, 'dashboard: Directions shows a visible focus outline');
