@@ -265,9 +265,9 @@ try {
     const { ctx, page } = await newPage();
     await detail(page);
     for (const name of ['More details', 'About these details', 'Save, rate or report']) check(await expanded(page, name) === 'false', `${name}: collapsed by default and announced as such`);
-    check(await page.getByText('Fee not reported').count() === 0 && await page.getByText('Where: Behind the pavilion').count() === 0, 'collapsed content is not rendered (so it is never read or tabbed into)');
+    check(await page.getByText('Cold water not reported').count() === 0 && await page.getByText('Where: Behind the pavilion').count() === 0, 'collapsed content is not rendered (so it is never read or tabbed into)');
     await button(page, 'More details').click();
-    check(await expanded(page, 'More details') === 'true' && await text(page, 'Fee not reported') && await text(page, 'Where: Behind the pavilion'), 'opening More details shows the other facts and the Where note, and says expanded');
+    check(await expanded(page, 'More details') === 'true' && await text(page, 'No hot water') && await text(page, 'Cold water not reported') && await text(page, 'Where: Behind the pavilion'), 'opening More details shows the other facts and the Where note, and says expanded');
     check(await button(page, 'More details').getAttribute('aria-controls') === await group(page, 'More details').getAttribute('id'), 'the header controls the panel that follows it');
     const order = await page.evaluate(() => { const hdr = document.querySelector('[role="button"][aria-label="More details"]'); const panel = document.querySelector('[role="group"][aria-label="More details"]'); return !!hdr && !!panel && (hdr.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && hdr.parentElement === panel.parentElement; });
     check(order, 'reading order: the panel comes right after its header');
