@@ -620,6 +620,7 @@ try {
     // multi-step push/pop: home -> details -> report -> Back -> details -> Back -> home
     await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
     await text(page, 'Get there');
+    await page.getByRole('button', { name: 'Save, rate or report', exact: true }).click(); // the report action sits under this labeled disclosure
     await page.getByRole('button', { name: 'Report a problem' }).click();
     check(/\/report/.test((await urlSettled(page))) && (await awaitCount(page.getByRole('button', { name: 'Back', exact: true }), 1)) === 1, 'D3: a pushed flow (report) has a visible Back');
     await page.getByRole('button', { name: 'Back', exact: true }).click();

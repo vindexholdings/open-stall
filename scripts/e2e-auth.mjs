@@ -202,7 +202,8 @@ try {
     const { ctx, page } = await newPage();
     await page.goto(`${base}/location/${LOC_ID}`);
     check(await text(page, 'Mock Park Restroom'), 'restroom detail loads signed out');
-    check(await text(page, 'Sign in to save this restroom'), 'signed-out detail offers sign-in for actions, not a wall');
+    await openDisclosure(page, 'Save, rate or report');
+    check(await text(page, 'Sign in to save this restroom'), 'signed-out detail offers sign-in for actions, not a wall (under Save, rate or report)');
     check(!(await button(page, 'Save to favorites').count()), 'no account actions are offered signed out');
     await page.goto(`${base}/auth/sign-in?next=%2Flocation%2F${LOC_ID}`);
     await fill(page, 'Email', USER.email); await fill(page, 'Password', GOOD_PW); await button(page, 'Sign in').click();
