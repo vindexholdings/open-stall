@@ -50,6 +50,24 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OS-UX-DETAIL-01 DELIVERED — compact restroom detail; status NEEDS_CHATGPT_REVIEW (2026-12-09)
+
+Acknowledged Work's release `68985f2`. Branch `delivery/ux-detail-01` (review-only draft PR to `claude-local`). UI-only; no schema, RLS, RPC, dependency, workflow-limit or business-rule change.
+
+**SHAs:** base `68985f2`; product code final in `987d83c` (diff vs base: `[id].tsx`, new `Disclosure.tsx`, `LocationActions.tsx`, `Section.tsx`, domain `facts.ts`/`facts.test.ts`); suites final `4aff216`; CI wiring + owner checklist `a433780`; this HANDOFF entry is the head commit of the branch.
+
+**Delivered:** name/address/distance/verification badge/rating, ONE prominent Check In (reuses guarded `checkIn`; location only inside the press; auth return; in-flight lock; uncertain = no retry; optional Skip/Done confirmation; corrections stay separate and pending; check-in never verifies/awards points), Access group (known key/purchase/fee) and positive-amenity group with icons near the top, a small "?" after each amenity label (accessible name "Add|Correct <field>", >=44px, visible focus, reuses CorrectionSheet), labeled disclosures (More details, About these details, Save/rate/report) collapsed by default, compact map and Navigate.
+
+**Before/after, same fixture, Chromium (scroll height / screens):** 390x844 2346/2.8 -> 1363/1.6; 320x568 2450/4.3 -> 1449/2.6; 390 at 200% text 5274/6.2 -> 2263/2.7; 320 at 200% text 6415/11.3 -> 2816/5.0. Hours, wheelchair, no-key, fee and Check In are now on the first screen where before they were not. Captures + JSON: `docs/evidence/ux-detail-01/`.
+
+**Tests (local, PASS):** new `test:e2e:ux-detail` 50; detail 91; corrections 61; accounts 117; integrated 58; discovery 156; auth/home-card/visual suites updated for the new structure; domain unit tests (4 new `groupDetailFacts`); lint, typecheck, secret scan clean. Ordinary PR CI result is recorded in the PR (not asserted here until it completes).
+
+**CI follow-up (bounded diagnosis):** "Directions is reachable with Tab" on `abe1410` was a test synchronization defect, not a product defect: the test waited with case-insensitive substring `text('Nearest restroom')`, which matched the "Find Nearest Restroom" button before the nearest card existed, so Tab counting started early. Fix: wait for the `Nearest restroom` region. The assertion (Directions within 40 Tabs) is unchanged; no skip, no limit increase, no workflow change. Verified 40/40 loaded repeat runs reach Directions in 4 presses; discovery 156/156.
+
+**Limitations / NOT RUN:** physical iPhone/Android, Expo Go launch of this build, VoiceOver/TalkBack, native large text and keyboard overlap (checklist in MOBILE_QA 14); 200% text is Chromium font-size emulation, not native scaling; disclosures default collapsed, so rating/favorite/report cost one extra tap; Check In label changed from "I'm here: check in"; signed-out Check In goes to sign-in without an inline banner; no last-visit/updated date (OS-UX-RECENCY-01 not started). Unrelated regenerated screenshots (m1, m2, f3, r-series) were not committed. No owner iPhone evidence is claimed.
+
+**Status: NEEDS_CHATGPT_REVIEW.** Not started: OS-UX-RECENCY-01, route preview, turn-by-turn, contextual prompts, M5.
+
 ## M4 ACCEPTED and closed; documentation closure DELIVERED; status WAITING_OWNER_RELEASE_READINESS (2026-12-09)
 
 Acknowledged Work's `bc4b4fe` (M4 ACCEPTED_LOCAL on `dca2624a567144a6f0bffff646508dc66d44b742`, PR #5 merged by Work; the local beta candidate M1-M4 plus SDK 58 is accepted for LOCAL development/QA only). Both M4 corrections are closed. **Documentation closure only**, on **`delivery/m4-doc-closure`** rooted at `bc4b4fe` (no force; nothing pushed to `claude-local`); review-only PR to `claude-local` (link under the tip). Documentation commit is the branch tip; **no product, test, workflow or dependency file changed, and no suite was rerun** (as instructed).
