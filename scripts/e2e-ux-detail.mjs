@@ -3,13 +3,14 @@
 // auth and REST backends. UX_PHASE=before captures ONLY same-content screenshots and measurements (it works on the pre-change source); the default runs everything.
 // Builds the actual Expo web export and drives it with Playwright (headless Chromium). Contacts no real service. Writes screenshots to docs/evidence/ux-detail-01/.
 import { Buffer } from 'node:buffer';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { deflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
+import { browserEnv, exportEnv, makeTempHome } from './ux-detail-env.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const MOCK_PORT = 54813;
@@ -22,14 +23,15 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const JWT = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: USER.id, role: 'authenticated', exp: 4102444800 })}.sig`;
 const session = () => ({ access_token: JWT, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'refresh-token-1', user: USER });
 
+// Approved fixed executable locations or an explicitly supplied CHROME_BIN only: no PATH lookup subprocess and nothing under the caller's HOME.
 function findChrome() {
   if (process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
   const base = '/opt/pw-browsers';
   if (existsSync(base)) for (const d of readdirSync(base).sort().reverse()) for (const rel of ['chrome-linux/headless_shell', 'chrome-linux/chrome']) if (existsSync(join(base, d, rel))) return join(base, d, rel);
-  for (const app of ['Google Chrome', 'Chromium']) for (const home of ['', process.env.HOME ?? '']) { const p = `${home}/Applications/${app}.app/Contents/MacOS/${app}`; if (existsSync(p)) return p; }
-  for (const n of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) { const r = spawnSync('which', [n], { encoding: 'utf8' }); if (r.status === 0) return r.stdout.trim(); }
-  throw new Error('No Chrome/Chromium found (set CHROME_BIN).');
+  for (const p of ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']) if (existsSync(p)) return p;
+  throw new Error('No Chrome/Chromium found at an approved location (set CHROME_BIN to an approved path).');
 }
+const HOME_DIR = makeTempHome(); // disposable HOME for the export and browser children
 
 // ---------------------------------------------------------------- mock backend
 const LOC = '3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d21';
@@ -112,7 +114,7 @@ const out = reuse ?? mkdtempSync(join(tmpdir(), 'open-stall-uxdetail-'));
 if (!existsSync(join(out, 'index.html'))) {
   execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1' },
+    env: exportEnv(process.env, HOME_DIR, MOCK_PORT, ANON),
   });
 }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.ttf': 'font/ttf' };
@@ -131,7 +133,7 @@ let failures = 0;
 let passed = 0;
 const external = [];
 const check = (ok, name, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : `  ${detail}`}`); if (ok) passed++; else failures++; };
-const browser = await chromium.launch({ executablePath: findChrome(), args: ['--no-sandbox', '--disable-gpu', '--no-proxy-server'] });
+const browser = await chromium.launch({ executablePath: findChrome(), args: ['--no-sandbox', '--disable-gpu', '--no-proxy-server'], env: browserEnv(process.env, HOME_DIR) });
 const newPage = async ({ width = 390, height = 844, geolocation = HERE } = {}) => {
   const ctx = await browser.newContext({ viewport: { width, height }, ...(geolocation ? { permissions: ['geolocation'], geolocation } : {}) });
   await ctx.route('**/*', (route) => {

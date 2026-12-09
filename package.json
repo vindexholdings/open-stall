@@ -32,6 +32,7 @@
     "test:e2e:corrections": "node scripts/e2e-corrections.mjs",
     "test:e2e:home-card": "node scripts/e2e-home-card.mjs",
     "test:e2e:ux-detail": "node scripts/e2e-ux-detail.mjs",
+    "test:ux-detail-env": "node scripts/ux-detail-env-selftest.mjs",
     "qa:mock": "node scripts/qa-mock-server.mjs",
     "qa:app": "node scripts/qa-app.mjs",
     "qa:selftest": "node scripts/qa-kit-selftest.mjs",

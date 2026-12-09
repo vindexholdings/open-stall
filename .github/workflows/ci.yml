@@ -71,6 +71,8 @@ jobs:
         run: npm run test:e2e:corrections
       - name: Home nearest-card expansion (real browser, mock backend; collapsed/expanded, honest unknowns, keyboard, 320/390/wide, 200% text)
         run: npm run test:e2e:home-card
+      - name: Compact detail harness environment isolation (constructed synthetic parent)
+        run: npm run test:ux-detail-env
       - name: Compact restroom detail (real browser, mock backend; first screen, inline ? corrections, disclosures, one Check In and its outcomes)
         run: npm run test:e2e:ux-detail
       - name: Mobile QA mock backend self-test (no Metro; the Metro/bundle half is manual)
