@@ -7,9 +7,11 @@ Status: TODO | IN PROGRESS | BLOCKED | DONE
 
 **Owner observation (Jake):** the current app successfully launched on a physical iPhone through Expo Go. Once the LOCAL MOCK server was started, maps and restroom locations populated. This is owner-reported launch/discovery evidence; the exact served SHA, device/OS and detailed journey results were not captured. It does not establish real-provider/hosted Google, route guidance, accessibility or every device gate. This newer limited observation supersedes blanket “no phone launch observed” wording in older milestone notes; preserve those historical results.
 
-**Status: PREPARED / QUEUED after accepted M4 and its documentation closure.** Owner requests a focused next UI refinement, not a broad redesign or M4 scope change. M4 documentation closure3c97de7 was independently reviewed as four documentation-only files and integrated without force. This entry records product direction and a minimal package; implementation is not started/released by this planning update.
+**Status (superseded by the OS-UX-DETAIL-01 acceptance below): was PREPARED / QUEUED after accepted M4 and its documentation closure.** Owner requests a focused next UI refinement, not a broad redesign or M4 scope change. M4 documentation closure3c97de7 was independently reviewed as four documentation-only files and integrated without force. This entry records product direction and a minimal package; implementation is not started/released by this planning update.
 
-### OS-UX-DETAIL-01 — compact, useful restroom detail and one Check In action (TODO; prepared package)
+### OS-UX-DETAIL-01 — compact, useful restroom detail and one Check In action (ACCEPTED_LOCAL; refined-screen device review NOT RUN)
+
+**Disposition (Work `48a3d1e`, 2026-12-08):** ACCEPTED_LOCAL for LOCAL development/QA only. Corrected delivery `67c0ad01b79e04a0f41e0f8bb119b053f1c40276` (PR #7; product source `987d83c`, suites `4aff216`, isolation correction source `229a771`); actual CI run `48215842573` success (compact detail 50/0, discovery 156/0 incl. the unchanged 40-Tab Directions assertion, isolation regression 16/16). Owner-reported vs independent vs not-run evidence is preserved in HANDOFF.md. Physical iPhone/Android, VoiceOver/TalkBack, native larger text and keyboard overlap on the refined screen remain NOT RUN (checklist: MOBILE_QA section 14). The package text below is the original prepared scope, kept for provenance.
 
 **Customer outcome:** identify whether the restroom fits, how recently information was actually confirmed, and how to check in or correct one detail with minimal scrolling.
 

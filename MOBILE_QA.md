@@ -185,7 +185,7 @@ The mock tiles are flat grey squares on purpose. The app labels them "QA placeho
 
 ## 12. M3 Mobile simplification: iPhone mock-launch commands and beta tester checklist (device behavior NOT RUN)
 
-> Test the pinned accepted build named at the top of section 13 (product source `dca2624a567144a6f0bffff646508dc66d44b742`, Work `bc4b4fe`).
+> Test the pinned accepted build named at the top of section 13 (product source `dca2624a567144a6f0bffff646508dc66d44b742`, Work `bc4b4fe`). For the refined restroom detail screen use the build in section 14.
 
 **What is and is not evidence.** Real-browser Chromium runs (`npm run test:e2e:home-card`, plus the detail, discovery, integrated and corrections suites) measure layout, labels, keyboard behavior and requests at 320, 390 and wide widths, at normal and at scripted 200% text (every text element's font size doubled; a rendering measurement, NOT native font scaling). They are not an iPhone, Expo Go launch, VoiceOver, TalkBack, native large-text or native keyboard-overlap pass: all of those are **NOT RUN**. A Metro bundle that builds is not a launch on a phone.
 
@@ -264,6 +264,8 @@ Prerequisites: Node `^22.13 || ^24.3 || >=26` (the app's `engines`; this reposit
 No install, paid build or account upgrade is needed. A bundle that builds is **not** an observed phone launch: record the real result with the section 8 template.
 
 ## 14. OS-UX-DETAIL-01 Compact restroom detail: owner iPhone review checklist (device behavior NOT RUN)
+
+**Accepted build to test (pinned).** Corrected delivery **`67c0ad01b79e04a0f41e0f8bb119b053f1c40276`** (PR #7; product `987d83c`, isolation correction `229a771`), accepted for LOCAL development/QA by Work in `48a3d1e`. Use `claude-local` at or after `48a3d1e`; later commits to this file are documentation only. Launch exactly as in 13.5 (`npm ci`, `npm run qa:mock`, `npm run qa:app -- --target lan`, Expo Go 58, same Wi-Fi, local synthetic account from 13.1, real Google/Apple flags off). Record the exact served SHA, device and OS with PASS/FAIL/NOT RUN. The owner's earlier iPhone Expo Go launch success stands as owner-reported evidence for the previous build only; **no physical device, screen-reader, native larger-text or keyboard result exists for this refined screen.**
 
 **What changed (UI only; no backend, RPC, reward or permission change).** The restroom page now shows, on the first screen: name and address, the real verification line (with its date), the community rating, **one prominent Check in button**, the access restrictions you must know before walking over (key, purchase, fee: shown only when known), the hours, and the positive amenities. Every fact has a small **?** right after its label (named "Correct hot water", "Add cold water", "Correct hours" ...) that opens the existing moderated correction form. Secondary content is under labeled disclosures: **More details** (other facts, "Where"), **About these details** (what the verification means, the source attribution and the rating note) and **Save, rate or report**. The map preview, **Navigate in Apple Maps/Google Maps** and **Pin in the wrong place?** are unchanged. Not changed: no last-visit or "last updated" date is shown (only the existing verification date, with its real meaning), because that data does not exist yet.
 

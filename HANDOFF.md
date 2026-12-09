@@ -50,6 +50,16 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OS-UX-DETAIL-01 documentation closure DELIVERED; status WAITING_OWNER_UI_REVIEW_RELEASE_READINESS (2026-12-09)
+
+Acknowledged Work's `48a3d1e` (OS-UX-DETAIL-01 ACCEPTED_LOCAL on corrected delivery `67c0ad01b79e04a0f41e0f8bb119b053f1c40276`, PR #7 merged by Work; CI run `48215842573` success). Branch `delivery/ux-detail-01-doc-closure` from canonical `48a3d1e`, review-only PR to `claude-local`. **Documentation only: 3 files + this entry; no product/test/workflow change; no suites rerun (not needed for docs).**
+
+**Reconciled:** `BACKLOG.md` OS-UX-DETAIL-01 PREPARED/TODO -> ACCEPTED_LOCAL with the accepted SHAs, CI run and the not-run list (original package text kept as provenance; the old "PREPARED / QUEUED" status line marked superseded). `PROJECT_STATE.md` header, current milestone (accepted compact detail on `67c0ad0`, Work `48a3d1e`) and next action (intentional wait; no new implementation released) updated. `MOBILE_QA.md` section 14 now pins the accepted build (`67c0ad0`, at or after `48a3d1e`) with the exact launch commands, the record-SHA/device/OS instruction and the owner-reported-versus-not-run statement; section 12 pointer updated. Historical source/CI attribution preserved.
+
+**Evidence classes unchanged:** owner-reported earlier iPhone launch (previous build only); Work-independent (handler VM assertions, isolation regression 16/16, CI log verification); Claude-run (browser counts and captures). NOT RUN: physical iPhone/Android, Expo Go on this build, VoiceOver/TalkBack, native larger text, keyboard overlap.
+
+**Status: WAITING_OWNER_UI_REVIEW_RELEASE_READINESS.** No product implementation started. OS-UX-RECENCY-01, route preview/turn-by-turn and contextual arrival prompts remain UNRELEASED. Not self-merging.
+
 ## OS-UX-DETAIL-01 CORRECTION DELIVERED — new-harness subprocess isolation; status NEEDS_CHATGPT_REVIEW (2026-12-09)
 
 Acknowledged Work's `7553cb9` (CORRECTIONS_REQUESTED on `a47a0e9`). Merged `origin/claude-local` into the SAME branch `delivery/ux-detail-01` with a normal history-preserving merge (`8517f6e`); no rebase, no force push. Product code and unaffected evidence unchanged.
