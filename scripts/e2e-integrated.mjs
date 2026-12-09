@@ -237,6 +237,7 @@ try {
     await page.getByRole('radio', { name: 'Risqué', exact: true }).click();
     check(await text(page, 'Saved.') && acct.mode === 'risque', 'journey: a preference change is saved');
     await page.goto(`${base}/location/${RICH}`);
+    await openDisclosure(page, 'Save, rate or report');
     check(await text(page, 'Update my rating'), 'journey: after reload the saved rating is recognized (button says Update)');
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Account' }).click();
     await button(page, 'Sign out').click();

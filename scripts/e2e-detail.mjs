@@ -169,7 +169,7 @@ try {
     check((await page.locator('[role="heading"][aria-level="1"]').count()) === 1, 'detail has exactly one level-1 heading');
     const h = await headings(page);
     check(h.includes('Get there'), 'the Get there section keeps its heading', JSON.stringify(h));
-    const order = await page.evaluate(() => [...document.querySelectorAll('[role="button"]')].map((e) => e.getAttribute('aria-label')).filter((n) => ['Check in', 'More details', 'About these details', 'Save, rate or report'].includes(n)));
+    const order = await page.evaluate(() => [...document.querySelectorAll('[role="button"]')].map((e) => e.getAttribute('aria-label') || (e.textContent || '').trim()).filter((n) => ['Check in', 'More details', 'About these details', 'Save, rate or report'].includes(n)));
     check(JSON.stringify(order) === JSON.stringify(['Check in', 'More details', 'About these details', 'Save, rate or report']), 'reading order: Check in near the summary, then the three labeled disclosures', JSON.stringify(order));
     check((await page.getByRole('button', { name: 'More details', exact: true }).getAttribute('aria-expanded')) === 'false' && (await page.getByRole('button', { name: 'About these details', exact: true }).getAttribute('aria-expanded')) === 'false' && (await page.getByRole('button', { name: 'Save, rate or report', exact: true }).getAttribute('aria-expanded')) === 'false', 'the secondary sections start collapsed and say so (aria-expanded false)');
     check((await page.getByRole('heading', { name: 'Access', exact: true }).count()) === 0 && (await page.getByRole('heading', { name: 'Amenities', exact: true }).count()) === 0, 'access and amenities are grouped lists, not repeated cards with headings');
