@@ -185,6 +185,8 @@ The mock tiles are flat grey squares on purpose. The app labels them "QA placeho
 
 ## 12. M3 Mobile simplification: iPhone mock-launch commands and beta tester checklist (device behavior NOT RUN)
 
+> Test the pinned accepted build named at the top of section 13 (product source `dca2624a567144a6f0bffff646508dc66d44b742`, Work `bc4b4fe`).
+
 **What is and is not evidence.** Real-browser Chromium runs (`npm run test:e2e:home-card`, plus the detail, discovery, integrated and corrections suites) measure layout, labels, keyboard behavior and requests at 320, 390 and wide widths, at normal and at scripted 200% text (every text element's font size doubled; a rendering measurement, NOT native font scaling). They are not an iPhone, Expo Go launch, VoiceOver, TalkBack, native large-text or native keyboard-overlap pass: all of those are **NOT RUN**. A Metro bundle that builds is not a launch on a phone.
 
 **Exact commands (local mock only; nothing live, no credentials; same SDK 58 setup as section 11).**
@@ -205,6 +207,8 @@ The mock tiles are flat grey squares on purpose. The app labels them "QA placeho
 - Keyboard overlap: open the Hours sheet, tap the field; the field and Send must stay visible above the keyboard (NOT RUN on a device).
 
 ## 13. M4 Tester access, Google sign-in readiness and beta gate inventory (local only; nothing hosted changed)
+
+> **Accepted build to test (pinned).** Product source **`dca2624a567144a6f0bffff646508dc66d44b742`** (M4, PR #5), accepted for LOCAL development/QA by Work in `bc4b4fe` (it also contains the accepted M1-M3 and SDK 58 work). Use `claude-local` at or after that commit; later commits to this file are documentation only. This is local mock testing: **no phone launch, device result, hosted provider or production behavior has been observed**, and none is implied.
 
 **Scope and evidence.** Repository inspection plus local mocks. No hosted provider setting, redirect allowlist, credential, `.env*` file, keychain or personal account was read or changed. Browser runs against the real app and the mock are not a phone, Expo Go launch or real Google round trip: those are **NOT RUN**.
 
