@@ -66,15 +66,15 @@ try {
   let { ctx, page } = await open(390, 1800);
   await page.goto(base); await find(page); await seen(page, 'Nearest restroom');
   await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).first().click();
-  await seen(page, 'Features & Access');
+  await seen(page, 'Get there');
   await shot(page, '01-details-known-mix.png', 'Details: known present, confirmed absent (No baby changing) and not-reported facts in their own words; hours and where-note kept; one Features & Access section; Back at the top');
   await page.getByRole('button', { name: 'Back', exact: true }).click(); await seen(page, 'Nearest restroom');
   await page.getByRole('list').getByRole('link', { name: /Riverside Park Pavilion/ }).first().click();
-  await seen(page, 'Features & Access');
+  await seen(page, 'Get there');
   await shot(page, '02-details-unknown.png', 'Details: everything unknown reads "not reported" (never "No"); nothing invented');
   await page.getByRole('button', { name: 'Back', exact: true }).click(); await seen(page, 'Nearest restroom');
   await page.getByRole('list').getByRole('link', { name: /Corner Gas Station/ }).first().click();
-  await seen(page, 'Features & Access');
+  await seen(page, 'Get there');
   await shot(page, '03-details-key-purchase.png', 'Details: key and purchase known required; fee confirmed absent only because the value is false');
   await ctx.close();
 
@@ -102,7 +102,7 @@ try {
   ({ ctx, page } = await open(390, 844));
   await page.goto(base); await find(page); await seen(page, 'Nearest restroom');
   await page.getByLabel('Search these restrooms', { exact: true }).fill('library');
-  await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).first().click(); await seen(page, 'Features & Access');
+  await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).first().click(); await seen(page, 'Get there');
   await shot(page, '09-back-on-details.png', 'Details opened from a search: the visible Back control at the top', { full: false });
   await page.getByRole('button', { name: 'Back', exact: true }).click(); await seen(page, 'Nearest match');
   await shot(page, '10-back-returned.png', 'After Back: the same Home with the search text intact', { full: false });
@@ -111,7 +111,7 @@ try {
   await page.getByRole('button', { name: 'Back', exact: true }).click(); await seen(page, 'Nearest match');
   await ctx.close();
   ({ ctx, page } = await open(390, 844));
-  await page.goto(`${base}/location/3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d31`); await seen(page, 'Features & Access');
+  await page.goto(`${base}/location/3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d31`); await seen(page, 'Get there');
   await shot(page, '12-direct-link.png', 'A direct link has no history: the control says "Nearby restrooms" and is never labeled Back', { full: false });
   await ctx.close();
 
@@ -134,12 +134,12 @@ try {
   await shot(page, '15-sheet-320.png', 'Filter sheet at 320 px wide (emulated viewport)', { full: false });
   await ctx.close();
   ({ ctx, page } = await open(390, 1800));
-  await page.goto(`${base}/location/3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d31`); await seen(page, 'Features & Access');
+  await page.goto(`${base}/location/3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d31`); await seen(page, 'Get there');
   await page.evaluate((k) => { for (const el of document.querySelectorAll('body *')) { const c = getComputedStyle(el); if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) { el.style.fontSize = `${parseFloat(c.fontSize) * k}px`; if (c.lineHeight !== 'normal') el.style.lineHeight = `${parseFloat(c.lineHeight) * k}px`; } } }, 1.6);
   await shot(page, '16-details-text-1.6x.png', 'Details with every text size x1.6 (EMULATED in the browser, not OS text scaling): labels wrap, nothing clipped');
   await ctx.close();
   ({ ctx, page } = await open(1280, 800));
-  await page.goto(`${base}/location/3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d31`); await seen(page, 'Features & Access'); await page.waitForTimeout(600);
+  await page.goto(`${base}/location/3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d31`); await seen(page, 'Get there'); await page.waitForTimeout(600);
   await shot(page, '17-details-wide.png', 'Details on a wide screen (regression)', { full: false });
   await ctx.close();
 } finally {

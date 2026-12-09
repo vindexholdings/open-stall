@@ -154,7 +154,7 @@ try {
     check(await toggle(page).getAttribute('aria-expanded') === 'true', 'keyboard: Space expands');
     // real actions still work from the expanded card
     await card.getByRole('link', { name: 'Details for Cody Library Restroom' }).click();
-    await page.getByRole('heading', { level: 2, name: 'Features & Access' }).first().waitFor({ state: 'visible' });
+    await page.getByRole('heading', { level: 2, name: 'Get there' }).first().waitFor({ state: 'visible' });
     check(page.url().includes(`/location/${LIB}`), 'actions: Details still opens the restroom page');
     await page.goBack();
     await region(page).first().waitFor({ state: 'visible' });

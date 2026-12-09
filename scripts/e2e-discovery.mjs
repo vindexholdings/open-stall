@@ -608,22 +608,22 @@ try {
     check(await text(page, '5 restrooms nearby, filtered') && await button(page, 'Remove filter: Within 5 mi').isVisible(), 'D3: an explicit 5 mi choice is honored and shown as a removable filter');
     await page.getByLabel('Search these restrooms', { exact: true }).fill('library');
     await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
-    check(await text(page, 'Features & Access') && (await awaitCount(page.getByRole('button', { name: 'Back', exact: true }), 1)) === 1, 'D3: a restroom opened from the list has one visible Back control');
+    check(await text(page, 'Get there') && (await awaitCount(page.getByRole('button', { name: 'Back', exact: true }), 1)) === 1, 'D3: a restroom opened from the list has one visible Back control');
     check(await text(page, 'straight-line') && !/min (walk|bike|drive)/i.test(await page.locator('body').innerText()), 'D3: the details page labels its distance straight-line and shows no invented minutes');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     check(new URL((await urlSettled(page))).pathname === '/' && (await page.getByLabel('Search these restrooms', { exact: true }).inputValue()) === 'library' && await button(page, 'Remove filter: Within 5 mi').isVisible(), 'D3: Back returns to the actual previous screen with the search and the distance choice intact');
     // browser back does the same
     await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
-    await text(page, 'Features & Access');
+    await text(page, 'Get there');
     await page.goBack();
     check(new URL((await urlSettled(page))).pathname === '/' && (await page.getByLabel('Search these restrooms', { exact: true }).inputValue()) === 'library', 'D3: the browser Back button returns to the same screen with the search intact');
     // multi-step push/pop: home -> details -> report -> Back -> details -> Back -> home
     await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
-    await text(page, 'Features & Access');
+    await text(page, 'Get there');
     await page.getByRole('button', { name: 'Report a problem' }).click();
     check(/\/report/.test((await urlSettled(page))) && (await awaitCount(page.getByRole('button', { name: 'Back', exact: true }), 1)) === 1, 'D3: a pushed flow (report) has a visible Back');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    check(/\/location\//.test((await urlSettled(page))) && await text(page, 'Features & Access'), 'D3: Back from the report flow returns to the restroom');
+    check(/\/location\//.test((await urlSettled(page))) && await text(page, 'Get there'), 'D3: Back from the report flow returns to the restroom');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     check(new URL((await urlSettled(page))).pathname === '/' && (await page.getByLabel('Search these restrooms', { exact: true }).inputValue()) === 'library', 'D3: a second Back returns to the nearby list, search intact');
     // Favorites and Add restroom, reached from the quick actions
@@ -641,7 +641,7 @@ try {
     // a direct link has no history: the control is named for where it goes and is never labeled Back
     const direct = await newPage();
     await direct.page.goto(`${base}/location/${ROWS[0].id}`);
-    check(await text(direct.page, 'Features & Access'), 'D3: a direct link opens the restroom');
+    check(await text(direct.page, 'Get there'), 'D3: a direct link opens the restroom');
     check((await awaitCount(direct.page.getByRole('button', { name: 'Back', exact: true }), 0)) === 0 && (await awaitCount(direct.page.getByRole('button', { name: 'Go to nearby restrooms' }), 1)) === 1, 'D3: with no history the control is "Nearby restrooms", not "Back"');
     await direct.page.getByRole('button', { name: 'Go to nearby restrooms' }).click();
     check(new URL((await urlSettled(direct.page))).pathname === '/', 'D3: the named safe destination opens the nearby screen');
@@ -658,48 +658,48 @@ try {
     const A = ROWS[0].id; const B = ROWS[2].id;
     // Home -> Details A -> Nearby (pushed) -> Details B -> Back -> Back  must return to Details A with its own id
     await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
-    await text(page, 'Features & Access');
+    await text(page, 'Get there');
     check(idOf((await urlSettled(page))) === A && (await h1()) === 'Cody Library Restroom', 'D3 history: Details A opens');
     await page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: 'Nearby restrooms' }).click();
     await text(page, 'Nearest restroom');
     await page.getByRole('list').filter({ visible: true }).getByRole('link', { name: /Corner Gas Station/ }).click();
-    await text(page, 'Features & Access');
+    await text(page, 'Get there');
     check(idOf((await urlSettled(page))) === B && (await h1()) === 'Corner Gas Station', 'D3 history: Details B opens after a pushed Nearby');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await text(page, 'Nearest restroom');
     check(new URL((await urlSettled(page))).pathname === '/', 'D3 history: the first Back returns to the Nearby screen that opened B');
     // that second Nearby screen has no Back (a main destination); use the system/browser Back for the next step
     await page.goBack();
-    await text(page, 'Features & Access');
+    await text(page, 'Get there');
     check(idOf((await urlSettled(page))) === A && (await h1()) === 'Cody Library Restroom', 'D3 history: the second Back returns to Details A (its own screen and id, not Home)', `${(await urlSettled(page))} ${await h1()}`);
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await text(page, 'Nearest restroom');
     check(new URL((await urlSettled(page))).pathname === '/', 'D3 history: the third Back returns to the first Nearby screen');
     // Details A -> Favorites (pushed) -> Back returns to Details A
     await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
-    await text(page, 'Features & Access');
+    await text(page, 'Get there');
     await page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: 'Favorites' }).click();
     await text(page, 'Sign in to save favorite restrooms');
     check((await awaitCount(page.getByRole('button', { name: 'Back', exact: true }), 1)) === 1, 'D3 history: Favorites pushed from Details shows Back');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await text(page, 'Features & Access');
+    await text(page, 'Get there');
     check(idOf((await urlSettled(page))) === A, 'D3 history: Back from a pushed Favorites returns to Details A');
     // reload = no history: the control is named for where it goes
     await page.reload();
-    await text(page, 'Features & Access');
+    await text(page, 'Get there');
     check((await awaitCount(page.getByRole('button', { name: 'Back', exact: true }), 0)) === 0 && (await awaitCount(page.getByRole('button', { name: 'Go to nearby restrooms' }), 1)) === 1, 'D3 history: after a reload there is no history, so the control is "Nearby restrooms", never Back');
     await ctx.close();
     // the filter dialog never stays open over another screen
     const d = await newPage();
     await findNearest(d.page);
     await d.page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
-    await text(d.page, 'Features & Access');
+    await text(d.page, 'Get there');
     await d.page.goBack();
     await text(d.page, 'Nearest restroom');
     await d.page.getByRole('button', { name: 'Show filters', exact: true }).click();
     await dialogOpen(d.page);
     await d.page.goForward();
-    await text(d.page, 'Features & Access');
+    await text(d.page, 'Get there');
     check(await dialogClosed(d.page), 'D3 history: navigating away with the filter dialog open closes it (it is never left over another screen)');
     // after a browser Forward the router rebuilds the state from the URL (no history): the named control is shown instead of Back
     const leave = (await d.page.getByRole('button', { name: 'Back', exact: true }).count()) === 1 ? d.page.getByRole('button', { name: 'Back', exact: true }) : d.page.getByRole('button', { name: 'Go to nearby restrooms' });

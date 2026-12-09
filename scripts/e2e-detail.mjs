@@ -148,6 +148,11 @@ const doubleActivate = (page, name) => page.evaluate((n) => {
   b.click(); b.click();
 }, name);
 const count = (path) => requests.filter((r) => r.path.endsWith(path)).length;
+/** The compact detail keeps secondary content under labeled disclosures: open one (once) before looking inside it. */
+const openDisclosure = async (page, name) => { const b = page.getByRole('button', { name, exact: true }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
+const labelsOf = (page, name) => page.getByRole('list', { name, exact: true }).getByRole('listitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+/** Every fact, by where the compact screen puts it: known access restrictions, reported positive amenities, and the rest under "More details". */
+const factGroups = async (page) => { await openDisclosure(page, 'More details'); const g = async (n) => ((await page.getByRole('list', { name: n, exact: true }).count()) ? labelsOf(page, n) : []); return { access: await g('Access'), amenities: await g('Amenities'), more: await g('More details') }; };
 async function signIn(page, next) {
   await page.goto(`${base}/auth/sign-in?next=${encodeURIComponent(next)}`);
   await page.getByLabel('Email', { exact: true }).fill(USER.email);
@@ -163,23 +168,25 @@ try {
     check(await text(page, 'Cody Library Restroom'), 'detail loads signed out');
     check((await page.locator('[role="heading"][aria-level="1"]').count()) === 1, 'detail has exactly one level-1 heading');
     const h = await headings(page);
-    const order = ['Get there', 'Features & Access', 'About these details', 'Save, rate and check in', 'Something wrong?'];
-    check(JSON.stringify(h.filter((x) => order.includes(x))) === JSON.stringify(order), 'sections follow the reading order: get there, features & access, provenance, actions', JSON.stringify(h));
-    check((await page.getByRole('heading', { name: 'Access', exact: true }).count()) === 0 && (await page.getByRole('heading', { name: 'Amenities', exact: true }).count()) === 0, 'D3: access and amenities are ONE compact Features & Access section');
+    check(h.includes('Get there'), 'the Get there section keeps its heading', JSON.stringify(h));
+    const order = await page.evaluate(() => [...document.querySelectorAll('[role="button"]')].map((e) => e.getAttribute('aria-label')).filter((n) => ['Check in', 'More details', 'About these details', 'Save, rate or report'].includes(n)));
+    check(JSON.stringify(order) === JSON.stringify(['Check in', 'More details', 'About these details', 'Save, rate or report']), 'reading order: Check in near the summary, then the three labeled disclosures', JSON.stringify(order));
+    check((await page.getByRole('button', { name: 'More details', exact: true }).getAttribute('aria-expanded')) === 'false' && (await page.getByRole('button', { name: 'About these details', exact: true }).getAttribute('aria-expanded')) === 'false' && (await page.getByRole('button', { name: 'Save, rate or report', exact: true }).getAttribute('aria-expanded')) === 'false', 'the secondary sections start collapsed and say so (aria-expanded false)');
+    check((await page.getByRole('heading', { name: 'Access', exact: true }).count()) === 0 && (await page.getByRole('heading', { name: 'Amenities', exact: true }).count()) === 0, 'access and amenities are grouped lists, not repeated cards with headings');
     check(await text(page, 'Verified Sep 2026'), 'the verified badge shows text and date');
     check(await text(page, 'Community rating 4.5 / 5 (12 ratings)'), 'the rating is labeled as a community rating with its count');
     // D3 truth table, mixed row: present / confirmed absent / unknown, each as its own feature-specific phrase
-    const featureList = page.getByRole('list', { name: 'Access and features' });
-    const phrases = await featureList.getByRole('listitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-    check(JSON.stringify(phrases) === JSON.stringify(['No key needed', 'No purchase required', 'Fee not reported', 'Wheelchair accessible', 'Gender-neutral not reported', 'No baby changing', 'Hot water available']), 'D3: each feature reads in its own words (known present, confirmed absent, not reported)', JSON.stringify(phrases));
-    check(JSON.stringify(await page.getByRole('list', { name: 'Other details' }).getByRole('listitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['Cold water not reported']), 'D3: cold water is still listed, as lower-emphasis other details');
+    const g1 = await factGroups(page);
+    check(JSON.stringify(g1) === JSON.stringify({ access: ['No key needed', 'No purchase required'], amenities: ['Wheelchair accessible', 'Hot water available'], more: ['Fee not reported', 'Gender-neutral not reported', 'No baby changing', 'Cold water not reported'] }), 'each fact reads in its own words and sits in exactly one group (known restrictions, reported amenities, the rest under More details)', JSON.stringify(g1));
+    check(g1.more.includes('Cold water not reported') && g1.more.includes('No baby changing'), 'a confirmed-absent amenity and a not-reported one stay reachable under More details');
     check((await page.getByText('Yes', { exact: true }).count()) === 0 && (await page.getByText('No', { exact: true }).count()) === 0 && (await page.getByText('Not reported', { exact: true }).count()) === 0, 'D3: no repeated Yes / No / Not reported column');
     check(!(await page.locator('body').innerText()).includes('No fee to use'), 'D3: "no purchase required" does not imply "no fee": the unknown fee is not shown as absent');
     check(await text(page, 'Hours: Mo-Su 06:00-22:00 (may be out of date)'), 'hours carry the public-source caveat');
-    check(await text(page, 'Where: Behind the main desk'), 'the access location note is shown');
+    check(await text(page, 'Where: Behind the main desk'), 'the access location note is shown (under More details)');
     check(!/min (walk|bike|drive)/i.test(await page.locator('body').innerText()), 'D3: no invented walking, biking or driving minutes on the details page');
     check((await page.getByRole('button', { name: 'Back', exact: true }).count()) === 0 && (await page.getByRole('button', { name: 'Go to nearby restrooms' }).count()) === 1, 'D3: opened directly, the control is the named "Nearby restrooms", never a fake Back');
     check(await text(page, 'Data © OpenStreetMap contributors'), 'source attribution is shown');
+    await openDisclosure(page, 'About these details');
     check(await text(page, 'Ratings come from signed-in community members'), 'the page explains that ratings are separate from verification');
     check(!(await page.locator('body').innerText()).includes('Offline:'), 'no offline banner when online');
     await page.screenshot({ path: join(SHOTS, 'narrow-1-detail-rich.png'), fullPage: true });
@@ -199,10 +206,11 @@ try {
     check(await text(page, 'hasn’t confirmed this restroom yet'), 'the banner explains what unverified means');
     check(await text(page, 'No community ratings yet'), 'unrated says "No community ratings yet"');
     check(!/\b0(\.0)? ?\/ ?5\b/.test(await page.locator('body').innerText()), 'a missing rating is never shown as 0');
-    const sparse = await page.getByRole('list', { name: 'Access and features' }).getByRole('listitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-    check(JSON.stringify(sparse) === JSON.stringify(['Key requirement not reported', 'Purchase requirement not reported', 'Fee not reported', 'Wheelchair access not reported', 'Gender-neutral not reported', 'Baby changing not reported', 'Hot water not reported']) && await text(page, 'Hours not reported') && await text(page, 'Cold water not reported'), 'D3: every unknown feature and the hours say "not reported"', JSON.stringify(sparse));
+    const g2 = await factGroups(page);
+    check(JSON.stringify(g2) === JSON.stringify({ access: [], amenities: [], more: ['Key requirement not reported', 'Purchase requirement not reported', 'Fee not reported', 'Wheelchair access not reported', 'Gender-neutral not reported', 'Baby changing not reported', 'Hot water not reported', 'Cold water not reported'] }), 'a place with nothing reported lists every fact as not reported (none becomes a restriction, an amenity or a "No")', JSON.stringify(g2));
     const body = await page.locator('body').innerText();
     check(!/\bNo (key|purchase|fee|baby|hot|cold)\b|\bNot (wheelchair|gender)/.test(body), 'D3: no unknown feature is ever written as a negative');
+    await openDisclosure(page, 'About these details');
     check(await text(page, 'Unverified: Open Stall has not confirmed this restroom yet.'), 'provenance states the unverified status');
     check(await text(page, '“Not reported” means unknown, not “no”'), 'provenance explains unknown vs no');
     await page.screenshot({ path: join(SHOTS, 'narrow-2-detail-sparse.png'), fullPage: true });
@@ -223,12 +231,13 @@ try {
     const { ctx, page } = await newPage();
     await page.goto(`${base}/location/${PRESENT}`);
     await text(page, 'All Present Restroom');
-    const list = async (name) => page.getByRole('list', { name }).getByRole('listitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-    check(JSON.stringify(await list('Access and features')) === JSON.stringify(['Key required', 'Purchase required', 'Fee to use', 'Wheelchair accessible', 'Gender-neutral', 'Baby changing available', 'Hot water available']) && JSON.stringify(await list('Other details')) === JSON.stringify(['Cold water available']), 'D3: every fact known present reads as present');
+    const gp = await factGroups(page);
+    check(JSON.stringify(gp) === JSON.stringify({ access: ['Key required', 'Purchase required', 'Fee to use'], amenities: ['Wheelchair accessible', 'Gender-neutral', 'Baby changing available', 'Hot water available', 'Cold water available'], more: [] }), 'every fact known present reads as present (a key or fee is a restriction, never listed as an amenity)', JSON.stringify(gp));
     await page.screenshot({ path: join(SHOTS, 'narrow-d3-detail-present.png'), fullPage: true });
     await page.goto(`${base}/location/${ABSENT}`);
     await text(page, 'All Absent Restroom');
-    check(JSON.stringify(await list('Access and features')) === JSON.stringify(['No key needed', 'No purchase required', 'No fee to use', 'Not wheelchair accessible', 'Not gender-neutral', 'No baby changing', 'No hot water']) && JSON.stringify(await list('Other details')) === JSON.stringify(['No cold water']), 'D3: every fact confirmed absent reads as absent (and only then)');
+    const ga = await factGroups(page);
+    check(JSON.stringify(ga) === JSON.stringify({ access: ['No key needed', 'No purchase required', 'No fee to use'], amenities: [], more: ['Not wheelchair accessible', 'Not gender-neutral', 'No baby changing', 'No hot water', 'No cold water'] }) , 'every fact confirmed absent reads as absent, and only then', JSON.stringify(ga));
     await page.screenshot({ path: join(SHOTS, 'narrow-d3-detail-absent.png'), fullPage: true });
     await ctx.close();
   }
@@ -238,8 +247,7 @@ try {
     const { ctx, page } = await newPage({ width: 1280, height: 900 });
     await page.goto(`${base}/location/${RICH}`);
     check(await text(page, 'Cody Library Restroom'), 'wide detail loads');
-    const box = async (name) => page.getByRole('heading', { name, exact: true }).boundingBox();
-    const access = await box('Features & Access'); const nav = await box('Get there');
+    const access = await page.getByRole('button', { name: 'More details', exact: true }).boundingBox(); const nav = await page.getByRole('heading', { name: 'Get there', exact: true }).boundingBox();
     check(access && nav && nav.x > access.x + 300, 'on wide screens the actions column sits beside the facts', JSON.stringify({ access, nav }));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(overflow <= 1, 'no horizontal scroll on wide screens');
@@ -274,7 +282,8 @@ try {
   {
     const { ctx, page } = await newPage();
     await page.goto(`${base}/location/${RICH}`);
-    check(await text(page, 'Sign in to continue'), 'signed-out detail explains the sign-in requirement');
+    await openDisclosure(page, 'Save, rate or report');
+    check(await text(page, 'Sign in to continue'), 'signed-out detail explains the sign-in requirement (under Save, rate or report)');
     check(await text(page, 'Finding restrooms never needs an account'), 'the explanation says discovery needs no account');
     check((await button(page, 'Save to favorites').count()) === 0 && (await button(page, 'Save rating').count()) === 0, 'rating and favorites are not offered signed out');
     await button(page, 'Report a problem').click();
@@ -293,6 +302,7 @@ try {
     await button(page, 'Back').click();
     check((await urlSettled(page)).includes('/location/') && await text(page, 'Cody Library Restroom'), 'D3: Back from the report form after signing in returns to the restroom, not to a stale sign-in or report prompt', (await urlSettled(page)));
     await page.goto(`${base}/location/${RICH}`);
+    await openDisclosure(page, 'Save, rate or report');
     await button(page, 'Suggest a correction').click();
     check((await urlSettled(page)).includes('/contribute') && (await urlSettled(page)).includes(RICH), 'Suggest a correction opens the correction form for this restroom', (await urlSettled(page)));
     await ctx.close();
@@ -302,6 +312,7 @@ try {
   {
     const { ctx, page } = await newPage();
     await signIn(page, `/location/${RICH}`);
+    await openDisclosure(page, 'Save, rate or report');
     check(await text(page, 'Save to favorites'), 'signing in returns to the restroom with actions unlocked');
     check((await page.getByText('Sign in to continue').count()) === 0, 'the sign-in banner goes away once signed in');
 
@@ -332,7 +343,7 @@ try {
     check(await text(page, 'Saved to favorites.'), 'favorite saved');
     check(acct.favoritesAdds === before + 1, 'a same-tick double activation adds the favorite once', `${acct.favoritesAdds - before}`);
     delay = 0;
-    await button(page, 'I’m here: check in').click();
+    await button(page, 'Check in').click();
     check(await text(page, 'Checked in. Thanks!') && acct.checkins === 1, 'check-in works with location granted');
     await page.screenshot({ path: join(SHOTS, 'narrow-3-detail-signed-in.png'), fullPage: true });
     await ctx.close();
@@ -343,6 +354,7 @@ try {
     acct.favorite = false; acct.review = null;
     const { ctx, page } = await newPage();
     await signIn(page, `/location/${RICH}`);
+    await openDisclosure(page, 'Save, rate or report');
     await text(page, 'Save to favorites');
     // rating
     await page.getByRole('radio', { name: '2 stars', exact: true }).click();

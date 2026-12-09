@@ -137,6 +137,7 @@ const text = (page, t) => page.getByText(t, { exact: false }).filter({ visible: 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const fill = (page, label, value) => page.getByLabel(label, { exact: true }).fill(value);
 const alerts = (page) => page.getByRole('alert').allInnerTexts();
+const openDisclosure = async (page, name) => { const b = page.getByRole('button', { name, exact: true }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
 const alerted = (page, re) => page.getByRole('alert').filter({ hasText: re }).first().waitFor({ state: 'visible' }).then(() => true, () => false);
 /** Activates a button twice within one JS task, before React can re-render it as disabled. */
 const doubleActivate = (page, name) => page.evaluate((n) => {
@@ -301,11 +302,13 @@ try {
     check(await text(page, '5 of 5 saved') && await text(page, 'Your favorites are full.'), 'a full list says so and how to make room');
     await page.screenshot({ path: join(SHOTS, 'narrow-2-favorites-full.png'), fullPage: true });
     await page.getByRole('link', { name: /Mock Park Restroom/ }).first().click();
+    await openDisclosure(page, 'Save, rate or report');
     check(await text(page, 'Remove from favorites') && (await urlSettled(page)).includes('/location/'), 'a favorite opens its detail with a remove action');
     acct.favorites = [];
     // if saved-state cannot be checked, saving is paused and explained (not silently disabled), with a way to retry
     inject = { status: 500, body: { message: 'boom' }, times: 999 }; // sticky: the screen may fetch more than once while the session settles
     await page.goto(`${base}/location/${LOC}`);
+    await openDisclosure(page, 'Save, rate or report');
     check(await text(page, 'We couldn’t check your favorites'), 'a failed saved-state check is explained');
     check(await button(page, 'Save to favorites').isDisabled(), 'saving is paused while the saved state is unknown');
     inject = null;
@@ -314,6 +317,7 @@ try {
     check(await page.waitForFunction(() => { const b = [...document.querySelectorAll('[role="button"]')].find((e) => (e.getAttribute('aria-label') || e.textContent || '').trim() === 'Save to favorites'); return b && b.getAttribute('aria-disabled') !== 'true'; }).then(() => true, () => false), 'Check again re-enables saving');
     // adding at the cap shows the server-side cap message, not a generic failure
     await page.goto(`${base}/location/${LOC}`);
+    await openDisclosure(page, 'Save, rate or report');
     await page.waitForFunction(() => { const b = [...document.querySelectorAll('[role="button"]')].find((e) => (e.getAttribute('aria-label') || e.textContent || '').trim() === 'Save to favorites'); return b && b.getAttribute('aria-disabled') !== 'true'; }); // wait for the saved-state check before injecting a write error
     inject = { status: 400, body: { code: '53400', message: 'too many favorites' }, times: 1 };
     await button(page, 'Save to favorites').click();

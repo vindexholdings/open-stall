@@ -166,12 +166,13 @@ const scaleText = (page, k) => page.evaluate((f) => {
   }
 }, k);
 
-const detail = async (page, id = LOC) => { await page.goto(`${base}/location/${id}`); await page.getByRole('heading', { level: 2, name: 'Features & Access' }).first().waitFor({ state: 'visible' }); };
+const openDisclosure = async (page, name) => { const b = page.getByRole('button', { name, exact: true }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
+const detail = async (page, id = LOC) => { await page.goto(`${base}/location/${id}`); await openDisclosure(page, 'More details'); };
 const dialog = (page) => page.getByRole('dialog');
 const sendBtn = (page) => button(page, 'Send for review');
 const lastEdit = () => acct.edits[acct.edits.length - 1];
 const focusInDialog = (page) => page.evaluate(() => { const d = document.querySelector('[role="dialog"]'); return !!d && d.contains(document.activeElement); });
-const signedIn = async (page, next = `/location/${LOC}`) => { await signIn(page, next); await page.getByRole('heading', { level: 2, name: 'Features & Access' }).first().waitFor({ state: 'visible' }); };
+const signedIn = async (page, next = `/location/${LOC}`) => { await signIn(page, next); await openDisclosure(page, 'More details'); };
 const overflowX = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 
 try {
@@ -188,7 +189,7 @@ try {
     await page.waitForURL(/auth\/sign-in/, { timeout: 8000 }).catch(() => {});
     check(/next=%2Flocation%2F/.test(page.url()) || /next=\/location\//.test(decodeURIComponent(page.url())), 'signed out: sign-in is told to return to this restroom', page.url());
     await fill(page, 'Email', USER.email); await fill(page, 'Password', GOOD_PW); await button(page, 'Sign in').click();
-    await page.getByRole('heading', { level: 2, name: 'Features & Access' }).first().waitFor({ state: 'visible' });
+    await openDisclosure(page, 'More details');
     check(new URL(page.url()).pathname === `/location/${LOC}`, 'signed out: after sign-in the restroom is shown again', page.url());
     await ctx.close();
   }

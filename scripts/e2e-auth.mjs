@@ -127,6 +127,7 @@ const text = async (page, t) => page.getByText(t, { exact: false }).filter({ vis
 const fill = async (page, label, value) => page.getByLabel(label, { exact: true }).fill(value);
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
+const openDisclosure = async (page, name) => { const b = page.getByRole('button', { name, exact: true }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
 try {
   // 1. Gating + email sign-in
   {
@@ -205,6 +206,7 @@ try {
     check(!(await button(page, 'Save to favorites').count()), 'no account actions are offered signed out');
     await page.goto(`${base}/auth/sign-in?next=%2Flocation%2F${LOC_ID}`);
     await fill(page, 'Email', USER.email); await fill(page, 'Password', GOOD_PW); await button(page, 'Sign in').click();
+    await openDisclosure(page, 'Save, rate or report');
     check(await text(page, 'Save to favorites'), 'signing in returns to the restroom with actions unlocked');
 
     await button(page, 'Save to favorites').click();
@@ -222,7 +224,7 @@ try {
     await button(page, 'Save rating').click();
     check(await text(page, 'Choose a rating from 1 to 5.'), 'rating is validated before any request');
 
-    await button(page, 'I’m here: check in').click();
+    await button(page, 'Check in').click();
     check(await text(page, 'Checked in.') && acct.checkins.length === 1, 'check-in succeeds when location is granted');
 
     await button(page, 'Report a problem').click();

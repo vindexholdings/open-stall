@@ -39,7 +39,7 @@ const mkRow = (id, name) => ({ id, name, address_line: '1 Park Way', city: 'Cody
 const LOC_ROW = { ...mkRow(LOC, 'Mock Park Restroom'), opening_hours: 'Mo-Su 06:00-22:00', fee_required: true, gender_neutral: true, baby_changing: true, has_hot_water: false, has_cold_water: null, access_location: 'Behind the pavilion', attribution: '© Test Contributors' };
 const LOC2 = '3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d22';
 const LOC2_ROW = { ...mkRow(LOC2, 'Mock Hours Restroom'), opening_hours: 'Mo-Su 06:00-22:00', has_cold_water: true };
-const acct = { favorites: [], submissions: [], edits: [], mode: 'plain', transport: 'walk', name: null, profileWrites: 0, deleted: false, deleteCalls: 0, signups: 0, logins: 0, resets: 0 };
+const acct = { checkins: 0, favorites: [], submissions: [], edits: [], mode: 'plain', transport: 'walk', name: null, profileWrites: 0, deleted: false, deleteCalls: 0, signups: 0, logins: 0, resets: 0 };
 let inject = null; // { status, body, times } consumed by write functions and favorites listing
 let netFail = false; // destroys the socket on sign-in token requests
 let delay = 0;
@@ -54,7 +54,7 @@ const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(d
 const flatPng = (w, h, rgb) => { const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2; const raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) { raw[y * (w * 3 + 1)] = 0; for (let x = 0; x < w; x++) raw.set(rgb, y * (w * 3 + 1) + 1 + x * 3); } return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]); };
 const TILE = flatPng(256, 256, [221, 224, 229]);
 let tiles = 'ok'; // ok | fail : an explicit injected mode, so a failing tile server is never passed off as the happy path
-const WRITES = ['add_favorite', 'remove_favorite', 'submit_location', 'submit_location_edit', 'update_my_profile', 'delete_my_account', 'list_my_favorites'];
+const WRITES = ['add_favorite', 'remove_favorite', 'submit_location', 'submit_location_edit', 'check_in', 'update_my_profile', 'delete_my_account', 'list_my_favorites'];
 const mock = createServer(async (req, res) => {
   const u = new URL(req.url, `http://127.0.0.1:${MOCK_PORT}`);
   const cors = { connection: 'close', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -93,6 +93,7 @@ const mock = createServer(async (req, res) => {
     if (fn === 'get_my_review') return reply(200, null);
     if (fn === 'submit_location') { acct.submissions.push(data); return reply(200, { submission_id: `sub-${acct.submissions.length}` }); }
     if (fn === 'submit_location_edit') { acct.edits.push(data); return reply(200, 'sub-edit'); }
+    if (fn === 'check_in') { acct.checkins++; return reply(200, { checkin_id: `c${acct.checkins}` }); }
     if (fn === 'get_my_profile') return reply(200, [{ display_name: acct.name, preferred_mode: acct.mode, default_transport: acct.transport, points_balance: 0 }]);
     if (fn === 'update_my_profile') {
       if (/admin/i.test(data.p_display_name ?? '')) return reply(400, { code: '22023', message: 'reserved name' });
@@ -146,7 +147,6 @@ const newPage = async ({ width = 390, height = 844, geolocation = HERE } = {}) =
 const text = (page, t) => page.getByText(t, { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible' }).then(() => true, () => false);
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const fill = (page, label, value) => page.getByLabel(label, { exact: true }).fill(value);
-const alerted = (page, re) => page.getByRole('alert').filter({ hasText: re }).first().waitFor({ state: 'visible' }).then(() => true, () => false);
 /** Activates a button twice within one JS task, before React can re-render it as disabled. */
 const doubleActivate = (page, name) => page.evaluate((n) => {
   const b = [...document.querySelectorAll('[role="button"]')].find((e) => (e.getAttribute('aria-label') || e.textContent || '').trim() === n);
@@ -167,12 +167,12 @@ const scaleText = (page, k) => page.evaluate((f) => {
   }
 }, k);
 
+const openDisclosure = async (page, name) => { const b = page.getByRole('button', { name, exact: true }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
 const detail = async (page, id = LOC) => { await page.goto(`${base}/location/${id}`); await page.getByRole('heading', { name: 'Mock Park Restroom' }).first().waitFor({ state: 'visible' }); };
 const dialog = (page) => page.getByRole('dialog');
 const sendBtn = (page) => button(page, 'Send for review');
 const lastEdit = () => acct.edits[acct.edits.length - 1];
-const focusInDialog = (page) => page.evaluate(() => { const d = document.querySelector('[role="dialog"]'); return !!d && d.contains(document.activeElement); });
-const signedIn = async (page, next = `/location/${LOC}`) => { await signIn(page, next); await page.getByRole('heading', { name: 'Mock Park Restroom' }).first().waitFor({ state: 'visible' }); };
+const signedIn = async (page, next = `/location/${LOC}`) => { await signIn(page, next); await page.getByRole('heading', { name: 'Mock Park Restroom' }).first().waitFor({ state: 'visible' }); await openDisclosure(page, 'More details'); };
 const overflowX = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 
 
@@ -210,6 +210,163 @@ try {
     writeFileSync(join(SHOTS, `metrics-${PHASE}.json`), JSON.stringify(metrics, null, 2));
   }
   if (PHASE === 'before') { console.log('before-phase captures written; no behavior checks run'); await browser.close(); mock.closeAllConnections?.(); mock.close(); app.close(); process.exit(0); }
+
+  const { readFileSync } = await import('node:fs');
+  const before = JSON.parse(readFileSync(join(SHOTS, 'metrics-before.json'), 'utf8'));
+  const geoCounter = (page) => page.addInitScript(() => { window.__geo = 0; const g = navigator.geolocation; const orig = g.getCurrentPosition.bind(g); g.getCurrentPosition = (...a) => { window.__geo++; return orig(...a); }; });
+  const bodyText = async (page) => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+  const expanded = (page, name) => button(page, name).getAttribute('aria-expanded');
+  const group = (page, name) => page.getByRole('group', { name });
+
+  { // 1. the first screen: what you need to decide, and Check In, without scrolling (compared with the same content before)
+    check(metrics['390'].scrollHeight < before['390'].scrollHeight && metrics['390'].screens < before['390'].screens, `390x844: the page is shorter than before (${metrics['390'].screens} vs ${before['390'].screens} screens)`, JSON.stringify([metrics['390'], before['390']]));
+    const f = metrics['390'].facts; const a = metrics['390'].actions;
+    check(f.hours && f.wheelchair && f.babyChanging && f.noKey && f.fee && f.verification && a.checkIn, '390x844: hours, access restrictions, positive amenities, verification and Check In are all on the first screen', JSON.stringify(metrics['390']));
+    check(!before['390'].facts.hours && !before['390'].facts.wheelchair && !before['390'].actions.checkIn, 'before the change none of hours, amenities or Check In was on the first screen (same content)');
+    check(metrics['320'].actions.checkIn && metrics['320'].facts.hours && metrics['320'].facts.noKey, '320x568: Check In, hours and access restrictions are still on the first screen');
+    check(metrics['390-text200'].actions.checkIn && metrics['390-text200'].facts.hours, '390x844 at 200% text: Check In and hours are still on the first screen');
+  }
+  { // 2. inline "?" corrections: after each label, 44 px, specific names, the existing moderated sheet, nothing verified automatically
+    const { ctx, page } = await newPage();
+    await geoCounter(page);
+    await detail(page);
+    const items = await page.getByRole('listitem').evaluateAll((els) => els.filter((e) => e.getAttribute('aria-label')).map((e) => {
+      const q = e.querySelector('[role="button"]'); const lr = e.firstElementChild.getBoundingClientRect(); const qr = q?.getBoundingClientRect();
+      return { label: e.getAttribute('aria-label'), q: q?.getAttribute('aria-label') ?? null, after: !!qr && qr.left >= lr.right - 8, w: qr ? Math.round(qr.width) : 0, h: qr ? Math.round(qr.height) : 0 };
+    }));
+    const byLabel = Object.fromEntries(items.map((i) => [i.label, i]));
+    check(byLabel['Wheelchair accessible']?.q === 'Correct wheelchair access' && byLabel['Baby changing available']?.q === 'Correct baby changing' && byLabel['No key needed']?.q === 'Correct key or code' && byLabel['Fee to use']?.q === 'Correct fee', 'every shown fact has its own specifically named correction control inside the same item (Correct wheelchair access, Correct baby changing, ...)', JSON.stringify(items));
+    check(items.every((i) => i.after), 'the control sits immediately AFTER its label in the same group (not in a distant column)', JSON.stringify(items.filter((i) => !i.after)));
+    check(items.every((i) => i.w >= 44 && i.h >= 44), 'every correction control keeps at least a 44 px hit area', JSON.stringify(items.map((i) => [i.q, i.w, i.h])));
+    check(await button(page, 'Correct hours').count() === 1 && (await button(page, 'Correct hours').boundingBox()).width >= 44, 'hours has its own named control: Correct hours (44 px)');
+    await openDisclosure(page, 'More details');
+    check(await button(page, 'Add cold water').count() === 1 && await button(page, 'Correct hot water').count() + await button(page, 'Add hot water').count() >= 1, 'not-reported facts offer Add <fact> (the stronger mark), known ones Correct <fact>, reachable under More details');
+    await button(page, 'Correct wheelchair access').focus();
+    const ring = await page.evaluate(() => { const e = document.activeElement; const c = getComputedStyle(e); return { name: e.getAttribute('aria-label'), ow: parseFloat(c.outlineWidth), os: c.outlineStyle }; });
+    check(ring.name === 'Correct wheelchair access' && ring.ow > 0 && ring.os !== 'none', 'a correction control shows a visible focus ring', JSON.stringify(ring));
+    check(await page.evaluate(() => window.__geo) === 0 && acct.checkins === 0 && acct.edits.length === 0, 'opening the page and its disclosures makes no write and asks for no location');
+    await ctx.close();
+  }
+  { // 3. the ? opens the existing sheet; a proposal is pending, never an automatic change; check-in is separate
+    const { ctx, page } = await newPage();
+    await signedIn(page);
+    const e0 = acct.edits.length;
+    await button(page, 'Correct wheelchair access').click();
+    await dialog(page).waitFor({ state: 'visible' });
+    check(await text(page, 'Listed now: yes'), 'the inline ? opens the existing correction sheet for that fact');
+    await page.getByRole('radio', { name: 'No', exact: true }).click(); await acceptAttestation(page); await sendBtn(page).click(); await text(page, 'Sent for review');
+    check(acct.edits.length === e0 + 1 && JSON.stringify(lastEdit().p_proposed) === '{"wheelchair_accessible":false}' && lastEdit().p_attested === true, 'one single-field proposal is sent through the existing moderated path', JSON.stringify(lastEdit()));
+    check(await text(page, 'won’t change until a person has checked it'), 'the sheet says a person reviews it before anything changes');
+    await button(page, 'Done').click(); await dialog(page).waitFor({ state: 'detached' });
+    check(await text(page, 'Wheelchair accessible') && await text(page, 'Verified Sep 2026') && acct.checkins === 0, 'the listing is unchanged and still shows its real verification; no check-in was made');
+    await ctx.close();
+  }
+  { // 4. disclosures: labeled, collapsed, expanded state, reading order, keyboard, focus, content parity
+    const { ctx, page } = await newPage();
+    await detail(page);
+    for (const name of ['More details', 'About these details', 'Save, rate or report']) check(await expanded(page, name) === 'false', `${name}: collapsed by default and announced as such`);
+    check(await page.getByText('Fee not reported').count() === 0 && await page.getByText('Where: Behind the pavilion').count() === 0, 'collapsed content is not rendered (so it is never read or tabbed into)');
+    await button(page, 'More details').click();
+    check(await expanded(page, 'More details') === 'true' && await text(page, 'Fee not reported') && await text(page, 'Where: Behind the pavilion'), 'opening More details shows the other facts and the Where note, and says expanded');
+    check(await button(page, 'More details').getAttribute('aria-controls') === await group(page, 'More details').getAttribute('id'), 'the header controls the panel that follows it');
+    const order = await page.evaluate(() => { const hdr = document.querySelector('[role="button"][aria-label="More details"]'); const panel = document.querySelector('[role="group"][aria-label="More details"]'); return !!hdr && !!panel && (hdr.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && hdr.parentElement === panel.parentElement; });
+    check(order, 'reading order: the panel comes right after its header');
+    // keyboard: focus stays on the header, Enter and Space toggle
+    await button(page, 'About these details').focus();
+    await page.keyboard.press('Enter');
+    check(await expanded(page, 'About these details') === 'true' && await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'About these details'), 'Enter opens a disclosure and focus stays on its header');
+    check(await text(page, 'Verified Sep 2026: Open Stall confirmed this restroom exists') && await text(page, '“Not reported” means unknown, not “no”') && await text(page, '© Test Contributors') && await text(page, 'Ratings come from signed-in community members'), 'About these details keeps the verification meaning, the caveat, the attribution and the rating note');
+    await page.keyboard.press('Space');
+    check(await expanded(page, 'About these details') === 'false' && await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'About these details'), 'Space closes it and focus stays put');
+    check(await bodyText(page).then((t) => (t.match(/© Test Contributors/g) ?? []).length) === 1, 'the source attribution stays visible when About is collapsed (it is never hidden behind the disclosure)');
+    check((await button(page, 'About these details').boundingBox()).height >= 44, 'a disclosure header keeps a 44 px target');
+    await ctx.close();
+  }
+  { // 5. map, external navigation and the pin correction remain; wide layout; no sideways scroll at narrow widths and large text
+    const { ctx, page } = await newPage();
+    await detail(page);
+    check(await page.getByRole('heading', { name: 'Get there', exact: true }).count() === 1 && await page.getByLabel('Map showing where Mock Park Restroom is').count() >= 1 && await page.getByRole('button', { name: /^Navigate in / }).count() === 1, 'the map preview and exactly one Navigate button remain');
+    await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
+    check(await text(page, 'Current pin') || await dialog(page).count() === 1, 'the pin correction path still opens its sheet');
+    await ctx.close();
+    for (const [w, h, tag] of [[320, 568, '320'], [390, 844, '390']]) {
+      const c = await newPage({ width: w, height: h });
+      await detail(c.page);
+      await openDisclosure(c.page, 'More details'); await openDisclosure(c.page, 'About these details'); await openDisclosure(c.page, 'Save, rate or report');
+      check(!(await overflowX(c.page)), `${tag}: nothing scrolls sideways with every disclosure open`);
+      await scaleText(c.page, 2); await c.page.waitForTimeout(300);
+      check(!(await overflowX(c.page)), `${tag} at 200% text: nothing scrolls sideways with every disclosure open`);
+      await c.page.screenshot({ path: join(SHOTS, `after-${tag}-text200-open.png`) });
+      await c.ctx.close();
+    }
+    const wide = await newPage({ width: 1100, height: 800 });
+    await detail(wide.page);
+    const cb = await button(wide.page, 'Check in').boundingBox(); const gt = await wide.page.getByRole('heading', { name: 'Get there', exact: true }).boundingBox(); const md = await button(wide.page, 'More details').boundingBox();
+    check(cb && gt && md && gt.x > md.x + 250 && cb.y < 400, 'wide: Check In stays near the summary and the Get there column sits beside the facts', JSON.stringify({ cb, gt, md }));
+    await wide.page.screenshot({ path: join(SHOTS, 'after-wide.png') });
+    await wide.ctx.close();
+  }
+  { // 6. Check In (signed in): explicit gesture only, optional confirmation, truthful outcomes, no automatic repeat
+    const { ctx, page } = await newPage();
+    await geoCounter(page);
+    await signedIn(page);
+    const ci0 = acct.checkins;
+    check(await page.evaluate(() => window.__geo) === 0 && acct.checkins === ci0, 'signed in and just viewing: no location request and no write');
+    await button(page, 'Check in').click();
+    await text(page, 'Checked in. Thanks!');
+    check(acct.checkins === ci0 + 1 && await page.evaluate(() => window.__geo) === 1, 'Check in asks for the position once, from the gesture, and records one check-in');
+    check(await group(page, 'Optional: anything to add?').count() === 1 && await text(page, 'does not verify this restroom'), 'a short optional confirmation appears and says a check-in does not verify the restroom');
+    check(!/points|\+\d+ pts/i.test(await bodyText(page)) && await text(page, 'Verified Sep 2026'), 'no points are shown or promised, and the verification line is unchanged');
+    const ed0 = acct.edits.length;
+    check(await group(page, 'Optional: anything to add?').getByRole('button', { name: 'Skip' }).count() === 1, 'it offers Skip (no rating or answer is required)');
+    // a volunteered correction goes through the separate moderated path
+    await group(page, 'Optional: anything to add?').getByRole('button', { name: 'Add cold water' }).click();
+    await dialog(page).waitFor({ state: 'visible' });
+    await page.getByRole('radio', { name: 'Yes', exact: true }).click(); await acceptAttestation(page); await sendBtn(page).click(); await text(page, 'Sent for review');
+    check(acct.edits.length === ed0 + 1 && JSON.stringify(lastEdit().p_proposed) === '{"has_cold_water":true}' && acct.checkins === ci0 + 1, 'a volunteered correction is a separate single-field proposal; the check-in count is unchanged');
+    await button(page, 'Done').click(); await dialog(page).waitFor({ state: 'detached' });
+    await group(page, 'Optional: anything to add?').getByRole('button', { name: 'Skip' }).click();
+    check(await group(page, 'Optional: anything to add?').count() === 0 && acct.edits.length === ed0 + 1, 'Skip closes the confirmation and sends nothing');
+    await ctx.close();
+  }
+  { // 7. Check In outcomes: double tap, uncertain, server failure, denied location, signed out
+    const { ctx, page } = await newPage();
+    await signedIn(page);
+    const c0 = acct.checkins;
+    await doubleActivate(page, 'Check in');
+    await text(page, 'Checked in. Thanks!');
+    check(acct.checkins === c0 + 1, 'a same-tick double activation records exactly one check-in', String(acct.checkins - c0));
+    lose = { fn: 'check_in', times: 1 };
+    const c1 = acct.checkins;
+    await button(page, 'Check in').click();
+    check(await page.getByRole('alert').filter({ hasText: /couldn’t confirm whether your check-in was recorded/ }).first().waitFor({ state: 'visible' }).then(() => true, () => false), 'a lost response is reported as not confirmed');
+    await page.waitForTimeout(1200);
+    check(acct.checkins === c1 + 1 && !/Checked in\. Thanks/.test(await bodyText(page).then((t) => t.split('Not confirmed')[1] ?? '')), 'the unconfirmed check-in is not retried automatically and no success is claimed', String(acct.checkins - c1));
+    inject = { status: 500, body: { message: 'boom' }, times: 1 };
+    const c2 = acct.checkins;
+    await button(page, 'Check in').click();
+    check(await page.getByRole('alert').first().waitFor({ state: 'visible' }).then(() => true, () => false) && acct.checkins === c2 && await group(page, 'Optional: anything to add?').count() === 0, 'a server failure is announced, writes nothing and shows no confirmation');
+    await ctx.close();
+    const denied = await newPage({ geolocation: null });
+    await geoCounter(denied.page);
+    await signedIn(denied.page);
+    const c3 = acct.checkins;
+    await button(denied.page, 'Check in').click();
+    check(await text(denied.page, 'We need your location to confirm you’re at the restroom') && acct.checkins === c3, 'denied location: it says so, nothing is written and the position is not stored');
+    await denied.ctx.close();
+    const out = await newPage();
+    await geoCounter(out.page);
+    await detail(out.page);
+    const c4 = acct.checkins;
+    await button(out.page, 'Check in').click();
+    await out.page.waitForURL((u) => u.pathname.includes('/auth/sign-in'));
+    check(decodeURIComponent(new URL(out.page.url()).searchParams.get('next') ?? '') === `/location/${LOC}`, 'signed out: Check in goes to sign-in and returns to this restroom');
+    await fill(out.page, 'Email', USER.email); await fill(out.page, 'Password', GOOD_PW);
+    await button(out.page, 'Sign in').click();
+    await out.page.getByRole('heading', { name: 'Mock Park Restroom' }).first().waitFor({ state: 'visible' });
+    check(acct.checkins === c4 && await out.page.evaluate(() => window.__geo) === 0, 'returning from sign-in writes nothing and requests no location (the person presses Check in again)');
+    await out.ctx.close();
+  }
   check(external.length === 0, 'no request left the test machine', external.slice(0, 3).join(' '));
 } finally { await browser.close(); mock.closeAllConnections?.(); mock.close(); app.close(); }
 console.log(`\n${passed} passed, ${failures} failed`);

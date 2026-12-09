@@ -197,9 +197,10 @@ const SIGNED_SCREENS = [
   ['contribute-new', async (p) => { await p.goto(`${base}/contribute`); await text(p, 'Stand at the restroom to add it'); }],
   ['contribute-correction', async (p) => { await p.goto(`${base}/contribute?id=${RICH}&name=Cody%20Library%20Restroom`); await text(p, 'Only fill in what should change'); }],
   ['report', async (p) => { await p.goto(`${base}/report?id=${RICH}&name=Cody%20Library%20Restroom`); await text(p, 'What’s wrong with'); }],
-  ['detail-signed-in', async (p) => { await p.goto(`${base}/location/${RICH}`); await text(p, 'Save to favorites'); }],
+  ['detail-signed-in', async (p) => { await p.goto(`${base}/location/${RICH}`); await openDisclosure(p, 'Save, rate or report'); await text(p, 'Save to favorites'); }],
 ];
 
+const openDisclosure = async (page, name) => { const b = page.getByRole('button', { name, exact: true }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
 try {
   // ============================================================ 1. integrated journey (phone), state kept across screens
   {
@@ -223,6 +224,7 @@ try {
     await page.getByRole('link', { name: 'Nearby restrooms' }).click();
     check(await text(page, '2 restrooms nearby, filtered'), 'journey: the Nearby tab still has its results and filter after the detour');
     await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await openDisclosure(page, 'Save, rate or report');
     await button(page, 'Save to favorites').click();
     check(await text(page, 'Saved to favorites.') && acct.favorites.length === 1, 'journey: a restroom is saved to favorites');
     await page.getByRole('radio', { name: '4 stars', exact: true }).click();
