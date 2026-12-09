@@ -50,6 +50,22 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OS-UX-DETAIL-01 CORRECTION DELIVERED — new-harness subprocess isolation; status NEEDS_CHATGPT_REVIEW (2026-12-09)
+
+Acknowledged Work's `7553cb9` (CORRECTIONS_REQUESTED on `a47a0e9`). Merged `origin/claude-local` into the SAME branch `delivery/ux-detail-01` with a normal history-preserving merge (`8517f6e`); no rebase, no force push. Product code and unaffected evidence unchanged.
+
+**Correction source SHA:** `229a771113e3edbf61647837ad6d5ab5dd0af6a4` (this HANDOFF entry is the head commit). Changes confined to the NEW harness: `scripts/ux-detail-env.mjs` (new allowlist builder), `scripts/e2e-ux-detail.mjs` (call sites), `scripts/ux-detail-env-selftest.mjs` (new regression), `package.json` (`test:ux-detail-env`), `.github/workflows/ci.yml` (one added step; no permissions/services/time limits).
+
+**What now happens:** the Expo export child and Chromium (`chromium.launch({ env })`) get a constructed allowlist environment (PATH, LANG, LC_ALL, LC_CTYPE, TZ, CI) plus a disposable temporary HOME/TMPDIR created per run; supplied synthetic mock/public values (Supabase URL/anon key, tiles, attribution, placeholder, EXPO_NO_DOTENV/TELEMETRY) are applied last and win. Everything else the caller holds (cloud/service/libpq/password/options/provider/token variables, NODE_OPTIONS, proxies, caller HOME, inherited EXPO_PUBLIC_* incl. provider/QA flags) is absent. Executable discovery no longer spawns `which` and no longer reads the caller's HOME: it uses an explicit `CHROME_BIN`, `/opt/pw-browsers`, or fixed approved locations (`/Applications/...`, `/usr/bin/...`). No installs, no credential or Mac-access change.
+
+**Regression (`npm run test:ux-detail-env`, 16 checks, PASS, instant):** constructed synthetic parent with sentinel secret, PGSERVICE/PGPASSFILE/PGPASSWORD/PGOPTIONS/PGHOST, cloud/provider tokens, NODE_OPTIONS, proxy, caller HOME and EXPO_PUBLIC provider flags: none appear in the export or browser env; HOME is the temp dir; PATH/LANG/TZ kept; supplied mock config wins; overrides win; parent object unchanged; call-site guards confirm the export and `chromium.launch` calls actually pass the helpers and the harness has no `...process.env` spread, no discovery spawn and no caller-HOME read. Mutation check: reverting the launch call site to `env: process.env` makes the guard FAIL.
+
+**Focused suite after the correction (Claude-run, fresh export through the clean env, ~69 s):** `test:e2e:ux-detail` 50 passed, 0 failed. Lint clean. Other suites untouched, not re-run (per the assignment).
+
+**Limits:** environment filtering is hygiene, NOT an OS sandbox: the children can still read the filesystem and network as the same user; the browser still blocks non-local requests by request routing only. Ordinary PR CI result for this head is recorded on PR 7 when it completes. Native/device/reader/large-text/keyboard results remain NOT RUN. Recency, routing and arrival follow-ons not started. Not self-merging.
+
+**Status: NEEDS_CHATGPT_REVIEW.**
+
 ## OS-UX-DETAIL-01 DELIVERED — compact restroom detail; status NEEDS_CHATGPT_REVIEW (2026-12-09)
 
 Acknowledged Work's release `68985f2`. Branch `delivery/ux-detail-01` (review-only draft PR to `claude-local`). UI-only; no schema, RLS, RPC, dependency, workflow-limit or business-rule change.
