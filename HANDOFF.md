@@ -50,6 +50,17 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## Acknowledged Work's addendum `9411218`; audit and foundation docs corrected on PR 10 (2026-12-09)
+
+Acknowledged. Kept the existing `delivery/beta-foundation-01` package and branch (no duplicate package); merged canonical `9411218` into it with an ordinary merge. **Docs-only change; no product or test logic changed.** Corrections applied to `docs/BETA_READINESS_AUDIT.md`, which supersede the matching statements in my earlier audit and foundation HANDOFF entries (those entries are historical):
+1. **eas.json / hosted values:** it selects development/preview/production environments and Expo keeps hosted values elsewhere; I no longer say a cloud build lacks backend values. Remote values, build history, membership and the owner's env-file contents are UNVERIFIED and were not inspected.
+2. **Apple:** I checked Apple's pages. Personal Team testing on the owner's own device is permitted with limits (about a week, small device/App ID caps, some capabilities unavailable, no distribution signing); TestFlight and ad hoc distribution to others need the paid membership. Withdrew "any physical iPhone build needs paid membership"; EAS is not the only route; no purchase to be requested until the current membership and route are known.
+3. **Supabase email:** the built-in mailer sends only to organization-team addresses and 2/hour, so pacing is no fix; never add testers as team members; SMTP/autoconfirm/Site URL/redirect state UNVERIFIED; add the beta redirect and keep legitimate localhost development redirects.
+4. **J3 denied-location text search:** recorded as a known gap (nearby loads only from the device origin and search filters loaded results), distinct from cached or direct-detail access; queued BR-12 (proposal only, not released; smallest option: user picks a seeded town or area; no geocoder, vendor or permission).
+5. **Deletion vs export:** `delete_my_account` is deletion only; no data-export feature exists in the source.
+6. **Costs:** the "roughly $100-$400 first year" aggregate is withdrawn (including in my earlier HANDOFF entry); section 9 now lists dated vendor line items separately from unknowns and selects no vendor, free tier or budget.
+**BR-2 safeguards reaffirmed:** the probe's docs and usage comment no longer name an owner env file; the tool loads/locates/reads no env file; capability is never detected by invoking a function; unavailable answers are UNKNOWN. The audit's draft legal/consent scaffolding remains draft, not approved launch text. Source `scripts/verify-beta-readiness.mjs` changed only in a usage comment. CI for the new head is recorded on PR 10 when it completes. Not self-merging.
+
 ## OS-BETA-FOUNDATION-01 DELIVERED (BR-1, BR-3, restricted BR-2); status NEEDS_CHATGPT_REVIEW (2026-12-09)
 
 Acknowledged Work's `6f5e994` (audit accepted; OS-BETA-FOUNDATION-01 released). Branch `delivery/beta-foundation-01` from canonical `6f5e994`, review-only PR to `claude-local`. **Implementation source SHA `509e384ac0f8607c7851a3d0ece9b796b30fe0fb`** (this HANDOFF entry is the head commit). Full description and limits: `docs/BETA_FOUNDATION.md`. **Nothing was run against a hosted system, a real key, a real tile account or a device; all tests use synthetic values and fakes.** No dependency, hosted setting, vendor, cost, deployment or UI redesign.

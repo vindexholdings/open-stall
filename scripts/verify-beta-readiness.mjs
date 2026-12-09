@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // OS-BETA-FOUNDATION-01 (BR-2, restricted): READ-ONLY readiness diagnostic, run by the owner with the PUBLIC key. See scripts/beta-readiness.mjs for the exact
 // allowlist, the reasons each request is considered read-only, and the limits. Claude has not run this against any hosted system.
-//   node --env-file=apps/mobile/.env.local scripts/verify-beta-readiness.mjs --confirm-project=<project ref from ENVIRONMENT.md> [--lat=<n> --lng=<n> --radius=<metres>]
+//   (with the two public values set in your own shell) node scripts/verify-beta-readiness.mjs --confirm-project=<project ref from ENVIRONMENT.md> [--lat=<n> --lng=<n> --radius=<metres>]
+// The tool never loads, locates or reads any env file.
 // Reads only EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY. Exit 0 = ran, 1 = ran but a check came back UNKNOWN, 2 = refused before any request.
 import { readFileSync } from 'node:fs';
 import { assertProjectOrigin, assertPublicKey, formatReport, Refusal, runReadiness } from './beta-readiness.mjs';
