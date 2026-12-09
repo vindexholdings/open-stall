@@ -31,6 +31,7 @@
     "test:e2e:maps": "node scripts/e2e-maps.mjs",
     "test:e2e:corrections": "node scripts/e2e-corrections.mjs",
     "test:e2e:home-card": "node scripts/e2e-home-card.mjs",
+    "test:e2e:ux-detail": "node scripts/e2e-ux-detail.mjs",
     "qa:mock": "node scripts/qa-mock-server.mjs",
     "qa:app": "node scripts/qa-app.mjs",
     "qa:selftest": "node scripts/qa-kit-selftest.mjs",

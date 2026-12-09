@@ -263,3 +263,17 @@ Prerequisites: Node `^22.13 || ^24.3 || >=26` (the app's `engines`; this reposit
 4. Sign in with the account shown on the sign-in screen (13.1). Expected: signed in; favorites persist after killing and reopening Expo Go; sign out returns to the signed-out state.
 No install, paid build or account upgrade is needed. A bundle that builds is **not** an observed phone launch: record the real result with the section 8 template.
 
+## 14. OS-UX-DETAIL-01 Compact restroom detail: owner iPhone review checklist (device behavior NOT RUN)
+
+**What changed (UI only; no backend, RPC, reward or permission change).** The restroom page now shows, on the first screen: name and address, the real verification line (with its date), the community rating, **one prominent Check in button**, the access restrictions you must know before walking over (key, purchase, fee: shown only when known), the hours, and the positive amenities. Every fact has a small **?** right after its label (named "Correct hot water", "Add cold water", "Correct hours" ...) that opens the existing moderated correction form. Secondary content is under labeled disclosures: **More details** (other facts, "Where"), **About these details** (what the verification means, the source attribution and the rating note) and **Save, rate or report**. The map preview, **Navigate in Apple Maps/Google Maps** and **Pin in the wrong place?** are unchanged. Not changed: no last-visit or "last updated" date is shown (only the existing verification date, with its real meaning), because that data does not exist yet.
+
+**Browser evidence only (Chromium, local mock):** same-content before/after captures at 390x844, 320x568 and 200% text, with measurements, are in `docs/evidence/ux-detail-01/` and HANDOFF.md. No iPhone, VoiceOver, native large text or keyboard overlap was observed.
+
+**Owner checklist on the iPhone (record PASS / FAIL / NOT RUN with the section 8 template; local mock, test account from section 13):**
+1. Open any restroom from Nearby: hours, access restrictions, amenities and **Check in** are visible without scrolling on your phone.
+2. Tap a **?** beside an amenity (signed in): the correction form opens for exactly that detail; send it; it says a person reviews it first and the listing does not change.
+3. **Check in** signed out: it takes you to sign in and brings you back to the same restroom without checking you in. Signed in: it asks for location only when you press it; allowed: "Checked in. Thanks!" and an optional "Anything to add?" with **Skip**; denied: it says it needs your location and writes nothing; a second quick tap does not check in twice.
+4. **More details**, **About these details** and **Save, rate or report** open and close; with VoiceOver each reads as a button that is collapsed or expanded and the content follows it.
+5. Settings > Larger Text at maximum: nothing is cut off and every **?** is still tappable.
+6. Hours or pin correction sheet: the field and **Send for review** stay visible above the keyboard (NOT RUN on a device).
+
