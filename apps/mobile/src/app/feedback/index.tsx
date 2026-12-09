@@ -17,6 +17,7 @@ import { SecondaryButton } from '../../components/SecondaryButton';
 import { StatusBanner } from '../../components/StatusBanner';
 import { TextField } from '../../components/TextField';
 import { OwnerScope } from '../../feedback/OwnerScope';
+import { withFeedbackGate } from '../../feedback/FeedbackGate';
 import { FeedbackSender } from '../../feedback/sender';
 import { liveSenderDeps } from '../../feedback/transport';
 
@@ -103,7 +104,7 @@ function Form() {
   );
 }
 
-export default function FeedbackScreen() {
+function FeedbackScreen() {
   const router = useRouter();
   return (
     <Screen back="pushed" moveFocus title="Send app feedback" form>
@@ -121,3 +122,5 @@ const styles = StyleSheet.create({
   body: { ...typography.body, color: colors.text },
   error: { ...typography.label, color: colors.status.danger.fg },
 });
+
+export default withFeedbackGate(FeedbackScreen);

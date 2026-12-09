@@ -11,6 +11,7 @@ import { SecondaryButton } from '../../components/SecondaryButton';
 import { StatusBanner } from '../../components/StatusBanner';
 import { getMyFeedback } from '../../feedback/api';
 import { OwnerScope } from '../../feedback/OwnerScope';
+import { withFeedbackGate } from '../../feedback/FeedbackGate';
 
 function Field({ label, value }: { label: string; value: string | null }) {
   return value ? (<View style={styles.field}><Text style={styles.label}>{label}</Text><Text style={styles.body}>{value}</Text></View>) : null;
@@ -62,7 +63,7 @@ function Detail({ id }: { id: string }) {
   );
 }
 
-export default function FeedbackDetailScreen() {
+function FeedbackDetailScreen() {
   const p = useLocalSearchParams<{ id?: string }>();
   const id = typeof p.id === 'string' && /^[0-9a-f-]{36}$/i.test(p.id) ? p.id : null;
   return (
@@ -82,3 +83,5 @@ const styles = StyleSheet.create({
   label: { ...typography.label, color: colors.textMuted },
   body: { ...typography.body, color: colors.text },
 });
+
+export default withFeedbackGate(FeedbackDetailScreen);

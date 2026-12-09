@@ -5,6 +5,7 @@ import { StyleSheet, Text } from 'react-native';
 import { colors, typography } from '@open-stall/ui';
 import { usePreferences } from '../../account/preferences';
 import { RadioGroup } from '../../components/RadioGroup';
+import { feedbackAvailable } from '../../feedback/availability';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { SecondaryButton } from '../../components/SecondaryButton';
 import { Screen } from '../../components/Screen';
@@ -81,10 +82,12 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      <Section title="App feedback" hint="Tell us about a bug, something hard to use, or an idea for the app. This is separate from reporting a problem with a restroom.">
-        <PrimaryButton label="Send app feedback" onPress={() => router.push('/feedback')} accessibilityHint="Opens the feedback form. Signing in is needed to send it." />
-        <SecondaryButton label="My feedback" onPress={() => router.push('/feedback/mine')} />
-      </Section>
+      {feedbackAvailable() ? (
+        <Section title="App feedback" hint="Tell us about a bug, something hard to use, or an idea for the app. This is separate from reporting a problem with a restroom.">
+          <PrimaryButton label="Send app feedback" onPress={() => router.push('/feedback')} accessibilityHint="Opens the feedback form. Signing in is needed to send it." />
+          <SecondaryButton label="My feedback" onPress={() => router.push('/feedback/mine')} />
+        </Section>
+      ) : null}
 
       {signedIn ? (
         <Section title="Display name">
