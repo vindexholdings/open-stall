@@ -15,7 +15,7 @@ import {
   type PublicLocation,
   type TravelMode,
 } from '@open-stall/domain';
-import { colors, layoutFor, radii, spacing, touchTarget, typography } from '@open-stall/ui';
+import { colors, layoutFor, radii, spacing, typography } from '@open-stall/ui';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -220,6 +220,11 @@ export default function LocationDetail() {
           <Text style={rating.hasRatings ? styles.rating : styles.ratingNone}>{rating.headline}</Text>
         </View>
       </View>
+      <CheckInAction
+        location={l}
+        suggestions={groups.more.filter((f) => f.value === 'unknown')}
+        onSuggest={(f) => openSheet({ kind: 'amenity', factKey: f.key, current: null })}
+      />
       <FactGroup label="Access" facts={groups.restrictions} onCorrect={onCorrectFact} />
       <View style={styles.factItem}>
         <View style={styles.factText} accessible accessibilityLabel={`Hours: ${hours.text}`}>
@@ -235,11 +240,6 @@ export default function LocationDetail() {
       </View>
       <FactGroup label="Amenities" facts={groups.positives} onCorrect={onCorrectFact} />
       {l.attribution ? <Text style={styles.addr}>{l.attribution}</Text> : null}
-      <CheckInAction
-        location={l}
-        suggestions={groups.more.filter((f) => f.value === 'unknown')}
-        onSuggest={(f) => openSheet({ kind: 'amenity', factKey: f.key, current: null })}
-      />
     </View>
   );
 
@@ -324,6 +324,9 @@ export default function LocationDetail() {
   );
 }
 
+/** The small correction control keeps a 44 px touch target (the drawn mark is much smaller). */
+const HIT = 44;
+
 const styles = StyleSheet.create({
   body: { ...typography.body, color: colors.textMuted },
   addr: { ...typography.label, fontWeight: '400', color: colors.textMuted },
@@ -334,9 +337,9 @@ const styles = StyleSheet.create({
   ratingNone: { ...typography.label, fontWeight: '400', color: colors.textMuted },
   iconLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' },
   factGroup: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: 0 },
-  factItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minHeight: touchTarget.min },
+  factItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minHeight: HIT },
   factText: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexShrink: 1 },
-  qBtn: { minHeight: touchTarget.min, minWidth: touchTarget.min, justifyContent: 'center', alignItems: 'center', borderRadius: radii.md },
+  qBtn: { minHeight: HIT, minWidth: HIT, marginHorizontal: -6, justifyContent: 'center', alignItems: 'center', borderRadius: radii.md },
   actionBtnPressed: { opacity: 0.8 },
   featureText: { ...typography.label, fontWeight: '400', fontSize: 15, color: colors.text, flexShrink: 1 },
   unknown: { color: colors.textMuted },
