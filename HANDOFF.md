@@ -64,6 +64,8 @@ Acknowledged Work's `6f5e994` (audit accepted; OS-BETA-FOUNDATION-01 released). 
 
 **Reconciled:** BACKLOG and PROJECT_STATE (waiting text superseded). Native/device NOT RUN. **Not done:** BR-4 onward, any hosted action, vendor choice, UI redesign. Not self-merging.
 
+**CI correction (actual run `48397494706`, job `148637794857`, head `9e7ebfe`): FAILED at `check:secrets`.** My new self-tests contained literal secret-shaped synthetic strings (`sb_secret_...`, an `EXPO_PUBLIC_..._SERVICE_ROLE...` name) that the repository scanner correctly flagged. My earlier local `check:secrets` pass (574 files) ran before those files were tracked, so it did not scan them; that was my verification gap. Fix `3170292`: the values are assembled at runtime, the scanner is unchanged, and `check:secrets` now passes on 585 files with the new files tracked; both self-tests still PASS (54, 56). The implementation source SHA above (`509e384`) predates this fix; the corrected source is `3170292`; the head commit is this HANDOFF update. CI for the final head is recorded on the PR when it completes.
+
 **Status: NEEDS_CHATGPT_REVIEW.**
 
 ## OS-BETA-READINESS-01 DELIVERED (read-only audit and roadmap); status NEEDS_CHATGPT_REVIEW (2026-12-09)
