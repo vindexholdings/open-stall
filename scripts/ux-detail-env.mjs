@@ -34,6 +34,20 @@ export function exportEnv(parentEnv, home, mockPort, anonKey) {
   });
 }
 
+// OS-BETA-MAP-LAYERS-01: the two web exports of scripts/e2e-maps.mjs. Same allowlist + disposable HOME as exportEnv; the satellite public values are
+// FIXED here per variant (never inherited): 'complete' = a full QA satellite source with its own attribution; 'incomplete' = a URL with NO attribution
+// (the app must offer no layer control). Every public map/satellite/provider value a parent shell could set is simply absent unless set here.
+export function mapsExportEnv(parentEnv, home, mockPort, anonKey, variant) {
+  if (variant !== 'complete' && variant !== 'incomplete') throw new Error(`unknown maps export variant: ${variant}`);
+  const sat = `http://127.0.0.1:${mockPort}/sat/{z}/{x}/{y}.png`;
+  return {
+    ...exportEnv(parentEnv, home, mockPort, anonKey),
+    EXPO_PUBLIC_MAP_SATELLITE_URL: sat,
+    EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: variant === 'complete' ? 'QA mock satellite imagery' : '',
+    ...(variant === 'complete' ? { EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER: '1', EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM: '18' } : {}),
+  };
+}
+
 // Chromium: no mock config needed.
 export function browserEnv(parentEnv, home) {
   return buildCleanEnv(parentEnv, home);

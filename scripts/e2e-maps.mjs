@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { makeTempHome, mapsExportEnv } from './ux-detail-env.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const MOCK_PORT = 54412;
@@ -89,19 +90,19 @@ await new Promise((r) => mock.listen(MOCK_PORT, '127.0.0.1', r));
 // E2E_MAPS_REUSE_BUILD=<dir> reuses (and keeps) a previous export for quick local iteration; CI never sets it.
 const reuse = process.env.E2E_MAPS_REUSE_BUILD;
 const out = reuse && existsSync(join(reuse, 'index.html')) ? reuse : reuse ?? mkdtempSync(join(tmpdir(), 'open-stall-maps-'));
+// Both exports run with an allowlisted environment and a disposable HOME (environment hygiene, not an OS sandbox): see mapsExportEnv in ux-detail-env.mjs.
+const EXPORT_HOME = makeTempHome();
 if (!existsSync(join(out, 'index.html'))) {
   execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1',
-      EXPO_PUBLIC_MAP_SATELLITE_URL: `http://127.0.0.1:${MOCK_PORT}/sat/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: 'QA mock satellite imagery', EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER: '1', EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM: '18' },
+    env: mapsExportEnv(process.env, EXPORT_HOME, MOCK_PORT, ANON, 'complete'),
   });
 }
 // A second export whose satellite source is configured INCOMPLETELY (a URL with no attribution of its own): the app must offer no layer control and never request it.
 const outIncomplete = mkdtempSync(join(tmpdir(), 'open-stall-maps-incomplete-'));
 execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', outIncomplete], {
   cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-  env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1',
-    EXPO_PUBLIC_MAP_SATELLITE_URL: `http://127.0.0.1:${MOCK_PORT}/sat/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: '' },
+  env: mapsExportEnv(process.env, EXPORT_HOME, MOCK_PORT, ANON, 'incomplete'),
 });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.ttf': 'font/ttf' };
 const app = createServer((req, res) => {
@@ -632,6 +633,6 @@ try {
     await ctx.close();
   }
   check(external.filter((u) => !/maps\.apple\.com|google\.com\/maps/.test(u)).length === 0, 'no request left the test machine except the maps links the app was asked to open', external.filter((u) => !/maps\.apple\.com|google\.com\/maps/.test(u)).slice(0, 3).join(' '));
-} finally { await browser.close(); mock.closeAllConnections?.(); mock.close(); app.close(); appIncomplete.close(); rmSync(outIncomplete, { recursive: true, force: true }); if (!reuse) rmSync(out, { recursive: true, force: true }); }
+} finally { await browser.close(); mock.closeAllConnections?.(); mock.close(); app.close(); appIncomplete.close(); rmSync(outIncomplete, { recursive: true, force: true }); rmSync(EXPORT_HOME, { recursive: true, force: true }); if (!reuse) rmSync(out, { recursive: true, force: true }); }
 console.log(`\n${passed} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

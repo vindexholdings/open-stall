@@ -2,7 +2,7 @@
 // Constructed-parent regression for the e2e-ux-detail harness's subprocess environment. Uses ONLY synthetic sentinel values; reads no real environment values.
 // Proves env hygiene (allowlist + disposable HOME), not OS-level isolation.
 import { readFileSync, existsSync } from 'node:fs';
-import { ALLOWED_PARENT_VARS, browserEnv, buildCleanEnv, exportEnv, makeTempHome } from './ux-detail-env.mjs';
+import { ALLOWED_PARENT_VARS, browserEnv, buildCleanEnv, exportEnv, makeTempHome, mapsExportEnv } from './ux-detail-env.mjs';
 
 let failed = 0;
 const check = (ok, name) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) failed++; };
@@ -40,6 +40,28 @@ const src = readFileSync(new URL('./e2e-ux-detail.mjs', import.meta.url), 'utf8'
 check(/execFileSync\('npx'[\s\S]{0,200}env: exportEnv\(process\.env, HOME_DIR/.test(src), 'harness: the Expo export call site passes exportEnv(...)');
 check(/chromium\.launch\([\s\S]{0,300}env: browserEnv\(process\.env, HOME_DIR\)/.test(src), 'harness: the chromium.launch call site passes browserEnv(...)');
 check(!/\.\.\.process\.env/.test(src) && !/spawnSync/.test(src) && !/process\.env\.HOME/.test(src), 'harness: no inherited-env spread, no discovery spawn, no caller-HOME read');
+
+// ---- OS-BETA-MAP-LAYERS-01: the two web exports of scripts/e2e-maps.mjs (constructed parent only; synthetic sentinels)
+{
+  const mp = { ...parent, EXPO_PUBLIC_MAP_SATELLITE_URL: 'https://sentinel-imagery.example/{z}/{x}/{y}.jpg', EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: 'sentinel credit', EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM: '3', EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER: '0', EXPO_PUBLIC_MAP_TILE_URL: 'https://sentinel-tiles.example/{z}/{x}/{y}.png' };
+  const snap = JSON.stringify(mp);
+  const mh = makeTempHome();
+  const complete = mapsExportEnv(mp, mh, 54813, 'mock-anon', 'complete');
+  const incomplete = mapsExportEnv(mp, mh, 54813, 'mock-anon', 'incomplete');
+  for (const [label, env] of [['maps export (complete)', complete], ['maps export (incomplete)', incomplete]]) {
+    check(Object.entries(env).every(([k, v]) => !/sentinel|synthetic/.test(String(v)) || false), `${label}: no parent secret/service/provider/HOME/proxy or parent public map value survives`);
+    check(env.HOME === mh && env.HOME !== mp.HOME && env.PATH === mp.PATH && Object.keys(env).every((k) => ALLOWED_PARENT_VARS.includes(k) || ['HOME', 'TMPDIR'].includes(k) || k.startsWith('EXPO_')), `${label}: disposable HOME and only allowlisted or explicit mock names`);
+    check(env.EXPO_PUBLIC_MAP_TILE_URL === 'http://127.0.0.1:54813/tiles/{z}/{x}/{y}.png' && env.EXPO_PUBLIC_MAP_SATELLITE_URL === 'http://127.0.0.1:54813/sat/{z}/{x}/{y}.png' && env.EXPO_NO_DOTENV === '1', `${label}: tile and satellite sources are the local mock, set by the harness`);
+  }
+  check(complete.EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION === 'QA mock satellite imagery' && complete.EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM === '18' && complete.EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER === '1', 'maps export (complete): satellite attribution, zoom and placeholder are the fixed QA values (the parent zoom 3 / placeholder 0 do not leak)');
+  check(incomplete.EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION === '' && incomplete.EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM === undefined && incomplete.EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER === undefined, 'maps export (incomplete): URL without attribution, and the parent zoom/placeholder values do not leak in');
+  let threw = false; try { mapsExportEnv(mp, mh, 1, 'k', 'other'); } catch { threw = true; }
+  check(threw && JSON.stringify(mp) === snap, 'maps export: an unknown variant is refused and the parent object is unchanged');
+  const ms = readFileSync(new URL('./e2e-maps.mjs', import.meta.url), 'utf8');
+  const calls = [...ms.matchAll(/execFileSync\('npx'[\s\S]*?\}\);/g)].map((x) => x[0]);
+  check(calls.length === 2 && calls.every((c) => /env: mapsExportEnv\(process\.env, EXPORT_HOME,/.test(c)) && calls.some((c) => /'complete'/.test(c)) && calls.some((c) => /'incomplete'/.test(c)), 'maps harness: BOTH Expo export call sites pass mapsExportEnv(...) (complete and incomplete)');
+  check(!/\.\.\.process\.env/.test(ms), 'maps harness: no inherited-env spread anywhere');
+}
 
 console.log(failed ? `\n${failed} FAILED` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);
