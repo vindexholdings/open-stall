@@ -1,3 +1,5 @@
+import { layerList, resolveLayers } from './layers';
+
 export type TileConfig = {
   urlTemplate: string;
   attribution: string;
@@ -12,15 +14,20 @@ export type TileConfig = {
  * only (https://operations.osmfoundation.org/policies/tiles/). Set EXPO_PUBLIC_MAP_TILE_URL
  * (and attribution) to an approved provider before any production release.
  */
-export const tileConfig: TileConfig = {
-  urlTemplate:
-    process.env.EXPO_PUBLIC_MAP_TILE_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  attribution:
-    process.env.EXPO_PUBLIC_MAP_ATTRIBUTION ??
-    '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  maxZoom: 19,
-  placeholder: process.env.EXPO_PUBLIC_MAP_TILE_PLACEHOLDER === '1',
-};
+// Literal `process.env.EXPO_PUBLIC_*` accesses only: Expo inlines exactly these at bundle time.
+export const resolvedLayers = resolveLayers({
+  streetUrl: process.env.EXPO_PUBLIC_MAP_TILE_URL,
+  streetAttribution: process.env.EXPO_PUBLIC_MAP_ATTRIBUTION,
+  streetPlaceholder: process.env.EXPO_PUBLIC_MAP_TILE_PLACEHOLDER,
+  satelliteUrl: process.env.EXPO_PUBLIC_MAP_SATELLITE_URL,
+  satelliteAttribution: process.env.EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION,
+  satelliteMaxZoom: process.env.EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM,
+  satellitePlaceholder: process.env.EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER,
+});
+/** Street/Satellite offered by this build; a single entry (street) means no layer control is shown. */
+export const mapLayers = layerList(resolvedLayers);
+/** The street layer, which is the default and the only layer of a build without a configured satellite source. */
+export const tileConfig: TileConfig = resolvedLayers.street;
 
 /** Where the native map page loads Leaflet from. */
 export type LeafletAssets = { cssUrl: string; jsUrl: string; integrity: { css: string; js: string } | null };

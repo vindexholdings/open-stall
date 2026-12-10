@@ -1,4 +1,5 @@
 import type { LeafletAssets, TileConfig } from './config';
+import { safeAttributionHtml, type MapLayer, type MapLayerId } from './layers';
 import { TILE_TIMEOUT_MS } from './tileStatus';
 import type { MapViewProps } from './types';
 
@@ -22,9 +23,14 @@ export function buildLeafletHtml(
   zoom: number,
   colors: { marker: string; selected: string; unverified: string; user: string },
   assets: LeafletAssets,
+  /** Optional second layer and which layer (and switch counter `seq`) the page starts on; omitted means the street layer only, as before. */
+  extra?: { satellite?: MapLayer | null; layer?: MapLayerId; seq?: number },
 ): string {
+  const street = { id: 'street', urlTemplate: tiles.urlTemplate, attribution: safeAttributionHtml(tiles.attribution), maxZoom: tiles.maxZoom };
+  const layers = [street, ...(extra?.satellite ? [{ id: 'satellite', urlTemplate: extra.satellite.urlTemplate, attribution: safeAttributionHtml(extra.satellite.attribution), maxZoom: extra.satellite.maxZoom }] : [])];
+  const start = layers.some((l) => l.id === extra?.layer) ? extra?.layer : 'street';
   const attr = (u: string, sri?: string) => (sri ? ` integrity="${sri}" crossorigin="anonymous"` : '');
-  const data = safeJson({ ...props, tiles, zoom, colors, stallMs: TILE_TIMEOUT_MS });
+  const data = safeJson({ ...props, layers, layer: start, seq: extra?.seq ?? 0, zoom, colors, stallMs: TILE_TIMEOUT_MS });
   return `<!doctype html>
 <html><head>
 <meta charset="utf-8">
@@ -39,7 +45,7 @@ export function buildLeafletHtml(
   function post(msg) { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
   if (typeof L === 'undefined') { post({ type: 'library-error' }); return; }
   var map = L.map('map').setView([d.center.latitude, d.center.longitude], d.zoom);
-  var layer = L.tileLayer(d.tiles.urlTemplate, { attribution: d.tiles.attribution, maxZoom: d.tiles.maxZoom });
+  var seq = d.seq, gen = 0, activeId = null, layer = null;
   // Status describes the tiles of the CURRENT viewport and zoom, measured after every tile event and move (never lifetime totals),
   // so earlier or cached tiles cannot hide a failure now on screen and a failure ends with its view.
   var mapEl = document.getElementById('map');
@@ -71,21 +77,37 @@ export function buildLeafletHtml(
       pending = null;
       clearTimeout(recheck);
       var m = measure();
-      var msg = { type: 'tiles', loaded: m.loaded, errored: m.errored, offline: navigator.onLine === false };
+      var msg = { type: 'tiles', layer: activeId, seq: seq, loaded: m.loaded, errored: m.errored, offline: navigator.onLine === false };
       var key = JSON.stringify(msg);
       if (key !== last) { last = key; post(msg); }
       if (m.next !== null) recheck = setTimeout(report, m.next + 20);
     }, 150);
   }
-  layer.on('tileloadstart', function (e) { zoomOf.set(e.tile, e.coords.z); startedAt.set(e.tile, Date.now()); failed.delete(e.tile); report(); });
-  layer.on('tileload', function (e) { zoomOf.set(e.tile, e.coords.z); failed.delete(e.tile); report(); });
-  layer.on('tileerror', function (e) { zoomOf.set(e.tile, e.coords.z); failed.add(e.tile); report(); });
-  layer.addTo(map);
+  // One tile layer is active at a time. Switching removes the old layer and its listeners, restarts reporting from nothing, and ignores any
+  // late event from the previous layer (gen), so an old layer cannot hide a failing new one and an old failure cannot poison a good one.
+  function activate(id, newSeq) {
+    var def = null;
+    for (var i = 0; i < d.layers.length; i++) if (d.layers[i].id === id) def = d.layers[i];
+    if (!def) return;
+    var mine = ++gen;
+    seq = newSeq; activeId = def.id; last = '';
+    clearTimeout(recheck); if (pending) { clearTimeout(pending); pending = null; }
+    if (layer) { layer.off(); map.removeLayer(layer); }
+    map.setMaxZoom(def.maxZoom);
+    var next = L.tileLayer(def.urlTemplate, { attribution: def.attribution, maxZoom: def.maxZoom });
+    layer = next;
+    next.on('tileloadstart', function (e) { if (mine !== gen) return; zoomOf.set(e.tile, e.coords.z); startedAt.set(e.tile, Date.now()); failed.delete(e.tile); report(); });
+    next.on('tileload', function (e) { if (mine !== gen) return; zoomOf.set(e.tile, e.coords.z); failed.delete(e.tile); report(); });
+    next.on('tileerror', function (e) { if (mine !== gen) return; zoomOf.set(e.tile, e.coords.z); failed.add(e.tile); report(); });
+    next.addTo(map);
+    report();
+  }
+  window.__setLayer = function (id, newSeq) { activate(id, newSeq); };
+  activate(d.layer, d.seq);
   map.on('moveend zoomend', report);
   window.addEventListener('online', report);
   window.addEventListener('offline', report);
   window.addEventListener('resize', function () { map.invalidateSize(); });
-  report();
   d.markers.forEach(function (m) {
     var c = m.selected ? d.colors.selected : (m.variant === 'unverified' ? d.colors.unverified : d.colors.marker);
     var marker = L.circleMarker([m.coordinates.latitude, m.coordinates.longitude],
@@ -125,7 +147,7 @@ export function parseSelectMessage(raw: string): string | null {
 
 export type MapMessage =
   | { type: 'select'; id: string }
-  | { type: 'tiles'; loaded: number; errored: number; offline: boolean }
+  | { type: 'tiles'; layer: MapLayerId; seq: number; loaded: number; errored: number; offline: boolean }
   | { type: 'library-error' };
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100000 ? v : 0);
@@ -137,7 +159,11 @@ export function parseMapMessage(raw: string): MapMessage | null {
     const msg = JSON.parse(raw) as Record<string, unknown> | null;
     if (typeof msg !== 'object' || msg === null) return null;
     if (msg.type === 'select' && typeof msg.id === 'string') return { type: 'select', id: msg.id };
-    if (msg.type === 'tiles') return { type: 'tiles', loaded: count(msg.loaded), errored: count(msg.errored), offline: msg.offline === true };
+    if (msg.type === 'tiles') {
+      // A tiles report must say which layer and switch it measured, so the app can drop one that belongs to a layer no longer shown.
+      if (msg.layer !== 'street' && msg.layer !== 'satellite') return null;
+      return { type: 'tiles', layer: msg.layer, seq: count(msg.seq), loaded: count(msg.loaded), errored: count(msg.errored), offline: msg.offline === true };
+    }
     if (msg.type === 'library-error') return { type: 'library-error' };
   } catch {
     // ignore malformed messages

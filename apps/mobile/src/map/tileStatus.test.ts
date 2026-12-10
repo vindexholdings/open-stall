@@ -108,3 +108,20 @@ describe('summarizeTiles (current viewport, per-tile time limit)', () => {
   });
   it('an empty viewport is nothing, not fine', () => expect(summarizeTiles([], 14, 0, T)).toEqual({ loaded: 0, errored: 0, pending: 0, nextCheckMs: null }));
 });
+
+describe('layer switching', () => {
+  it('forgets the previous layer’s tiles and starts loading, whatever it had loaded or failed', () => {
+    const loaded = run([{ type: 'view', loaded: 5, errored: 0 }], initialFacts(false));
+    expect(tileStatusOf(loaded)).toBe('ready');
+    const next = applyTileEvent(loaded, { type: 'layer', placeholder: false });
+    expect(tileStatusOf(next)).toBe('loading');
+    const failed = run([{ type: 'view', loaded: 0, errored: 4 }], initialFacts(false));
+    expect(tileStatusOf(failed)).toBe('tile-error');
+    expect(tileStatusOf(applyTileEvent(failed, { type: 'layer', placeholder: false }))).toBe('loading');
+  });
+  it('takes the placeholder property of the NEW layer, and keeps offline (a device fact) and a library failure', () => {
+    const f = applyTileEvent({ ...initialFacts(false, true), loaded: 3 }, { type: 'layer', placeholder: true });
+    expect(f).toMatchObject({ placeholder: true, offline: true, loaded: 0, errored: 0 });
+    expect(applyTileEvent({ ...initialFacts(false), libraryFailed: true }, { type: 'layer', placeholder: false }).libraryFailed).toBe(true);
+  });
+});

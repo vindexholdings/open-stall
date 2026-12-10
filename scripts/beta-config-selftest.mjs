@@ -37,6 +37,7 @@ check(run(withOver({ EXPO_PUBLIC_SUPABASE_URL: 'https://custom.synthetic.example
 check(rules(run({ ...GOOD, EXPO_PUBLIC_MAP_TILE_URL: 'https://tiles.synthetic.example/s/{z}/{x}/{y}.png?key=synthetic' }), 'warn').join() === 'TILE-QUERY' && run({ ...GOOD, EXPO_PUBLIC_MAP_TILE_URL: 'https://tiles.synthetic.example/s/{z}/{x}/{y}.png?key=synthetic' }).ok, 'a tile URL with a query string is a WARNING, not an error');
 
 // ---- negative: each bad input is rejected with its own rule (errors only the expected rule unless stated)
+const SAT_OK = { EXPO_PUBLIC_MAP_SATELLITE_URL: 'https://imagery.synthetic.example/{z}/{x}/{y}.jpg', EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: 'Imagery © <a href="https://imagery.synthetic.example/terms">Synthetic Imagery</a>' };
 const NEG = [
   ['backend URL missing', withOver({ EXPO_PUBLIC_SUPABASE_URL: undefined }), ['URL-MISSING']],
   ['backend URL not https', withOver({ EXPO_PUBLIC_SUPABASE_URL: `http://${REF}.supabase.co` }), ['URL-NOT-HTTPS']],
@@ -83,6 +84,18 @@ const NEG = [
   ['attribution is the QA mock text', withOver({ EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles' }), ['ATTR-MOCK']],
   ['rewards progress live', withOver({ EXPO_PUBLIC_REWARDS_PROGRESS: 'live' }), ['REWARDS-ON']],
   ['feedback on without approval', withOver({ EXPO_PUBLIC_FEEDBACK: '1' }), ['FEEDBACK-ON']],
+  ['satellite placeholder switch on', withOver({ EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER: '1' }), ['QA-PLACEHOLDER-SATELLITE']],
+  ['satellite URL without its own attribution', withOver({ EXPO_PUBLIC_MAP_SATELLITE_URL: SAT_OK['EXPO_PUBLIC_MAP_SATELLITE_URL'] }), ['SAT-ATTR-MISSING']],
+  ['satellite attribution is only markup', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: '<a href="https://x.example"></a>' }), ['SAT-ATTR-MISSING']],
+  ['satellite attribution is the QA mock text', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: 'QA mock satellite imagery' }), ['SAT-ATTR-MOCK']],
+  ['satellite URL not https', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_URL: 'http://imagery.synthetic.example/{z}/{x}/{y}.jpg' }), ['SAT-NOT-HTTPS']],
+  ['satellite URL lacks placeholders', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_URL: 'https://imagery.synthetic.example/sat.jpg' }), ['SAT-TEMPLATE']],
+  ['satellite URL has credentials', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_URL: 'https://u:p@imagery.synthetic.example/{z}/{x}/{y}.jpg' }), ['SAT-CREDENTIALS']],
+  ['satellite URL is the mock server', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_URL: 'http://127.0.0.1:54800/sat/{z}/{x}/{y}.png' }), ['SAT-LOCAL', 'SAT-NOT-HTTPS']],
+  ['satellite URL is the OSM street server', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_URL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' }), ['SAT-IS-STREET']],
+  ['satellite URL is not a URL', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_URL: 'not a url' }), ['SAT-INVALID']],
+  ['satellite max zoom is not a whole number', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM: '16.5' }), ['SAT-MAXZOOM']],
+  ['satellite max zoom out of range', withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM: '40' }), ['SAT-MAXZOOM']],
 ];
 for (const [name, env, expected] of NEG) {
   const r = run(env);
@@ -92,6 +105,11 @@ for (const [name, env, expected] of NEG) {
 check(run(withOver({ EXPO_PUBLIC_FEEDBACK: '1' }), { ...OPTS, allowFeedback: true }).ok, 'feedback on is accepted only with the explicit approval option');
 check(rules(run(withOver({ EXPO_PUBLIC_GOOGLE_SIGN_IN: '1', EXPO_PUBLIC_APPLE_SIGN_IN: '1' })), 'warn').join() === 'PROVIDER-ON,PROVIDER-ON' && run(withOver({ EXPO_PUBLIC_GOOGLE_SIGN_IN: '1' })).ok, 'a provider sign-in flag is a warning, not an error');
 check(rules(run(withOver({ EXPO_PUBLIC_SOMETHING_NEW: 'x' })), 'warn').join() === 'PUBLIC-UNKNOWN', 'an unrecognised public variable is a warning');
+check(run(withOver(SAT_OK)).ok && rules(run(withOver(SAT_OK))).length === 0, 'a complete satellite configuration (https, template, own attribution) is accepted with no finding');
+check(run(withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM: '17' })).ok, 'a valid satellite max zoom is accepted');
+check(run(GOOD).ok && !rules(run(GOOD)).some((r) => r.startsWith('SAT-')), 'no satellite configuration at all is fine (the layer is optional)');
+check(rules(run(withOver({ EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: 'Orphan credit' })), 'warn').join() === 'SAT-ORPHAN' && run(withOver({ EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: 'Orphan credit' })).ok, 'satellite attribution without a URL is a warning (no layer would be offered)');
+check(rules(run(withOver({ ...SAT_OK, EXPO_PUBLIC_MAP_SATELLITE_URL: SAT_OK.EXPO_PUBLIC_MAP_SATELLITE_URL + '?key=synthetic' })), 'warn').join() === 'SAT-QUERY', 'a satellite URL with a query string is a warning, as for the street URL');
 check(run(withOver({ EXPO_PUBLIC_QA_MOCK: '0', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '0' })).ok, 'explicit zero values for the QA switches are accepted');
 check(run(withOver({ NOT_PUBLIC_ANYTHING: 'sentinel-private' })).ok, 'variables without the public prefix are ignored by the rules');
 
@@ -103,7 +121,7 @@ check(['', 'abc', 'sb_publishable_', `${SECRET_FORM}syntheticSyntheticSynthetic0
 const qa = buildQaEnv({ PATH: '/usr/bin' }, 'http://192.168.0.5:54800');
 check(buildQaEnv({ EXPO_PUBLIC_FEEDBACK: '1' }, 'http://192.168.0.5:54800').EXPO_PUBLIC_FEEDBACK === '0', 'the QA launcher environment forces app feedback OFF even when the parent sets it to 1');
 const qaRes = run(qa);
-check(!qaRes.ok && ['URL-LOCAL', 'KEY-MOCK', 'QA-MOCK', 'QA-PLACEHOLDER-TILES', 'QA-LEAFLET-BASE', 'ATTR-MOCK'].every((r) => rules(qaRes, 'error').includes(r)), 'the real QA launcher environment is rejected on every QA marker', JSON.stringify(rules(qaRes, 'error')));
+check(!qaRes.ok && ['URL-LOCAL', 'KEY-MOCK', 'QA-MOCK', 'QA-PLACEHOLDER-TILES', 'QA-LEAFLET-BASE', 'ATTR-MOCK', 'QA-PLACEHOLDER-SATELLITE', 'SAT-LOCAL', 'SAT-NOT-HTTPS', 'SAT-ATTR-MOCK'].every((r) => rules(qaRes, 'error').includes(r)), 'the real QA launcher environment is rejected on every QA marker', JSON.stringify(rules(qaRes, 'error')));
 
 // ---- findings never contain values
 const SENT = { EXPO_PUBLIC_SUPABASE_ANON_KEY: `${SECRET_FORM}SENTINELVALUEABC123`, EXPO_PUBLIC_SUPABASE_URL: 'https://user:SENTINELPW@sentinelhost.example/?q=SENTINELQ', EXPO_PUBLIC_MAP_TILE_URL: 'https://u:SENTINELTILEPW@tiles.example/{z}/{x}/{y}.png', [`${SR_VAR}_X`]: 'SENTINELROLE' };

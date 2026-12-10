@@ -60,6 +60,8 @@ try {
   // tiles and Leaflet (no third-party host needed for the map)
   const tile = Buffer.from(await (await fetch(`${U}/tiles/14/3000/6000.png`)).arrayBuffer());
   check(tile.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), 'tiles are valid PNG images');
+  const satTile = Buffer.from(await (await fetch(`${U}/sat/14/3000/6000.png`)).arrayBuffer());
+  check(satTile.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) && !satTile.equals(tile), 'the QA satellite tiles are valid PNG images, visibly different from the street placeholder');
   const js = await fetch(`${U}/leaflet/leaflet.js`);
   check(js.status === 200 && (await js.text()).includes('Leaflet 1.9.4'), 'Leaflet JS is served locally');
   check((await fetch(`${U}/leaflet/leaflet.css`)).status === 200, 'Leaflet CSS is served locally');
@@ -201,6 +203,10 @@ try {
       // The parent environment here is CONSTRUCTED (never the real shell): both provider flags set to 1, plus other public values.
       const parent = { PATH: '/usr/bin', EXPO_PUBLIC_GOOGLE_SIGN_IN: '1', EXPO_PUBLIC_APPLE_SIGN_IN: '1', EXPO_PUBLIC_QA_MOCK: '0', EXPO_PUBLIC_FEEDBACK: '1', EXPO_PUBLIC_SUPABASE_URL: 'https://not-the-mock.example', EXPO_PUBLIC_SUPABASE_ANON_KEY: 'parent-key' };
       const child = buildQaEnv(parent, 'http://192.168.0.5:54800');
+      { // OS-BETA-MAP-LAYERS-01: a parent that points the satellite layer at an external source must not reach the QA build
+        const hostile = buildQaEnv({ ...parent, EXPO_PUBLIC_MAP_SATELLITE_URL: 'https://imagery.parent.example/{z}/{x}/{y}.jpg', EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: 'Parent credit', EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM: '3' }, 'http://192.168.0.5:54800');
+        check(hostile.EXPO_PUBLIC_MAP_SATELLITE_URL === 'http://192.168.0.5:54800/sat/{z}/{x}/{y}.png' && hostile.EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER === '1' && hostile.EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION === 'QA mock satellite imagery' && hostile.EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM === '18', 'launcher: an inherited satellite URL/attribution/zoom is replaced by the QA mock layer (same local origin, labelled placeholder)');
+      }
       check(child.EXPO_PUBLIC_GOOGLE_SIGN_IN !== '1' && child.EXPO_PUBLIC_APPLE_SIGN_IN !== '1' && child.EXPO_PUBLIC_GOOGLE_SIGN_IN === '0' && child.EXPO_PUBLIC_APPLE_SIGN_IN === '0', 'launcher: an inherited Google/Apple sign-in flag of 1 is forced OFF in the QA build env', JSON.stringify([child.EXPO_PUBLIC_GOOGLE_SIGN_IN, child.EXPO_PUBLIC_APPLE_SIGN_IN]));
       check(child.EXPO_PUBLIC_FEEDBACK === '0' && parent.EXPO_PUBLIC_FEEDBACK === '1', 'launcher: an inherited EXPO_PUBLIC_FEEDBACK of 1 is forced OFF in the QA build env (the QA mock has no feedback functions) and the parent object is unchanged', String(child.EXPO_PUBLIC_FEEDBACK));
       check(/buildQaEnv\(process\.env, U\)/.test(readFileSync(new URL('./qa-kit-browser-check.mjs', import.meta.url), 'utf8')) && !/EXPO_PUBLIC_FEEDBACK/.test(readFileSync(new URL('./qa-app.mjs', import.meta.url), 'utf8')), 'launcher: the QA browser-check helper also builds its env with buildQaEnv, and qa-app has no feedback override of its own');

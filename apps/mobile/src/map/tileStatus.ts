@@ -60,7 +60,9 @@ export type TileEvent =
   | { type: 'stalled' }
   | { type: 'online' }
   | { type: 'offline' }
-  | { type: 'library-failed' };
+  | { type: 'library-failed' }
+  /** A different map layer was selected: the facts of the previous layer are discarded (offline is a property of the device, so it stays). */
+  | { type: 'layer'; placeholder: boolean };
 
 /** The one place facts change, shared by web and native. A fresh 'view' measurement replaces the counts, so nothing latches. */
 export function applyTileEvent(f: TileFacts, e: TileEvent): TileFacts {
@@ -75,6 +77,8 @@ export function applyTileEvent(f: TileFacts, e: TileEvent): TileFacts {
       return { ...f, offline: true };
     case 'library-failed':
       return { ...f, libraryFailed: true };
+    case 'layer':
+      return { ...initialFacts(e.placeholder, f.offline), libraryFailed: f.libraryFailed };
   }
 }
 
@@ -96,7 +100,7 @@ export function statusCopy(status: MapTileStatus): StatusCopy | null {
     case 'loading':
       return { title: 'Loading the map…', detail: 'The restroom pins appear first; the map pictures follow.', retry: false, list: false };
     case 'placeholder':
-      return { title: 'QA placeholder map', detail: 'Flat grey squares stand in for map pictures in this test build, and the places shown are test data.', retry: false, list: false };
+      return { title: 'QA placeholder map', detail: 'Flat squares stand in for map pictures in this test build (they are not street or satellite imagery), and the places shown are test data.', retry: false, list: false };
     case 'partial':
       return { title: 'Some map pictures are missing.', detail: 'The restroom pins are still shown. Try again, or use the results list.', retry: true, list: true };
     case 'tile-error':

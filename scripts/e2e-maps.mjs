@@ -39,7 +39,9 @@ const ROWS = [
 ];
 let mode = 'ok'; // ok | error | empty | network
 let tiles = 'ok'; // ok | fail | half (odd x columns fail) | hang (never answers) | halfhang (odd x columns never answer) | slow : what the mock tile server does
+let sat = 'ok'; // ok | fail | hang : what the mock SATELLITE tile server does (a separate source from /tiles/)
 const tileHits = [];
+const satHits = [];
 const requests = [];
 
 // A flat 256x256 PNG built with zlib only (the same idea as scripts/qa-mock-server.mjs).
@@ -48,6 +50,7 @@ const crc32 = (b) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ 
 const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]); };
 const flatPng = (w, h, rgb) => { const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2; const raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = rgb[0]; raw[o + 1] = rgb[1]; raw[o + 2] = rgb[2]; } return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]); };
 const TILE = flatPng(256, 256, [221, 224, 229]);
+const SAT_TILE = flatPng(256, 256, [196, 214, 188]);
 const mock = createServer(async (req, res) => {
   const u = new URL(req.url, `http://127.0.0.1:${MOCK_PORT}`);
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -72,6 +75,12 @@ const mock = createServer(async (req, res) => {
     if (tiles === 'slow') await new Promise((r) => setTimeout(r, 3000));
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', ...cors }); return res.end(TILE);
   }
+  if (/^\/sat\/\d+\/\d+\/\d+\.png$/.test(u.pathname)) {
+    satHits.push(u.pathname);
+    if (sat === 'hang') return; // never answers
+    if (sat === 'fail') { res.writeHead(500, cors); return res.end(); }
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', ...cors }); return res.end(SAT_TILE);
+  }
   return json(404, { msg: 'not mocked' });
 });
 await new Promise((r) => mock.listen(MOCK_PORT, '127.0.0.1', r));
@@ -83,9 +92,17 @@ const out = reuse && existsSync(join(reuse, 'index.html')) ? reuse : reuse ?? mk
 if (!existsSync(join(out, 'index.html'))) {
   execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1' },
+    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1',
+      EXPO_PUBLIC_MAP_SATELLITE_URL: `http://127.0.0.1:${MOCK_PORT}/sat/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: 'QA mock satellite imagery', EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER: '1', EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM: '18' },
   });
 }
+// A second export whose satellite source is configured INCOMPLETELY (a URL with no attribution of its own): the app must offer no layer control and never request it.
+const outIncomplete = mkdtempSync(join(tmpdir(), 'open-stall-maps-incomplete-'));
+execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', outIncomplete], {
+  cwd: join(root, 'apps/mobile'), stdio: 'inherit',
+  env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1',
+    EXPO_PUBLIC_MAP_SATELLITE_URL: `http://127.0.0.1:${MOCK_PORT}/sat/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: '' },
+});
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.ttf': 'font/ttf' };
 const app = createServer((req, res) => {
   const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -95,6 +112,14 @@ const app = createServer((req, res) => {
 });
 await new Promise((r) => app.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${app.address().port}`;
+const appIncomplete = createServer((req, res) => {
+  const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  let f = join(outIncomplete, p);
+  if (!f.startsWith(outIncomplete) || !existsSync(f) || statSync(f).isDirectory()) f = join(outIncomplete, 'index.html');
+  res.writeHead(200, { 'content-type': types[extname(f)] ?? 'application/octet-stream' }); res.end(readFileSync(f));
+});
+await new Promise((r) => appIncomplete.listen(0, '127.0.0.1', r));
+const baseIncomplete = `http://127.0.0.1:${appIncomplete.address().port}`;
 mkdirSync(SHOTS, { recursive: true });
 
 // ---------------------------------------------------------------- harness
@@ -431,7 +456,179 @@ try {
     check(!!tb && !tov, '200% text: the map failure notice and its buttons stay usable', JSON.stringify({ tb, tov }));
     await t.ctx.close(); tiles = 'ok';
   }
+  // ---------------------------------------------------------------- OS-BETA-MAP-LAYERS-01 (BR-4): optional Street / Satellite layers
+  const layerState = (page) => page.evaluate((sel) => {
+    const r = document.querySelector(sel);
+    const wrap = r?.parentElement;
+    const ok = [...(r?.querySelectorAll('img.leaflet-tile') ?? [])].filter((i) => i.complete && i.naturalWidth > 0).map((i) => new URL(i.src).pathname);
+    const all = [...(r?.querySelectorAll('img.leaflet-tile') ?? [])].map((i) => new URL(i.src).pathname);
+    const attr = r?.querySelector('.leaflet-control-attribution');
+    const ab = attr?.getBoundingClientRect();
+    const pressed = (n) => document.querySelector(`[data-map-layer-option="${n}"]`)?.getAttribute('aria-pressed') ?? null;
+    return {
+      layer: wrap?.getAttribute('data-map-layer') ?? null, status: wrap?.getAttribute('data-map-status') ?? null,
+      satLoaded: ok.filter((x) => x.startsWith('/sat/')).length, streetLoaded: ok.filter((x) => x.startsWith('/tiles/')).length,
+      satPresent: all.filter((x) => x.startsWith('/sat/')).length, streetPresent: all.filter((x) => x.startsWith('/tiles/')).length,
+      zooms: [...new Set(ok.map((x) => x.split('/')[2]))], attribution: attr?.textContent ?? '', attrVisible: !!ab && ab.width > 0 && ab.height > 0 && ab.right <= window.innerWidth + 1 && ab.left >= -1,
+      street: pressed('street'), satellite: pressed('satellite'), sentinel: r?.dataset.sentinel ?? null, overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+      pin: (() => { const p = r?.querySelector('path.leaflet-interactive')?.getBoundingClientRect(); return p ? [Math.round(p.left), Math.round(p.top)] : null; })(),
+    };
+  }, REGION);
+  const layerBtn = (page, name) => page.getByRole('button', { name, exact: true });
+  const waitLayer = async (page, layer, status, maxMs = 8000) => { const t0 = Date.now(); let st; while (Date.now() - t0 < maxMs) { st = await layerState(page); if (st.layer === layer && st.status === status) return st; await page.waitForTimeout(100); } return st; };
+  const zoomClick = async (page, dir) => { await page.locator(`.leaflet-control-zoom-${dir}`).click(); await page.waitForTimeout(700); };
+  const hitsBefore = () => ({ s: satHits.length, t: tileHits.length });
+
+  { // no dead toggle: a satellite source configured without its OWN attribution is not offered, and is never requested
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    const before = hitsBefore();
+    await page.goto(`${baseIncomplete}/`); await button(page, 'Find Nearest Restroom').click(); await text(page, 'Cody Library Restroom'); await showMap(page); await mapStatus(page, 'placeholder');
+    check(await page.getByRole('group', { name: 'Map layer' }).count() === 0 && await layerBtn(page, 'Satellite').count() === 0 && await layerBtn(page, 'Street').count() === 0, 'incomplete satellite configuration (no attribution): no layer control is shown');
+    const st = await layerState(page);
+    check(st.layer === 'street' && st.streetLoaded > 0 && satHits.length === before.s, 'incomplete satellite configuration: the map stays street-only and nothing requests the satellite source', JSON.stringify({ st, sat: satHits.length - before.s }));
+    await ctx.close();
+  }
+
+  { // the control, the labelled imagery and the attribution on a phone
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    const before = hitsBefore();
+    await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
+    check(await page.getByRole('group', { name: 'Map layer' }).count() === 1, 'layers: a labelled "Map layer" group is offered when a complete satellite source exists');
+    const bs = await layerBtn(page, 'Street').boundingBox(); const bt = await layerBtn(page, 'Satellite').boundingBox();
+    check(!!bs && !!bt && bs.height >= 44 && bt.height >= 44 && bs.width >= 44 && bt.width >= 44, 'layers: both buttons have 44px hit areas', JSON.stringify({ bs, bt }));
+    let st = await layerState(page);
+    check(st.layer === 'street' && st.street === 'true' && st.satellite === 'false' && st.streetLoaded > 0, 'layers: Street is the default and is marked selected', JSON.stringify(st));
+    check(satHits.length === before.s, 'layers: the satellite source is not requested until Satellite is chosen');
+    check(st.attribution.includes('QA mock tiles') && !st.attribution.includes('satellite') && st.attrVisible, 'layers: Street shows ITS attribution, visibly', st.attribution);
+    await page.screenshot({ path: join(SHOTS, '390-map-layer-street.png') });
+    // keep a sentinel on the Leaflet container: a rebuild would drop it, so it proves the same map (view, markers, selection) stayed
+    await page.evaluate((sel) => { document.querySelector(sel).dataset.sentinel = 'same-map'; }, REGION);
+    await zoomClick(page, 'in'); await zoomClick(page, 'in');
+    const pin0 = (await layerState(page)).pin;
+    await layerBtn(page, 'Satellite').click();
+    st = await waitLayer(page, 'satellite', 'placeholder');
+    check(st.layer === 'satellite' && st.status === 'placeholder' && st.satLoaded > 0 && st.streetPresent === 0 && st.satellite === 'true' && st.street === 'false', 'layers: choosing Satellite shows the satellite tiles only, marks it selected, and calls the QA tiles a placeholder', JSON.stringify(st));
+    check(st.attribution.includes('QA mock satellite imagery') && !st.attribution.includes('QA mock tiles') && st.attrVisible, 'layers: the visible attribution now matches the ACTIVE (satellite) layer', st.attribution);
+    check(st.sentinel === 'same-map' && JSON.stringify(st.pin) === JSON.stringify(pin0) && (await mapInfo(page)).pins >= 4, 'layers: the same map is kept on a switch (view, zoom and the restroom pins unchanged)', JSON.stringify({ pin0, pin: st.pin, s: st.sentinel }));
+    check(await text(page, 'QA placeholder map'), 'layers: the satellite QA tiles are labelled as a placeholder, not presented as real imagery');
+    await page.screenshot({ path: join(SHOTS, '390-map-layer-satellite.png') });
+    await layerBtn(page, 'Street').click();
+    st = await waitLayer(page, 'street', 'placeholder');
+    check(st.streetLoaded > 0 && st.satPresent === 0 && st.attribution.includes('QA mock tiles') && st.sentinel === 'same-map' && JSON.stringify(st.pin) === JSON.stringify(pin0), 'layers: switching back restores street, its attribution and the same view', JSON.stringify(st));
+    await ctx.close();
+  }
+
+  { // zoom: the selected layer's maximum is respected and the view is otherwise kept
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
+    for (let i = 0; i < 5; i++) await zoomClick(page, 'in'); // 14 -> 19 (street allows 19)
+    let st = await layerState(page);
+    check(st.zooms.join() === '19', 'zoom: street reaches 19', JSON.stringify(st.zooms));
+    await layerBtn(page, 'Satellite').click();
+    st = await waitLayer(page, 'satellite', 'placeholder');
+    check(st.zooms.join() === '18', 'zoom: Satellite supports 18, so the view comes down to 18 and no tile beyond it is requested', JSON.stringify(st.zooms));
+    check(satHits.every((h) => Number(h.split('/')[2]) <= 18), 'zoom: no satellite tile above its configured maximum was requested');
+    check(await page.locator('.leaflet-control-zoom-in.leaflet-disabled').count() === 1, 'zoom: the zoom-in control is disabled at the satellite maximum');
+    await layerBtn(page, 'Street').click();
+    st = await waitLayer(page, 'street', 'placeholder');
+    check(st.zooms.join() === '18', 'zoom: back on Street the view stays at 18 (not reset)', JSON.stringify(st.zooms));
+    await ctx.close();
+  }
+
+  { // keyboard operation, selection kept across List/Map, and the choice survives leaving the map
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
+    check(await tabTo(page, 'Satellite'), 'keyboard: Tab reaches the Satellite button');
+    await page.keyboard.press('Enter');
+    let st = await waitLayer(page, 'satellite', 'placeholder');
+    check(st.layer === 'satellite', 'keyboard: Enter on Satellite switches the layer', JSON.stringify(st));
+    check(await page.evaluate(() => document.activeElement?.getAttribute('data-map-layer-option')) === 'satellite', 'keyboard: focus stays on the button that was used');
+    await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Space');
+    st = await waitLayer(page, 'street', 'placeholder');
+    check(st.layer === 'street', 'keyboard: Space on Street switches back', JSON.stringify(st));
+    await layerBtn(page, 'Satellite').click(); await waitLayer(page, 'satellite', 'placeholder');
+    await page.getByRole('radio', { name: 'List' }).click(); await showMap(page);
+    st = await waitLayer(page, 'satellite', 'placeholder');
+    check(st.layer === 'satellite' && st.satellite === 'true', 'the chosen layer survives List/Map switching (not silently reset to street)', JSON.stringify(st));
+    await page.locator('path.leaflet-interactive').first().click({ force: true }).catch(() => {});
+    await urlSettled(page);
+    check(/\/location\//.test(page.url()), 'a pin on the satellite layer still opens its restroom');
+    await ctx.close();
+  }
+
+  for (const w of [390, 320]) { // narrow layouts, 200% text
+    const { ctx, page } = await newPage({ width: w, height: 800 });
+    await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
+    await layerBtn(page, 'Satellite').click(); await waitLayer(page, 'satellite', 'placeholder');
+    const st = await layerState(page);
+    const gb = await page.getByRole('group', { name: 'Map layer' }).boundingBox();
+    check(!st.overflowX && st.attrVisible && !!gb && gb.x >= 0 && gb.x + gb.width <= w + 1, `${w}: layer control and active attribution fit without sideways scrolling`, JSON.stringify({ st, gb }));
+    await scaleText(page, 2); await page.waitForTimeout(500);
+    const st2 = await layerState(page); const b2 = await layerBtn(page, 'Satellite').boundingBox();
+    check(!st2.overflowX && !!b2 && b2.x >= 0 && b2.x + b2.width <= w + 1, `${w}: at 200% text the controls still fit and nothing scrolls sideways`, JSON.stringify({ st2, b2 }));
+    if (w === 390) await page.screenshot({ path: join(SHOTS, '390-map-layer-text200.png') });
+    await ctx.close();
+  }
+
+  { // a failing, partial or hung new layer is never hidden by the old one, and recovery has no latch
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
+    check((await layerState(page)).streetLoaded > 0, 'failing layer: street has loaded tiles on screen first');
+    sat = 'fail';
+    await layerBtn(page, 'Satellite').click();
+    let st = await waitLayer(page, 'satellite', 'tile-error');
+    check(st.status === 'tile-error' && await text(page, 'The map pictures couldn’t load.'), 'failing layer: the loaded street tiles do NOT hide a failing satellite layer', JSON.stringify(st));
+    check(await button(page, 'Try again').count() === 1 && await button(page, 'Show results list').count() === 1 && (await mapInfo(page)).pins >= 4, 'failing layer: Try again and the list are offered and the pins stay');
+    await page.screenshot({ path: join(SHOTS, '390-map-layer-satellite-failure.png') });
+    sat = 'ok';
+    await button(page, 'Try again').click();
+    st = await waitLayer(page, 'satellite', 'placeholder');
+    check(st.layer === 'satellite' && st.satLoaded > 0, 'retry uses the SELECTED layer (satellite), not street, and recovers', JSON.stringify(st));
+    sat = 'fail';
+    await layerBtn(page, 'Street').click();
+    st = await waitLayer(page, 'street', 'placeholder');
+    check(st.layer === 'street' && st.status === 'placeholder' && await page.locator('[data-map-notice]').filter({ hasText: 'couldn’t load' }).count() === 0, 'an old satellite failure cannot poison the working street layer', JSON.stringify(st));
+    await ctx.close(); sat = 'ok';
+  }
+
+  { // hung new layer, switching during pending requests, and late timers of the old layer
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
+    sat = 'hang';
+    await layerBtn(page, 'Satellite').click();
+    let st = await waitLayer(page, 'satellite', 'tile-error', 14000);
+    check(st.status === 'tile-error' && await text(page, 'The map pictures couldn’t load.'), 'hung layer: tiles that never answer are reported as failed after the time limit', JSON.stringify(st));
+    await layerBtn(page, 'Street').click();
+    st = await waitLayer(page, 'street', 'placeholder');
+    check(st.status === 'placeholder', 'hung layer: switching back to street recovers honestly', JSON.stringify(st));
+    // switch to the hanging satellite and away again BEFORE its limit: the abandoned layer's timer must not later flag street
+    await layerBtn(page, 'Satellite').click(); await page.waitForTimeout(600);
+    await layerBtn(page, 'Street').click();
+    st = await waitLayer(page, 'street', 'placeholder');
+    await page.waitForTimeout(11500); // longer than the 10 s tile limit
+    st = await layerState(page);
+    check(st.layer === 'street' && st.status === 'placeholder' && await page.locator('[data-map-notice]').filter({ hasText: 'couldn’t load' }).count() === 0, 'a switch during pending requests: the abandoned layer’s late timeout cannot turn street into an error', JSON.stringify(st));
+    sat = 'ok';
+    await layerBtn(page, 'Satellite').click();
+    st = await waitLayer(page, 'satellite', 'placeholder');
+    check(st.satLoaded > 0, 'after the source recovers, choosing Satellite works again', JSON.stringify(st));
+    await ctx.close();
+  }
+
+  { // offline on the satellite layer still offers the list
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
+    await layerBtn(page, 'Satellite').click(); await waitLayer(page, 'satellite', 'placeholder');
+    sat = 'fail';
+    await ctx.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event('offline'))).catch(() => {});
+    await zoomClick(page, 'out');
+    check(await mapStatus(page, 'offline') === 'offline' && await text(page, 'You’re offline.'), 'offline on satellite: the map says so');
+    await button(page, 'Show results list').click();
+    check((await radioOn(page, 'List')) === 'true' && (await cardNames(page)).length === 4, 'offline on satellite: Show results list switches to the same 4 restrooms');
+    await ctx.setOffline(false); sat = 'ok';
+    await ctx.close();
+  }
   check(external.filter((u) => !/maps\.apple\.com|google\.com\/maps/.test(u)).length === 0, 'no request left the test machine except the maps links the app was asked to open', external.filter((u) => !/maps\.apple\.com|google\.com\/maps/.test(u)).slice(0, 3).join(' '));
-} finally { await browser.close(); mock.closeAllConnections?.(); mock.close(); app.close(); if (!reuse) rmSync(out, { recursive: true, force: true }); }
+} finally { await browser.close(); mock.closeAllConnections?.(); mock.close(); app.close(); appIncomplete.close(); rmSync(outIncomplete, { recursive: true, force: true }); if (!reuse) rmSync(out, { recursive: true, force: true }); }
 console.log(`\n${passed} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

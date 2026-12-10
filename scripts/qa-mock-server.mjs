@@ -65,6 +65,7 @@ function png(w, h, rgb) { // a flat-colour PNG, built with zlib only
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 const TILE = png(256, 256, [221, 224, 229]);
+const SAT_TILE = png(256, 256, [196, 214, 188]); // a different flat colour, so the QA satellite layer is visibly not the street placeholder
 
 // names: optional display names for the four fixtures (the visual packet uses realistic ones; the QA kit keeps its "QA ..." names)
 export function startQaMock({ port = 54800, host = '0.0.0.0', names = null } = {}) {
@@ -93,6 +94,8 @@ export function startQaMock({ port = 54800, host = '0.0.0.0', names = null } = {
       return json(200, mode);
     }
     const m = p.match(/^\/tiles\/\d+\/\d+\/\d+\.png$/);
+    const sat = p.match(/^\/sat\/\d+\/\d+\/\d+\.png$/);
+    if (sat) { res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600', ...cors }); return res.end(SAT_TILE); }
     if (m) { res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600', ...cors }); return res.end(TILE); }
     if (p === '/leaflet/leaflet.js' || p === '/leaflet/leaflet.css') {
       const f = `${root}node_modules/leaflet/dist/${p.split('/').pop()}`;

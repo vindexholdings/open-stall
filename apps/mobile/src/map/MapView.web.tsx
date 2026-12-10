@@ -2,11 +2,11 @@ import { colors, radii, spacing, typography } from '@open-stall/ui';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_ZOOM, tileConfig } from './config';
+import { DEFAULT_ZOOM, mapLayers } from './config';
+import { getChosenLayer, safeAttributionHtml, setChosenLayer, type MapLayer, type MapLayerId } from './layers';
 import { applyTileEvent, initialFacts, statusCopy, summarizeTiles, TILE_TIMEOUT_MS, tileStatusOf, type TileEvent, type TileFacts, type TileSample } from './tileStatus';
 import type { MapViewProps } from './types';
 
-const INITIAL: TileFacts = initialFacts(tileConfig.placeholder);
 /** The same system font stack the app's own text uses on web (react-native-web's default), so this raw notice matches it. */
 const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
 const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -23,6 +23,12 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     select.current = onSelectMarker;
   });
   const [attempt, setAttempt] = useState(0);
+  const [layerId, setLayerId] = useState<MapLayerId>(() => getChosenLayer(mapLayers));
+  const layer = mapLayers.find((l) => l.id === layerId) ?? mapLayers[0]!;
+  // The map effect reads the layer through this ref and is told about later switches through `switchLayer`, so choosing a layer never
+  // rebuilds the map: the view, the markers and the selected restroom stay exactly as they were.
+  const layerRef = useRef<MapLayer>(layer);
+  const switchLayer = useRef<((l: MapLayer) => void) | null>(null);
 
   // Callers pass fresh arrays every render; rebuild only when the content really changes.
   const key = useMemo(
@@ -32,8 +38,8 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
 
   // Facts belong to one built map; a rebuild (new content or a retry) starts again from nothing.
   const token = `${attempt}|${key}`;
-  const [state, setState] = useState<{ token: string; facts: TileFacts }>({ token, facts: INITIAL });
-  const facts = state.token === token ? state.facts : INITIAL;
+  const [state, setState] = useState<{ token: string; facts: TileFacts }>({ token, facts: initialFacts(layer.placeholder) });
+  const facts = state.token === token ? state.facts : initialFacts(layer.placeholder);
 
   useEffect(() => {
     const el = ref.current;
@@ -41,7 +47,8 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     let map: L.Map | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let observer: ResizeObserver | undefined;
-    const bump = (e: TileEvent) => setState((s) => ({ token, facts: applyTileEvent(s.token === token ? s.facts : INITIAL, e) }));
+    const bump = (e: TileEvent) =>
+      setState((s) => ({ token, facts: applyTileEvent(s.token === token ? s.facts : initialFacts(layerRef.current.placeholder), e) }));
     const start = setTimeout(() => {
       if (isOffline()) bump({ type: 'offline' });
     }, 0);
@@ -78,25 +85,40 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         bump({ type: 'view', loaded: sum.loaded, errored: sum.errored });
         if (sum.nextCheckMs !== null) recheck = setTimeout(measure, sum.nextCheckMs + 20);
       };
-      const layer = L.tileLayer(tileConfig.urlTemplate, { attribution: tileConfig.attribution, maxZoom: tileConfig.maxZoom });
-      // Listeners go on BEFORE the layer is added, so the first tiles are observed too.
-      layer.on('tileloadstart', (ev: L.TileEvent) => {
-        zoomOf.set(ev.tile, ev.coords.z);
-        startedAt.set(ev.tile, Date.now());
-        failed.delete(ev.tile);
+      // One tile layer is active at a time. Switching removes the old layer (and its listeners), resets the status facts, and ignores any
+      // late event from the previous layer through `gen`, so an old layer's loaded tiles can never hide a failing new layer and an old
+      // failure can never poison a working current one.
+      let gen = 0;
+      let tileLayer: L.TileLayer | undefined;
+      let activeId: MapLayerId | undefined;
+      const activate = (def: MapLayer) => {
+        if (activeId === def.id) return;
+        const mine = ++gen;
+        activeId = def.id;
+        clearTimeout(recheck);
+        if (tileLayer) {
+          tileLayer.off();
+          m.removeLayer(tileLayer);
+        }
+        // Leaflet lowers the zoom itself when the new layer supports less, and the same view otherwise stays put.
+        m.setMaxZoom(def.maxZoom);
+        const next = L.tileLayer(def.urlTemplate, { attribution: safeAttributionHtml(def.attribution), maxZoom: def.maxZoom });
+        tileLayer = next;
+        const live = (ev: { tile: HTMLElement; coords: { z: number } }, fn: () => void) => {
+          if (mine !== gen) return;
+          zoomOf.set(ev.tile, ev.coords.z);
+          fn();
+        };
+        // Listeners go on BEFORE the layer is added, so the first tiles are observed too.
+        next.on('tileloadstart', (ev: L.TileEvent) => live(ev, () => { startedAt.set(ev.tile, Date.now()); failed.delete(ev.tile); measure(); }));
+        next.on('tileload', (ev: L.TileEvent) => live(ev, () => { failed.delete(ev.tile); measure(); }));
+        next.on('tileerror', (ev: L.TileErrorEvent) => live(ev, () => { failed.add(ev.tile); measure(); }));
+        bump({ type: 'layer', placeholder: def.placeholder });
+        next.addTo(m);
         measure();
-      });
-      layer.on('tileload', (ev: L.TileEvent) => {
-        zoomOf.set(ev.tile, ev.coords.z);
-        failed.delete(ev.tile);
-        measure();
-      });
-      layer.on('tileerror', (ev: L.TileErrorEvent) => {
-        zoomOf.set(ev.tile, ev.coords.z);
-        failed.add(ev.tile);
-        measure();
-      });
-      layer.addTo(map);
+      };
+      switchLayer.current = activate;
+      activate(layerRef.current);
       map.on('moveend zoomend', measure);
       for (const mk of markers) {
         const marker = L.circleMarker([mk.coordinates.latitude, mk.coordinates.longitude], {
@@ -130,16 +152,47 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
       observer?.disconnect();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      switchLayer.current = null;
       map?.remove();
     };
     // `token` carries the content of center/markers/userLocation and the retry count.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  // Choosing a layer after the map exists switches it in place (no rebuild, so the view and the selected restroom are kept).
+  useEffect(() => {
+    layerRef.current = layer;
+    switchLayer.current?.(layer);
+  }, [layer]);
+
+  const choose = (id: MapLayerId) => {
+    const next = mapLayers.find((l) => l.id === id);
+    if (!next) return;
+    layerRef.current = next; // set now, so a rebuild in the same render already uses the chosen layer
+    setChosenLayer(id);
+    setLayerId(id);
+  };
+
   const status = tileStatusOf(facts);
   const copy = statusCopy(status);
   return (
-    <div id={id} data-map-status={status} style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+    <div id={id} data-map-status={status} data-map-layer={layer.id} style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+      {mapLayers.length > 1 ? (
+        <div role="group" aria-label="Map layer" style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap' }}>
+          {mapLayers.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              aria-pressed={l.id === layer.id}
+              data-map-layer-option={l.id}
+              onClick={() => choose(l.id)}
+              style={{ ...buttonStyle, ...(l.id === layer.id ? selectedButtonStyle : null) }}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div
         ref={ref}
         role="region"
@@ -174,6 +227,8 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     </div>
   );
 }
+
+const selectedButtonStyle = { background: colors.primaryStrong, color: '#ffffff', border: `2px solid ${colors.primaryStrong}`, fontWeight: 700 } as const;
 
 const buttonStyle = {
   minHeight: 44,

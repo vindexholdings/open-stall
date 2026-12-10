@@ -6,6 +6,7 @@
 import { Buffer } from 'node:buffer';
 export const KNOWN_PUBLIC_VARS = [
   'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_ANON_KEY', 'EXPO_PUBLIC_MAP_TILE_URL', 'EXPO_PUBLIC_MAP_ATTRIBUTION', 'EXPO_PUBLIC_MAP_TILE_PLACEHOLDER',
+  'EXPO_PUBLIC_MAP_SATELLITE_URL', 'EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION', 'EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM', 'EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER',
   'EXPO_PUBLIC_LEAFLET_BASE_URL', 'EXPO_PUBLIC_QA_MOCK', 'EXPO_PUBLIC_GOOGLE_SIGN_IN', 'EXPO_PUBLIC_APPLE_SIGN_IN', 'EXPO_PUBLIC_REWARDS_PROGRESS', 'EXPO_PUBLIC_FEEDBACK',
 ];
 const MOCK_KEYS = new Set(['mock-anon-key-not-real', 'qa-mock-anon-key']);
@@ -136,6 +137,35 @@ export function validateBetaConfig(env, opts = {}) {
   const ATTRV = 'EXPO_PUBLIC_MAP_ATTRIBUTION';
   if (!isSet(v(ATTRV))) add('error', 'ATTR-MISSING', [ATTRV], 'No map attribution text is set. Map data and tile licences require visible attribution.');
   else if (/mock|placeholder|qa\b/i.test(v(ATTRV))) add('error', 'ATTR-MOCK', [ATTRV], 'The attribution text is the QA mock text.');
+
+  // --- optional satellite layer (OS-BETA-MAP-LAYERS-01): absent is fine; present means complete, with its OWN attribution and real https
+  const SATV = 'EXPO_PUBLIC_MAP_SATELLITE_URL';
+  const SATA = 'EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION';
+  const SATZ = 'EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM';
+  const SATP = 'EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER';
+  if (v(SATP)?.trim() === '1') add('error', 'QA-PLACEHOLDER-SATELLITE', [SATP], 'The flat QA placeholder switch for the satellite layer is on.');
+  if (isSet(v(SATV))) {
+    const raw = v(SATV).trim();
+    const t = parseUrl(raw.replace(/\{[zxy]\}/g, '0'));
+    if (!t) add('error', 'SAT-INVALID', [SATV], 'The satellite tile URL is not a valid URL.');
+    else {
+      if (t.protocol !== 'https:') add('error', 'SAT-NOT-HTTPS', [SATV], 'The satellite tile URL must be https.');
+      if (t.username || t.password) add('error', 'SAT-CREDENTIALS', [SATV], 'The satellite tile URL must not carry a username or password.');
+      if (!['{z}', '{x}', '{y}'].every((p) => raw.includes(p))) add('error', 'SAT-TEMPLATE', [SATV], 'The satellite tile URL must contain the {z}, {x} and {y} placeholders.');
+      if (hostClass(t.hostname) === 'local') add('error', 'SAT-LOCAL', [SATV], 'The satellite tile URL points at a local, private or mock host.');
+      if (OSM_DEV_HOSTS.some((re) => re.test(t.hostname))) add('error', 'SAT-IS-STREET', [SATV], 'The satellite tile URL is the OpenStreetMap street tile server; that is not satellite imagery.');
+      if (t.search) add('warn', 'SAT-QUERY', [SATV], 'The satellite tile URL carries a query string (for example an access key). Confirm it is a public key restricted to this app, because it ships in the bundle.');
+    }
+    const a = v(SATA);
+    if (!isSet(a) || a.replace(/<[^>]*>/g, '').replace(/&(copy|amp);/g, '').trim() === '') add('error', 'SAT-ATTR-MISSING', [SATA], 'A satellite layer is configured without its own visible attribution; imagery licences require it, and the app will not offer the layer.');
+    else if (/mock|placeholder|qa\b/i.test(a)) add('error', 'SAT-ATTR-MOCK', [SATA], 'The satellite attribution is the QA mock text.');
+    if (isSet(v(SATZ))) {
+      const n = Number(v(SATZ));
+      if (!Number.isInteger(n) || n < 1 || n > 22) add('error', 'SAT-MAXZOOM', [SATZ], 'The satellite maximum zoom must be a whole number from 1 to 22; the app will not offer the layer.');
+    }
+  } else if (isSet(v(SATA)) || isSet(v(SATZ))) {
+    add('warn', 'SAT-ORPHAN', [isSet(v(SATA)) ? SATA : SATZ], 'Satellite attribution or zoom is set without a satellite tile URL, so no satellite layer is offered.');
+  }
 
   // --- features that must stay off unless explicitly approved
   if (v('EXPO_PUBLIC_REWARDS_PROGRESS')?.trim() === 'live') add('error', 'REWARDS-ON', ['EXPO_PUBLIC_REWARDS_PROGRESS'], 'Rewards progress is switched on; rewards stay disabled outside explicit disposable fixtures.');

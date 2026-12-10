@@ -10,6 +10,12 @@ export function buildQaEnv(parentEnv, base) {
     EXPO_PUBLIC_MAP_TILE_URL: `${base}/tiles/{z}/{x}/{y}.png`,
     EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles',
     EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1', // the mock tiles are flat grey squares: the app says so instead of looking like a broken map
+    // The QA satellite layer is the same kind of flat synthetic square from the SAME local mock origin (never real imagery); forced here so
+    // a parent shell cannot point the QA build at an external imagery source. The app labels these as a QA placeholder.
+    EXPO_PUBLIC_MAP_SATELLITE_URL: `${base}/sat/{z}/{x}/{y}.png`,
+    EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION: 'QA mock satellite imagery',
+    EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER: '1',
+    EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM: '18',
     EXPO_PUBLIC_LEAFLET_BASE_URL: `${base}/leaflet`,
     EXPO_PUBLIC_QA_MOCK: '1', // the sign-in screen shows the synthetic QA test account
     EXPO_PUBLIC_GOOGLE_SIGN_IN: '0', // forced off even if the parent shell sets it to 1

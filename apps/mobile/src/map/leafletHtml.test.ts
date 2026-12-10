@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { leafletAssets, tileConfig, type LeafletAssets } from './config';
+import type { MapLayer } from './layers';
 import { buildLeafletHtml, parseMapMessage, parseSelectMessage } from './leafletHtml';
 import { summarizeTiles } from './tileStatus';
 
@@ -68,25 +69,29 @@ describe('default Leaflet assets', () => {
 describe('parseMapMessage', () => {
   it('accepts only the three known messages', () => {
     expect(parseMapMessage('{"type":"select","id":"a"}')).toEqual({ type: 'select', id: 'a' });
-    expect(parseMapMessage('{"type":"tiles","loaded":3,"errored":1,"offline":true}')).toEqual({ type: 'tiles', loaded: 3, errored: 1, offline: true });
+    expect(parseMapMessage('{"type":"tiles","layer":"street","seq":0,"loaded":3,"errored":1,"offline":true}')).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 3, errored: 1, offline: true });
     expect(parseMapMessage('{"type":"library-error"}')).toEqual({ type: 'library-error' });
   });
   it('drops anything else and clamps bad counts', () => {
-    for (const bad of ['', 'nope', 'null', '[]', '{"type":"navigate","url":"https://x"}', '{"type":"select","id":5}', 'x'.repeat(2001)]) expect(parseMapMessage(bad)).toBeNull();
-    expect(parseMapMessage('{"type":"tiles","loaded":-4,"errored":"9","offline":"yes"}')).toEqual({ type: 'tiles', loaded: 0, errored: 0, offline: false });
+    for (const bad of ['', 'nope', 'null', '[]', '{"type":"navigate","url":"https://x"}', '{"type":"select","id":5}', 'x'.repeat(2001), '{"type":"tiles","loaded":1,"errored":0,"offline":false}', '{"type":"tiles","layer":"terrain","seq":0,"loaded":1,"errored":0,"offline":false}']) expect(parseMapMessage(bad)).toBeNull();
+    expect(parseMapMessage('{"type":"tiles","layer":"street","seq":0,"loaded":-4,"errored":"9","offline":"yes"}')).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 0, errored: 0, offline: false });
   });
 });
 
 // The generated native page is run here against a fake Leaflet and DOM, so what the WebView would report is checked, not just the rule.
 describe('native page tile reporting (executed against a fake Leaflet)', () => {
   type Tile = { z: number; state: 'loaded' | 'failed' | 'pending'; inView: boolean; started: number; classList: { contains: (c: string) => boolean }; getBoundingClientRect: () => { left: number; right: number; top: number; bottom: number } };
-  function harness() {
+  function harness(opts?: { satellite?: MapLayer | null; layer?: 'street' | 'satellite'; seq?: number }) {
     const posted: Record<string, unknown>[] = [];
     const timers: { at: number; fn: () => void; id: number; dead?: boolean }[] = [];
     let now = 1000;
     let nextId = 1;
     const tiles: Tile[] = [];
-    const layerHandlers: Record<string, ((e?: unknown) => void)[]> = {};
+    // Every tile layer the page creates, with its own handlers. `off()` is only RECORDED (handlers stay), so a test can still deliver a
+    // late event from a replaced layer and prove the page itself ignores it, not just the library.
+    type FakeLayer = { url: string; maxZoom: number; attribution: string; handlers: Record<string, ((e?: unknown) => void)[]>; offCalled: boolean; removed: boolean; added: boolean; on: (n: string, fn: (e?: unknown) => void) => FakeLayer; off: () => FakeLayer; addTo: () => FakeLayer };
+    const layers: FakeLayer[] = [];
+    let maxZoomSet: number | null = null;
     const mapHandlers: Record<string, (() => void)[]> = {};
     let zoom = 14;
     let online = true;
@@ -96,15 +101,32 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     chain.on = () => chain;
     const map = {
       setView: () => map,
+      setMaxZoom: (z: number) => { maxZoomSet = z; if (zoom > z) zoom = z; return map; },
+      removeLayer: (l: FakeLayer) => { l.removed = true; for (const t of tiles.splice(0)) void t; return map; },
       getZoom: () => zoom,
       invalidateSize: () => undefined,
       on: (names: string, fn: () => void) => { for (const n of names.split(' ')) (mapHandlers[n] ??= []).push(fn); return map; },
     };
-    const layer = { on: (n: string, fn: (e?: unknown) => void) => { (layerHandlers[n] ??= []).push(fn); return layer; }, addTo: () => layer };
+    const makeLayer = (url: string, opts: { maxZoom: number; attribution: string }): FakeLayer => {
+      const l: FakeLayer = {
+        url,
+        maxZoom: opts.maxZoom,
+        attribution: opts.attribution,
+        handlers: {},
+        offCalled: false,
+        removed: false,
+        added: false,
+        on: (n, fn) => { (l.handlers[n] ??= []).push(fn); return l; },
+        off: () => { l.offCalled = true; return l; },
+        addTo: () => { l.added = true; return l; },
+      };
+      layers.push(l);
+      return l;
+    };
     const sandbox = {
-      L: { map: () => map, tileLayer: () => layer, circleMarker: () => chain },
+      L: { map: () => map, tileLayer: makeLayer, circleMarker: () => chain },
       document: { getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, right: 300, top: 0, bottom: 300 }), querySelectorAll: () => ({ forEach: (cb: (t: Tile) => void) => tiles.forEach(cb) }) }), createElement: () => ({}) },
-      window: { ReactNativeWebView: { postMessage: (m: string) => posted.push(JSON.parse(m)) }, addEventListener: () => undefined },
+      window: { __setLayer: undefined as unknown as (id: string, seq: number) => void, ReactNativeWebView: { postMessage: (m: string) => posted.push(JSON.parse(m)) }, addEventListener: () => undefined },
       navigator: { get onLine() { return online; } },
       Date: { now: () => now },
       setTimeout: (fn: () => void, ms: number) => { const t = { at: now + ms, fn, id: nextId++ }; timers.push(t); return t.id; },
@@ -114,10 +136,12 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
       JSON,
       Math,
     };
-    const html = buildLeafletHtml({ center: { latitude: 44.5, longitude: -109 }, markers: [] }, tileConfig, 14, colors, cdn);
+    const html = buildLeafletHtml({ center: { latitude: 44.5, longitude: -109 }, markers: [] }, tileConfig, 14, colors, cdn, opts);
     const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).pop()!;
     new Function(...Object.keys(sandbox), script)(...Object.values(sandbox));
-    const fire = (n: string, e?: unknown) => (layerHandlers[n] ?? []).forEach((h) => h(e));
+    const current = () => layers[layers.length - 1]!;
+    const fire = (n: string, e?: unknown) => (current().handlers[n] ?? []).forEach((h) => h(e));
+    const fireOn = (l: FakeLayer, n: string, e?: unknown) => (l.handlers[n] ?? []).forEach((h) => h(e));
     // advance() runs timers in order, including ones that earlier timers schedule inside the window.
     const advance = (ms: number) => {
       const end = now + ms;
@@ -140,6 +164,11 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     const breakIt = (t: Tile) => { t.state = 'failed'; fire('tileerror', { tile: t, coords: { z: t.z } }); };
     return {
       posted,
+      layers,
+      current,
+      fireOn,
+      maxZoomSet: () => maxZoomSet,
+      switchTo: (id: string, seq: number) => sandbox.window.__setLayer(id, seq),
       advance,
       begin,
       finish,
@@ -161,14 +190,14 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     h.load();
     for (let i = 0; i < 12; i++) h.fail();
     h.advance(200);
-    expect(h.last()).toEqual({ type: 'tiles', loaded: 1, errored: 12, offline: false });
+    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 1, errored: 12, offline: false });
   });
   it('after a zoom, cached tiles of the old zoom do not count, so a fully failing new view is an error', () => {
     const h = harness();
     h.load(); h.load(); h.advance(200);
     expect(h.last()).toMatchObject({ loaded: 2, errored: 0 });
     h.zoomTo(15); h.fail(15); h.fail(15); h.advance(200);
-    expect(h.last()).toEqual({ type: 'tiles', loaded: 0, errored: 2, offline: false });
+    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 0, errored: 2, offline: false });
   });
   it('tiles outside the viewport are ignored, and a retried tile that loads clears its failure (no latch)', () => {
     const h = harness();
@@ -182,9 +211,9 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     h.load(); h.load(); h.advance(200);
     expect(h.last()).toMatchObject({ loaded: 2, errored: 0 });
     h.zoomTo(15); h.begin(15); h.begin(15); h.begin(15); h.advance(200);
-    expect(h.last()).toEqual({ type: 'tiles', loaded: 0, errored: 0, offline: false });
+    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 0, errored: 0, offline: false });
     h.advance(LIMIT);
-    expect(h.last()).toEqual({ type: 'tiles', loaded: 0, errored: 3, offline: false });
+    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 0, errored: 3, offline: false });
   });
   it('an empty viewport (a zoom before any tile exists) reports nothing loaded rather than keeping the last view', () => {
     const h = harness();
@@ -209,11 +238,11 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     const a = h.begin(); const b = h.begin(); h.begin();
     h.advance(500); h.finish(a);
     h.advance(LIMIT + 100);
-    expect(h.last()).toEqual({ type: 'tiles', loaded: 1, errored: 2, offline: false }); // partial once the limit passes
+    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 1, errored: 2, offline: false }); // partial once the limit passes
     h.finish(b); h.advance(300);
-    expect(h.last()).toEqual({ type: 'tiles', loaded: 2, errored: 1, offline: false }); // the third is still missing
+    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 2, errored: 1, offline: false }); // the third is still missing
     h.advance(30000);
-    expect(h.last()).toEqual({ type: 'tiles', loaded: 2, errored: 1, offline: false }); // and stays missing, 30 s later
+    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 2, errored: 1, offline: false }); // and stays missing, 30 s later
   });
   it('recovery: a hung tile that finally loads, or leaves the view, stops counting', () => {
     const h = harness();
@@ -233,6 +262,61 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     h.setOnline(false); h.advance(200);
     expect(h.last()).toMatchObject({ offline: true });
   });
+  const SAT: MapLayer = { id: 'satellite', label: 'Satellite', urlTemplate: 'https://imagery.example/{z}/{x}/{y}.jpg', attribution: 'Imagery', maxZoom: 16, placeholder: false };
+  it('switching layers replaces the tile layer, clamps the zoom to the new layer and stamps reports with the layer and switch number', () => {
+    const h = harness({ satellite: SAT });
+    h.load(); h.advance(200);
+    expect(h.last()).toMatchObject({ layer: 'street', seq: 0, loaded: 1 });
+    h.zoomTo(18);
+    h.switchTo('satellite', 1);
+    expect(h.layers).toHaveLength(2);
+    expect(h.layers[0]).toMatchObject({ offCalled: true, removed: true });
+    expect(h.layers[1]).toMatchObject({ url: SAT.urlTemplate, maxZoom: 16, added: true });
+    expect(h.maxZoomSet()).toBe(16);
+    expect(h.zoom()).toBe(16); // current view kept, only lowered because the layer cannot go further
+    h.advance(200);
+    expect(h.last()).toEqual({ type: 'tiles', layer: 'satellite', seq: 1, loaded: 0, errored: 0, offline: false });
+  });
+  it('a loaded old layer cannot hide a failing new one, and the old failure cannot poison a good new one', () => {
+    const h = harness({ satellite: SAT });
+    h.load(); h.load(); h.advance(200);
+    h.switchTo('satellite', 1);
+    h.fail(14); h.fail(14); h.advance(200);
+    expect(h.last()).toMatchObject({ layer: 'satellite', seq: 1, loaded: 0, errored: 2 });
+    h.switchTo('street', 2);
+    h.load(14); h.advance(200);
+    expect(h.last()).toMatchObject({ layer: 'street', seq: 2, loaded: 1, errored: 0 });
+  });
+  it('late events from a replaced layer are ignored by the page itself (not only removed from the library)', () => {
+    const h = harness({ satellite: SAT });
+    const old = h.current();
+    h.switchTo('satellite', 1);
+    h.advance(200);
+    const before = h.posted.length;
+    const t = { z: 14, state: 'failed' as const, inView: true, started: h.now(), classList: { contains: () => false }, getBoundingClientRect: () => ({ left: 10, right: 50, top: 10, bottom: 50 }) };
+    h.fireOn(old, 'tileerror', { tile: t, coords: { z: 14 } });
+    h.advance(1000);
+    expect(h.posted.length).toBe(before);
+    expect(h.last()).toMatchObject({ layer: 'satellite', errored: 0 });
+  });
+  it('a hung new layer is reported by its own age and switching back recovers', () => {
+    const h = harness({ satellite: SAT });
+    h.load(); h.advance(200);
+    h.switchTo('satellite', 1);
+    h.begin(14); h.advance(LIMIT + 200);
+    expect(h.last()).toMatchObject({ layer: 'satellite', seq: 1, loaded: 0, errored: 1 });
+    h.switchTo('street', 2);
+    h.load(14); h.advance(200);
+    expect(h.last()).toMatchObject({ layer: 'street', seq: 2, loaded: 1, errored: 0 });
+  });
+  it('a request for an unknown layer changes nothing', () => {
+    const h = harness({ satellite: SAT });
+    h.switchTo('terrain', 1);
+    expect(h.layers).toHaveLength(1);
+    const solo = harness();
+    solo.switchTo('satellite', 1);
+    expect(solo.layers).toHaveLength(1);
+  });
   it('the page and the shared rule (summarizeTiles) agree on every step of a mixed scenario', () => {
     const h = harness();
     const steps: (() => void)[] = [
@@ -248,5 +332,37 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
       const want = summarizeTiles(h.samples(), h.zoom(), h.now(), LIMIT);
       expect(h.last()).toMatchObject({ loaded: want.loaded, errored: want.errored });
     }
+  });
+});
+
+describe('native page layer switching (executed against a fake Leaflet)', () => {
+  const sat: MapLayer = { id: 'satellite', label: 'Satellite', urlTemplate: 'https://imagery.example/{z}/{x}/{y}.jpg', attribution: 'Imagery © <a href="https://imagery.example/terms">Example</a>', maxZoom: 16, placeholder: false };
+  const props = { center: { latitude: 44.5, longitude: -109 }, markers: [] };
+  const run = (extra?: { satellite?: MapLayer | null; layer?: 'street' | 'satellite'; seq?: number }) => {
+    const html = buildLeafletHtml(props, tileConfig, 14, colors, cdn, extra);
+    return html;
+  };
+  it('without a satellite layer the page carries only street and ignores a request for satellite', () => {
+    const html = run();
+    expect(html).not.toContain('satellite');
+    expect(html).not.toContain('imagery.example');
+  });
+  it('embeds the satellite layer with its own attribution, escaped, and never a fallback URL', () => {
+    const html = run({ satellite: sat });
+    expect(html).toContain('imagery.example/{z}/{x}/{y}.jpg');
+    expect(html).toContain('rel=\\"noopener noreferrer\\"');
+    // the street layer is still there and is still the default
+    expect(html).toContain('"layer":"street"');
+  });
+  it('a hostile attribution cannot add markup to the page or the map', () => {
+    const evil: MapLayer = { ...sat, attribution: '<img src=x onerror=alert(1)></script><script>alert(2)</script> ok' };
+    const html = run({ satellite: evil });
+    expect(html).not.toContain('</script><script>alert(2)');
+    expect((html.match(/<script/g) ?? []).length).toBe(2);
+    expect(html).not.toMatch(/<img src=x/);
+  });
+  it('starts on the requested layer only when it is configured', () => {
+    expect(run({ satellite: sat, layer: 'satellite', seq: 3 })).toContain('"layer":"satellite","seq":3');
+    expect(run({ layer: 'satellite' })).toContain('"layer":"street"');
   });
 });
