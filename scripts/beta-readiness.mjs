@@ -48,10 +48,11 @@ export function assertProjectOrigin(raw, expectedRef) {
 
 /** Validates the key: must exist and be a PUBLIC key (never a mock or a privileged key). Returns the trimmed key. */
 export function assertPublicKey(raw) {
-  const key = String(raw ?? '').trim();
-  if (!key) throw new Refusal('The public key is not set.');
-  const p = publicKeyProblem(key);
-  if (p && p.level === 'error') throw new Refusal(`The key was refused (${p.rule}).`);
+  const key = typeof raw === 'string' ? raw : '';
+  if (!key.trim()) throw new Refusal('The public key is not set.');
+  // Not trimmed: the value that is validated is exactly the value that would be sent.
+  const p = publicKeyProblem(key); // fail closed: ANY problem (including shape problems) refuses
+  if (p) throw new Refusal(`The key was refused (${p.rule}).`);
   return key;
 }
 
@@ -64,8 +65,13 @@ function checkBody(rpc, body) {
   }
 }
 
-/** The only door to the network. `fetchImpl` is injectable so tests can use synthetic fakes. */
-export function readOnlyFetch({ origin, key, fetchImpl = globalThis.fetch }) {
+/**
+ * The only door to the network. `fetchImpl` is injectable so tests can use synthetic fakes. The boundary itself enforces the validated exact project
+ * origin (for `expectedRef`) and a structurally valid public key: a direct library call with any other host or key throws before a request can exist.
+ */
+export function readOnlyFetch({ origin: rawOrigin, expectedRef, key: rawKey, fetchImpl = globalThis.fetch }) {
+  const origin = assertProjectOrigin(rawOrigin, expectedRef);
+  const key = assertPublicKey(rawKey);
   const headers = (post) => ({ apikey: key, Authorization: `Bearer ${key}`, ...(post ? { 'Content-Type': 'application/json' } : {}) });
   return async function call(method, path, body) {
     const rule = ALLOWED_REQUESTS.find((r) => r.method === method && r.path === path);
@@ -88,8 +94,8 @@ const UNKNOWN = (why) => ({ state: 'UNKNOWN', why });
 const httpWhy = (r) => `HTTP ${r.status}`;
 
 /** Runs the allowlisted checks and returns a plain report (no key, no row content: aggregates only). */
-export async function runReadiness({ origin, key, fetchImpl, lat = 44.5263, lng = -109.0565, radiusM = 100000 }) {
-  const call = readOnlyFetch({ origin, key, fetchImpl });
+export async function runReadiness({ origin, expectedRef, key, fetchImpl, lat = 44.5263, lng = -109.0565, radiusM = 100000 }) {
+  const call = readOnlyFetch({ origin, expectedRef, key, fetchImpl }); // throws Refusal before any request on a bad origin or key
   const safe = async (fn) => { try { return await fn(); } catch (e) { return { error: e instanceof Refusal ? 'refused' : 'network or timeout' }; } };
   const report = { auth: {}, data: {}, unknown: [] };
 

@@ -26,26 +26,37 @@ function hostClass(host) {
   if (/(^|[.-])mock([.-]|$)/.test(h)) return 'local';
   return 'public';
 }
-function jwtRole(key) {
-  const parts = key.split('.');
-  if (parts.length !== 3) return null;
-  try {
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-    return typeof payload === 'object' && payload ? String(payload.role ?? '') : null;
-  } catch { return null; }
-}
-
-/** Classifies a value that is supposed to be the PUBLIC key. Returns null when it looks acceptable, else { level, rule, message } (never the value). */
+/**
+ * Fail-closed check of a value that is supposed to be the PUBLIC key. Returns null ONLY for a structurally valid public key; every other value
+ * (empty, unknown shape, malformed, mock, privileged, user token) returns { level: 'error', rule, message }. Never returns or echoes the value.
+ * Accepted shapes: (1) `sb_publishable_` followed by at least 16 URL-safe characters; (2) a legacy anon JWT: three base64url parts, a JSON header with an
+ * `alg`, a JSON payload whose `role` is exactly `anon` and that has no `sub` (a user token), and a non-empty signature.
+ * This is SHAPE validation only. It is not cryptographic verification and cannot prove the key belongs to the project or is currently valid.
+ */
 export function publicKeyProblem(key) {
-  if (MOCK_KEYS.has(key) || /mock/i.test(key)) return { level: 'error', rule: 'KEY-MOCK', message: 'The key is a mock/placeholder key.' };
-  if (/^sb_secret_/i.test(key)) return { level: 'error', rule: 'KEY-PRIVILEGED', message: 'The key has the form of a privileged secret key. Only the public (publishable) key may be bundled.' };
-  if (key.split('.').length === 3) {
-    const role = jwtRole(key);
-    if (role === null) return { level: 'warn', rule: 'KEY-FORMAT', message: 'The key looks like a JWT but its payload cannot be read; confirm it is the public key.' };
-    if (role !== 'anon') return { level: 'error', rule: 'KEY-PRIVILEGED', message: 'The key is a JWT whose role is not the public anon role.' };
-    return null;
+  const bad = (rule, message) => ({ level: 'error', rule, message });
+  if (typeof key !== 'string' || key.length === 0) return bad('KEY-MALFORMED', 'The key is empty.');
+  if (MOCK_KEYS.has(key) || /mock/i.test(key)) return bad('KEY-MOCK', 'The key is a mock/placeholder key.');
+  if (key.length > 4096 || /[\s\u0000-\u001f\u007f]/.test(key)) return bad('KEY-MALFORMED', 'The key contains whitespace or control characters or is too long.');
+  if (/^sb_secret_/i.test(key)) return bad('KEY-PRIVILEGED', 'The key has the form of a privileged secret key. Only the public (publishable) key may be bundled.');
+  if (/^sb_publishable_/.test(key)) {
+    return /^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(key) ? null : bad('KEY-MALFORMED', 'The publishable key is empty, too short or has characters outside the URL-safe set.');
   }
-  if (!/^sb_publishable_/i.test(key)) return { level: 'warn', rule: 'KEY-FORMAT', message: 'The key is neither a publishable key nor a JWT; confirm it is the public key.' };
+  if (/^sb_/i.test(key)) return bad('KEY-MALFORMED', 'The key has an unrecognised Supabase key prefix.');
+  const parts = key.split('.');
+  if (parts.length !== 3) return bad('KEY-MALFORMED', 'The key is neither a publishable key nor a three-part JWT.');
+  if (!parts.every((x) => /^[A-Za-z0-9_-]+$/.test(x))) return bad('KEY-MALFORMED', 'The JWT parts are empty or not base64url.');
+  let header; let payload;
+  try {
+    header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+  } catch { return bad('KEY-MALFORMED', 'The JWT header or payload cannot be read.'); }
+  if (typeof header !== 'object' || header === null || typeof header.alg !== 'string' || typeof payload !== 'object' || payload === null || Array.isArray(payload)) return bad('KEY-MALFORMED', 'The JWT header or payload has the wrong structure.');
+  if (typeof payload.role !== 'string') return bad('KEY-MALFORMED', 'The JWT payload has no role.');
+  if (payload.role === 'service_role' || payload.role === 'supabase_admin') return bad('KEY-PRIVILEGED', 'The key is a privileged JWT.');
+  if (payload.role === 'authenticated') return bad('KEY-USER-TOKEN', 'The key is a signed-in user token, not the public key.');
+  if (payload.role !== 'anon') return bad('KEY-MALFORMED', 'The JWT role is not the public anon role.');
+  if ('sub' in payload) return bad('KEY-USER-TOKEN', 'The JWT names a subject, so it is a user token, not the public key.');
   return null;
 }
 
@@ -80,11 +91,11 @@ export function validateBetaConfig(env, opts = {}) {
 
   // --- public key
   const KEYV = 'EXPO_PUBLIC_SUPABASE_ANON_KEY';
-  const key = v(KEYV)?.trim();
+  const key = v(KEYV); // not trimmed: what is validated must be exactly what a build would carry
   if (!isSet(key)) add('error', 'KEY-MISSING', [KEYV], 'The public key is not set.');
   else {
     const p = publicKeyProblem(key);
-    if (p) add(p.level, p.rule, [KEYV], p.message);
+    if (p) add('error', p.rule, [KEYV], p.message);
   }
 
   // --- anything public that is named like a secret, or unexpected

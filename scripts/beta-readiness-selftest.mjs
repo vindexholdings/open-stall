@@ -42,7 +42,7 @@ const good = () => fakeFetch({
 // ---- exactly what is requested
 {
   const f = good();
-  const rep = await runReadiness({ origin: ORIGIN, key: KEY, fetchImpl: f.impl });
+  const rep = await runReadiness({ origin: ORIGIN, expectedRef: REF, key: KEY, fetchImpl: f.impl });
   const asked = f.calls.map((c) => `${c.method} ${new URL(c.url).pathname}`).sort();
   const allowed = ALLOWED_REQUESTS.map((r) => `${r.method} ${r.path}`);
   check(f.calls.length === 4 && asked.every((a) => allowed.includes(a)), 'exactly four requests, every one on the allowlist', JSON.stringify(asked));
@@ -57,13 +57,13 @@ const good = () => fakeFetch({
   check(LIMITATIONS.every((l) => text.includes(l)) && /not total counts/i.test(text) && /UNKNOWN by design/.test(text), 'the report states every limitation and the by-design UNKNOWN list');
   check(/feedback functions[^\n]*deployed/i.test(text) && !f.calls.some((c) => /feedback|reward/i.test(c.url)), 'feedback and rewards availability is reported UNKNOWN and those functions are never invoked');
   const cap = good(); cap.impl = fakeFetch({ 'GET /auth/v1/settings': () => AUTH_OK, 'POST /rest/v1/rpc/nearby_locations': () => ({ status: 200, body: Array.from({ length: 100 }, () => row('unverified')) }), 'POST /rest/v1/rpc/nearest_verified_location': () => ({ status: 200, body: [] }) }).impl;
-  const capRep = await runReadiness({ origin: ORIGIN, key: KEY, fetchImpl: cap.impl });
+  const capRep = await runReadiness({ origin: ORIGIN, expectedRef: REF, key: KEY, fetchImpl: cap.impl });
   check(capRep.data.nearby.cappedAt100 === true && /CAPPED at 100/.test(formatReport(capRep)), 'a full page is reported as CAPPED (at least), not as a total');
 }
 
 // ---- the wrapper refuses everything else (nothing reaches the fake)
 {
-  const f = good(); const call = readOnlyFetch({ origin: ORIGIN, key: KEY, fetchImpl: f.impl });
+  const f = good(); const call = readOnlyFetch({ origin: ORIGIN, expectedRef: REF, key: KEY, fetchImpl: f.impl });
   const bad = [
     ['POST', '/rest/v1/rpc/submit_feedback', {}], ['POST', '/rest/v1/rpc/list_my_feedback', {}], ['POST', '/rest/v1/rpc/get_my_progress', {}], ['POST', '/rest/v1/rpc/check_in', {}],
     ['POST', '/rest/v1/rpc/get_public_location', { p_id: 'x' }], ['GET', '/rest/v1/locations', undefined], ['GET', '/rest/v1/', undefined],
@@ -94,6 +94,63 @@ for (const [name, key] of [['empty', ''], ['a mock key', 'qa-mock-anon-key'], ['
 }
 check(assertPublicKey(KEY) === KEY, 'a publishable key is accepted');
 
+// ---- fail-closed key shapes and the exported network boundary (Work's correction request on e9d00f0)
+{
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const J = (payload, header = { alg: 'HS256', typ: 'JWT' }, sig = 'c2ln') => `${b64(header)}.${b64(payload)}.${sig}`;
+  const BAD_KEYS = [
+    ['empty', ''], ['whitespace only', '   '], ['an arbitrary opaque key', 'abcdef0123456789abcdef0123456789'], ['a short opaque key', 'abc'],
+    ['an empty publishable suffix', 'sb_publishable_'], ['a too-short publishable suffix', 'sb_publishable_abc'], ['a publishable key with a space', 'sb_publishable_synthetic Synthetic01234567'],
+    ['a publishable key with illegal characters', 'sb_publishable_synthetic$$Synthetic01234567'], ['a publishable key with a trailing newline', `${KEY}\n`], ['an unknown sb_ prefix', 'sb_other_syntheticSynthetic01234567'],
+    ['a two-part JWT', `${b64({ alg: 'HS256' })}.${b64({ role: 'anon' })}`], ['a four-part JWT', `${J({ role: 'anon' })}.x`], ['a JWT with an empty signature', `${b64({ alg: 'HS256' })}.${b64({ role: 'anon' })}.`],
+    ['a JWT with non-base64url parts', 'a$b.c$d.e$f'], ['a JWT whose payload is not JSON', `${b64({ alg: 'HS256' })}.${Buffer.from('not json').toString('base64url')}.c2ln`],
+    ['a JWT whose header is not JSON', `${Buffer.from('nope').toString('base64url')}.${b64({ role: 'anon' })}.c2ln`], ['a JWT with no alg', J({ role: 'anon' }, { typ: 'JWT' })],
+    ['a JWT payload that is an array', J([1, 2])], ['a JWT payload that is null', `${b64({ alg: 'HS256' })}.${Buffer.from('null').toString('base64url')}.c2ln`],
+    ['a JWT with no role', J({ iss: 'synthetic' })], ['a JWT with a non-string role', J({ role: 5 })], ['a JWT with an unknown role', J({ role: 'something_else' })],
+    ['a service-role JWT', J({ role: 'service_role' })], ['a supabase_admin JWT', J({ role: 'supabase_admin' })], ['a signed-in user token', J({ role: 'authenticated', sub: 'synthetic-user' })],
+    ['an anon JWT that names a subject (user token shape)', J({ role: 'anon', sub: 'synthetic-user' })], ['a secret-form key', `${SECRET_FORM}syntheticSyntheticSynthetic01`],
+    ['a mock key', 'qa-mock-anon-key'], ['a very long key', `sb_publishable_${'a'.repeat(5000)}`], ['a key with a NUL character', `sb_publishable_synthetic\u0000Synthetic01234567`],
+  ];
+  let refusedAll = true; const slipped = [];
+  for (const [name, key] of BAD_KEYS) { let ok = false; try { assertPublicKey(key); } catch (e) { ok = e instanceof Refusal; } if (!ok) { refusedAll = false; slipped.push(name); } }
+  check(refusedAll, `assertPublicKey refuses all ${BAD_KEYS.length} malformed, opaque, privileged, user-token and mock key shapes (fail closed)`, JSON.stringify(slipped));
+  check(assertPublicKey(KEY) === KEY && assertPublicKey(J({ role: 'anon', iss: 'supabase', ref: REF })) !== undefined, 'a structurally valid publishable key and a legacy anon-role JWT are accepted (shape only, not cryptographic verification)');
+
+  // Every refused key, through every exported entry point, with a fake fetch that must never be called.
+  let zero = true; const leaked = [];
+  for (const [name, key] of BAD_KEYS) {
+    for (const entry of ['readOnlyFetch', 'runReadiness']) {
+      const f = good(); let refused = false;
+      try { if (entry === 'readOnlyFetch') readOnlyFetch({ origin: ORIGIN, expectedRef: REF, key, fetchImpl: f.impl }); else await runReadiness({ origin: ORIGIN, expectedRef: REF, key, fetchImpl: f.impl }); } catch (e) { refused = e instanceof Refusal; }
+      if (!refused || f.calls.length !== 0) { zero = false; leaked.push(`${entry}: ${name}`); }
+    }
+  }
+  check(zero, 'a refused key never reaches the network through readOnlyFetch or runReadiness (zero fetch calls for every bad shape)', JSON.stringify(leaked.slice(0, 5)));
+
+  // Direct library calls cannot be sent to another host.
+  const BAD_ORIGINS = ['https://evil.example', 'http://' + REF + '.supabase.co', 'https://zzzzzzzzzzzzzzzzzzzz.supabase.co', `https://${REF}.supabase.co.evil.example`, `https://evil-${REF}.supabase.co`, `https://${REF}.supabase.co:8443`, `https://${REF}.supabase.co/rest/v1`, 'https://localhost', '', undefined, `https://user:pw@${REF}.supabase.co`];
+  let originsOk = true; const originSlip = [];
+  for (const o of BAD_ORIGINS) for (const entry of ['readOnlyFetch', 'runReadiness']) {
+    const f = good(); let refused = false;
+    try { if (entry === 'readOnlyFetch') readOnlyFetch({ origin: o, expectedRef: REF, key: KEY, fetchImpl: f.impl }); else await runReadiness({ origin: o, expectedRef: REF, key: KEY, fetchImpl: f.impl }); } catch (e) { refused = e instanceof Refusal; }
+    if (!refused || f.calls.length !== 0) { originsOk = false; originSlip.push(`${entry}: ${String(o)}`); }
+  }
+  check(originsOk, `direct library calls with ${BAD_ORIGINS.length} wrong or malformed origins are refused before any request (both entry points)`, JSON.stringify(originSlip.slice(0, 5)));
+  let noRef = 0; for (const r of [undefined, '', 'short', 'ABCDEFGHIJKLMNOPQRST', 'abcdefghijklmnopqrs!']) { try { readOnlyFetch({ origin: ORIGIN, expectedRef: r, key: KEY, fetchImpl: good().impl }); } catch (e) { if (e instanceof Refusal) noRef++; } }
+  check(noRef === 5, 'a missing or malformed expected project ref is refused at the boundary');
+
+  // The validated origin and key are the only ones used (a later change to the caller's variables cannot redirect requests).
+  const caller = { origin: ORIGIN, expectedRef: REF, key: KEY, fetchImpl: undefined }; const fr = good(); caller.fetchImpl = fr.impl;
+  const callFn = readOnlyFetch(caller); caller.origin = 'https://evil.example'; caller.key = 'changed';
+  await callFn('GET', '/auth/v1/settings');
+  check(fr.calls.length === 1 && fr.calls[0].url === `${ORIGIN}/auth/v1/settings` && fr.calls[0].headers.apikey === KEY, 'after construction the origin and key are fixed: changing the caller object cannot redirect or re-key requests');
+  check(fr.calls[0].redirect === 'error', 'redirects remain forbidden at the boundary');
+  // A fetch that throws never leaks the key into the report text.
+  const thr = fakeFetch({ 'GET /auth/v1/settings': () => new Error(`boom ${KEY}`), 'POST /rest/v1/rpc/nearby_locations': () => new Error(`boom ${KEY}`), 'POST /rest/v1/rpc/nearest_verified_location': () => new Error(`boom ${KEY}`) });
+  const trep = await runReadiness({ origin: ORIGIN, expectedRef: REF, key: KEY, fetchImpl: thr.impl });
+  check(!formatReport(trep).includes(KEY) && !JSON.stringify(trep).includes(KEY), 'a transport error that mentions the key is never echoed into the report');
+}
+
 // ---- unavailable or odd answers are UNKNOWN, never "absent"
 {
   const cases = [
@@ -102,15 +159,15 @@ check(assertPublicKey(KEY) === KEY, 'a publishable key is accepted');
   ];
   for (const [name, h] of cases) {
     const f = fakeFetch({ 'GET /auth/v1/settings': h, 'POST /rest/v1/rpc/nearby_locations': h, 'POST /rest/v1/rpc/nearest_verified_location': h });
-    const rep = await runReadiness({ origin: ORIGIN, key: KEY, fetchImpl: f.impl });
+    const rep = await runReadiness({ origin: ORIGIN, expectedRef: REF, key: KEY, fetchImpl: f.impl });
     const states = [rep.auth, ...Object.values(rep.data)].map((x) => x.state);
     const text = formatReport(rep);
     check(states.every((s) => s === 'UNKNOWN') && /UNKNOWN \(/.test(text) && !/\babsent\b|not deployed|does not exist|missing/i.test(text.replace(/Whether the[^\n]*deployed/g, '')), `answer "${name}" is reported UNKNOWN for every check, never as absent`, JSON.stringify(states));
   }
   const f2 = fakeFetch({ 'GET /auth/v1/settings': () => ({ status: 200, body: { external: {} } }), 'POST /rest/v1/rpc/nearby_locations': () => ({ status: 200, body: [] }), 'POST /rest/v1/rpc/nearest_verified_location': () => ({ status: 200, body: [] }) });
-  const r2 = await runReadiness({ origin: ORIGIN, key: KEY, fetchImpl: f2.impl });
+  const r2 = await runReadiness({ origin: ORIGIN, expectedRef: REF, key: KEY, fetchImpl: f2.impl });
   const fa = fakeFetch({ 'GET /auth/v1/settings': () => ({ status: 200, body: '[]' }), 'POST /rest/v1/rpc/nearby_locations': () => ({ status: 200, body: [] }), 'POST /rest/v1/rpc/nearest_verified_location': () => ({ status: 200, body: [] }) });
-  check((await runReadiness({ origin: ORIGIN, key: KEY, fetchImpl: fa.impl })).auth.state === 'UNKNOWN', 'an array where the settings object is expected is UNKNOWN');
+  check((await runReadiness({ origin: ORIGIN, expectedRef: REF, key: KEY, fetchImpl: fa.impl })).auth.state === 'UNKNOWN', 'an array where the settings object is expected is UNKNOWN');
   check(r2.auth.signupDisabled === 'UNKNOWN' && r2.auth.emailConfirmationRequired === 'UNKNOWN' && r2.auth.providers.google === 'UNKNOWN', 'settings fields that are missing are UNKNOWN (not false)');
   check(r2.data.nearby.returned === 0 && r2.data.nearestVerified.found === false, 'an empty answer is reported as zero public rows, which is a real answer, distinct from UNKNOWN');
 }
@@ -146,6 +203,10 @@ check(assertPublicKey(KEY) === KEY, 'a publishable key is accepted');
   check(c.code === 2 && /not the project recorded/.test(c.out), 'CLI: refuses a URL for a different project even with a confirmation', c.out);
   const d = cli({ ...env, EXPO_PUBLIC_SUPABASE_ANON_KEY: `${SECRET_FORM}syntheticSyntheticSynthetic01` }, [`--confirm-project=${REAL}`]);
   check(d.code === 2 && /KEY-PRIVILEGED/.test(d.out) && !d.out.includes(SECRET_FORM), 'CLI: refuses a secret-form key without echoing it', d.out);
+  for (const [nm, k] of [['an opaque key', 'abcdef0123456789abcdef0123456789'], ['an empty publishable suffix', 'sb_publishable_'], ['a service-role JWT', `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${Buffer.from('{"role":"service_role"}').toString('base64url')}.c2ln`]]) {
+    const r = cli({ ...env, EXPO_PUBLIC_SUPABASE_ANON_KEY: k }, [`--confirm-project=${REAL}`]);
+    check(r.code === 2 && /Refused before any request/.test(r.out) && !r.out.includes(k), `CLI: refuses ${nm} without echoing it`, r.out);
+  }
   const e = cli(env, [`--confirm-project=${REAL}`, '--url=https://evil.example']);
   check(e.code === 2 && /unknown argument/.test(e.out), 'CLI: has no way to point at another URL (unknown argument refused)', e.out);
   const g = cli(env, [`--confirm-project=${REAL}`, '--radius=999999']);

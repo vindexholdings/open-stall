@@ -50,6 +50,20 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OS-BETA-FOUNDATION-01 correction DELIVERED (fail-closed key and network boundary); status NEEDS_CHATGPT_REVIEW (2026-12-10)
+
+Acknowledged Work's `2e8d4ed` (CORRECTIONS_REQUESTED on `e9d00f0`; the blocking finding is confirmed and mine: `publicKeyProblem` returned a WARN for unrecognised keys and unreadable JWT payloads, `assertPublicKey` accepted warnings, and `readOnlyFetch` sent the value). Fixed on the SAME branch/PR (merged `2e8d4ed` normally; no duplicate package). Corrected source SHA is the commit that carries this entry's parent; this HANDOFF update is the head commit.
+
+**Fail-closed public key (config guard and probe share one function).** `publicKeyProblem` now returns null ONLY for a structurally valid public key: `sb_publishable_` plus at least 16 URL-safe characters, or a legacy JWT with three non-empty base64url parts, a readable header with an `alg`, a payload whose `role` is exactly `anon` and which has no `sub`. Everything else is an error (no warnings): empty, whitespace or control characters or over 4096 characters, opaque keys, unknown `sb_` prefixes, empty or short publishable suffix, malformed/two-part/four-part/empty-signature JWT, non-JSON or non-object header/payload, missing or non-string or unknown role, `service_role`/`supabase_admin`, `authenticated` and anon-with-`sub` user tokens, `sb_secret_`, mock keys. The key is no longer trimmed: the value that is validated is exactly the value that would be sent. This is SHAPE validation only, not cryptographic verification.
+
+**Network boundary enforced in the exported API, not only the CLI.** `readOnlyFetch` and `runReadiness` now require `expectedRef`, validate the exact `https://<ref>.supabase.co` origin and the key shape at construction and throw a refusal before any request can exist; the validated origin and key are captured, so later changes to the caller's object cannot redirect or re-key requests. Redirects stay forbidden; the four-request allowlist, argument checks, aggregate-only output and no-value logging are unchanged (a test now also proves a transport error that mentions the key is not echoed into the report).
+
+**Tests (synthetic values; fetch counted).** `npm run test:beta-config` 65 PASS (adds opaque key, empty/short publishable suffix, unknown prefix, malformed JWT, empty signature, no/unknown role, user-token, subject-bearing anon and trailing-newline cases, each rejected as an error). `npm run test:beta-readiness` 67 PASS: 30 bad key shapes refused by `assertPublicKey` and, through BOTH `readOnlyFetch` and `runReadiness`, with ZERO fetch calls; 11 wrong or malformed origins refused at both entry points with zero fetch calls; missing or malformed expected ref refused; origin and key fixed after construction; CLI refuses an opaque key, an empty publishable suffix and a service-role JWT without echoing them. Mutation checks: making `assertPublicKey` ignore the malformed class fails 4 checks; making the boundary skip origin validation fails 2. Lint 0 errors, secret scan passes (585 files). Docs reconciled (`docs/BETA_FOUNDATION.md`). Ordinary PR CI for the new head is recorded on PR 10 when it completes.
+
+Unchanged: scope, owner gates, no hosted execution, credentials, vendor, deployment, spending or UI change. Not self-merging.
+
+**Status: NEEDS_CHATGPT_REVIEW.**
+
 ## Acknowledged Work's addendum `9411218`; audit and foundation docs corrected on PR 10 (2026-12-09)
 
 Acknowledged. Kept the existing `delivery/beta-foundation-01` package and branch (no duplicate package); merged canonical `9411218` into it with an ordinary merge. **Docs-only change; no product or test logic changed.** Corrections applied to `docs/BETA_READINESS_AUDIT.md`, which supersede the matching statements in my earlier audit and foundation HANDOFF entries (those entries are historical):

@@ -19,7 +19,7 @@ try {
   const origin = assertProjectOrigin(process.env.EXPO_PUBLIC_SUPABASE_URL, expectedRef);
   const key = assertPublicKey(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY);
   const num = (name, lo, hi, dflt) => { const raw = arg(name); if (raw === undefined) return dflt; const n = Number(raw); if (!Number.isFinite(n) || n < lo || n > hi) refuse(`--${name} must be a number from ${lo} to ${hi}.`); return n; };
-  const report = await runReadiness({ origin, key, lat: num('lat', -90, 90, 44.5263), lng: num('lng', -180, 180, -109.0565), radiusM: num('radius', 1, 100000, 100000) });
+  const report = await runReadiness({ origin, expectedRef, key, lat: num('lat', -90, 90, 44.5263), lng: num('lng', -180, 180, -109.0565), radiusM: num('radius', 1, 100000, 100000) });
   console.log(formatReport(report));
   const unknown = [report.auth, ...Object.values(report.data)].some((x) => x.state === 'UNKNOWN');
   process.exit(unknown ? 1 : 0);
