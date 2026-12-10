@@ -4,7 +4,7 @@
 import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { validateBetaConfig } from './beta-config.mjs';
+import { publicKeyKind, validateBetaConfig } from './beta-config.mjs';
 import { buildQaEnv } from './qa-env.mjs';
 import { buildCleanEnv, makeTempHome } from './ux-detail-env.mjs';
 
@@ -95,8 +95,13 @@ check(rules(run(withOver({ EXPO_PUBLIC_SOMETHING_NEW: 'x' })), 'warn').join() ==
 check(run(withOver({ EXPO_PUBLIC_QA_MOCK: '0', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '0' })).ok, 'explicit zero values for the QA switches are accepted');
 check(run(withOver({ NOT_PUBLIC_ANYTHING: 'sentinel-private' })).ok, 'variables without the public prefix are ignored by the rules');
 
+// ---- key type drives credential transport (publishable keys are not JWTs)
+check(publicKeyKind(GOOD.EXPO_PUBLIC_SUPABASE_ANON_KEY) === 'publishable' && publicKeyKind(jwt('anon')) === 'legacy-jwt', 'key kind: a publishable key and a legacy anon JWT are told apart');
+check(['', 'abc', 'sb_publishable_', `${SECRET_FORM}syntheticSyntheticSynthetic01`, jwt('service_role'), jwt('authenticated')].every((k) => publicKeyKind(k) === null), 'key kind: every refused shape has no kind (so no credential form can be chosen for it)');
+
 // ---- the repository's own QA environment is rejected (regression: the mock configuration can never pass as a beta configuration)
 const qa = buildQaEnv({ PATH: '/usr/bin' }, 'http://192.168.0.5:54800');
+check(buildQaEnv({ EXPO_PUBLIC_FEEDBACK: '1' }, 'http://192.168.0.5:54800').EXPO_PUBLIC_FEEDBACK === '0', 'the QA launcher environment forces app feedback OFF even when the parent sets it to 1');
 const qaRes = run(qa);
 check(!qaRes.ok && ['URL-LOCAL', 'KEY-MOCK', 'QA-MOCK', 'QA-PLACEHOLDER-TILES', 'QA-LEAFLET-BASE', 'ATTR-MOCK'].every((r) => rules(qaRes, 'error').includes(r)), 'the real QA launcher environment is rejected on every QA marker', JSON.stringify(rules(qaRes, 'error')));
 

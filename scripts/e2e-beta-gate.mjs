@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// OS-BETA-FOUNDATION-01 (BR-3): real-browser test that, in a build WITHOUT EXPO_PUBLIC_FEEDBACK (the default and the beta setting), the undeployed
+// OS-BETA-FOUNDATION-01 (BR-3): real-browser test that, in a build WITHOUT feedback enabled (the default, the beta setting AND the regular QA launcher environment even when a hostile parent sets EXPO_PUBLIC_FEEDBACK=1), the undeployed
 // app-feedback surfaces are absent: Settings shows no feedback entry, each direct route (form, list, detail) shows only a plain notice, and the app
 // makes NO request to the feedback functions. The enabled path (flag = 1, mock backend) is covered by the existing e2e-feedback / e2e-nav suites.
 // Builds the real Expo web export and serves it; contacts no real service: every non-loopback request is aborted and every request to the (unused) local
@@ -11,6 +11,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
+import { buildQaEnv } from './qa-env.mjs';
 import { approvedChromePath, browserEnv, buildCleanEnv, makeTempHome } from './ux-detail-env.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -21,12 +22,10 @@ const out = reuse ?? mkdtempSync(join(tmpdir(), 'open-stall-betagate-'));
 if (!existsSync(join(out, 'index.html'))) {
   execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-    // The feedback flag is deliberately NOT set (the allowlist also guarantees a caller's value cannot leak in).
-    env: buildCleanEnv(process.env, HOME_DIR, {
-      EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${BACKEND_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: 'mock-anon-key-not-real',
-      EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${BACKEND_PORT}/tiles/{z}/{x}/{y}.png`, EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1',
-      EXPO_NO_TELEMETRY: '1', EXPO_NO_DOTENV: '1',
-    }),
+    // The REAL QA launcher environment (buildQaEnv), built from a hostile constructed parent that sets EXPO_PUBLIC_FEEDBACK=1: the launcher must force it off,
+    // so this build proves the regular QA configuration keeps feedback unavailable even when a caller's shell enables the flag. Everything else comes from the
+    // allowlisted environment plus a disposable HOME.
+    env: buildCleanEnv(process.env, HOME_DIR, buildQaEnv({ EXPO_PUBLIC_FEEDBACK: '1' }, `http://127.0.0.1:${BACKEND_PORT}`)),
   });
 }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.ttf': 'font/ttf' };

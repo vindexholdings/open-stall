@@ -14,6 +14,7 @@ export function buildQaEnv(parentEnv, base) {
     EXPO_PUBLIC_QA_MOCK: '1', // the sign-in screen shows the synthetic QA test account
     EXPO_PUBLIC_GOOGLE_SIGN_IN: '0', // forced off even if the parent shell sets it to 1
     EXPO_PUBLIC_APPLE_SIGN_IN: '0', // forced off even if the parent shell sets it to 1
+    EXPO_PUBLIC_FEEDBACK: '0', // forced off even if the parent shell sets it to 1: the QA mock has no feedback functions, so the feedback surfaces must stay hidden in QA
     EXPO_NO_TELEMETRY: '1',
     EXPO_NO_DOTENV: '1', // defence in depth for the CLI; dev bundles still read .env files themselves, hence the launcher's refusal
   };

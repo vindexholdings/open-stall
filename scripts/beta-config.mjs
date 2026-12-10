@@ -33,6 +33,12 @@ function hostClass(host) {
  * `alg`, a JSON payload whose `role` is exactly `anon` and that has no `sub` (a user token), and a non-empty signature.
  * This is SHAPE validation only. It is not cryptographic verification and cannot prove the key belongs to the project or is currently valid.
  */
+/** Which supported public-key type a VALID key is: 'publishable' (sb_publishable_...) or 'legacy-jwt' (an anon-role JWT). Returns null for anything publicKeyProblem refuses. */
+export function publicKeyKind(key) {
+  if (publicKeyProblem(key) !== null) return null;
+  return key.startsWith('sb_publishable_') ? 'publishable' : 'legacy-jwt';
+}
+
 export function publicKeyProblem(key) {
   const bad = (rule, message) => ({ level: 'error', rule, message });
   if (typeof key !== 'string' || key.length === 0) return bad('KEY-MALFORMED', 'The key is empty.');

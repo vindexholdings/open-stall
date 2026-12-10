@@ -47,7 +47,7 @@ const good = () => fakeFetch({
   const allowed = ALLOWED_REQUESTS.map((r) => `${r.method} ${r.path}`);
   check(f.calls.length === 4 && asked.every((a) => allowed.includes(a)), 'exactly four requests, every one on the allowlist', JSON.stringify(asked));
   check(f.calls.every((c) => c.url.startsWith(`${ORIGIN}/`) && c.redirect === 'error' && c.hasSignal), 'every request goes only to the project origin, never follows a redirect, and has a timeout');
-  check(f.calls.every((c) => Object.keys(c.headers).every((k) => ['apikey', 'Authorization', 'Content-Type'].includes(k)) && c.headers.apikey === KEY && c.headers.Authorization === `Bearer ${KEY}`), 'only the public key is sent, in the standard headers, nothing else');
+  check(f.calls.every((c) => Object.keys(c.headers).every((k) => ['apikey', 'Content-Type'].includes(k)) && c.headers.apikey === KEY && !('Authorization' in c.headers) && !JSON.stringify(c.headers).includes('Bearer')), 'a PUBLISHABLE key is sent only in the apikey header (plus the content header): never as an Authorization Bearer token', JSON.stringify(f.calls.map((c) => Object.keys(c.headers))));
   check(f.calls.filter((c) => c.method === 'GET').every((c) => c.body === undefined), 'GET requests carry no body');
   check(f.calls.filter((c) => c.method === 'POST').every((c) => { const b = JSON.parse(c.body); const spec = REVIEWED_RPCS[new URL(c.url).pathname.split('/').pop()].params; return Object.keys(b).every((k) => k in spec); }), 'POST bodies use only the reviewed argument names');
   check(rep.auth.state === 'OK' && rep.auth.emailConfirmationRequired === true && rep.auth.providers.google === false, 'auth settings are summarised (confirmation required = not autoconfirm)');
@@ -59,6 +59,22 @@ const good = () => fakeFetch({
   const cap = good(); cap.impl = fakeFetch({ 'GET /auth/v1/settings': () => AUTH_OK, 'POST /rest/v1/rpc/nearby_locations': () => ({ status: 200, body: Array.from({ length: 100 }, () => row('unverified')) }), 'POST /rest/v1/rpc/nearest_verified_location': () => ({ status: 200, body: [] }) }).impl;
   const capRep = await runReadiness({ origin: ORIGIN, expectedRef: REF, key: KEY, fetchImpl: cap.impl });
   check(capRep.data.nearby.cappedAt100 === true && /CAPPED at 100/.test(formatReport(capRep)), 'a full page is reported as CAPPED (at least), not as a total');
+}
+
+// ---- legacy anon JWT: the documented legacy credential form is kept, with the same allowlist and aggregates
+{
+  const b64u = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const JWT_KEY = `${b64u({ alg: 'HS256', typ: 'JWT' })}.${b64u({ role: 'anon', iss: 'supabase', ref: REF })}.c2lnbmF0dXJl`;
+  const f = good();
+  const rep = await runReadiness({ origin: ORIGIN, expectedRef: REF, key: JWT_KEY, fetchImpl: f.impl });
+  const asked = f.calls.map((c) => `${c.method} ${new URL(c.url).pathname}`).sort();
+  check(f.calls.length === 4 && asked.every((a) => ALLOWED_REQUESTS.map((r) => `${r.method} ${r.path}`).includes(a)), 'legacy anon JWT: the same four allowlisted requests');
+  check(f.calls.every((c) => c.headers.apikey === JWT_KEY && c.headers.Authorization === `Bearer ${JWT_KEY}` && Object.keys(c.headers).every((k) => ['apikey', 'Authorization', 'Content-Type'].includes(k))), 'legacy anon JWT: sent in apikey and in the documented legacy Authorization form, nothing else');
+  check(rep.data.nearby.returned === 3 && rep.auth.state === 'OK' && !formatReport(rep).includes(JWT_KEY) && !JSON.stringify(rep).includes(JWT_KEY), 'legacy anon JWT: same aggregates, and the key never appears in the report');
+  // The header rule follows the validated key type, so a refused key (any user-token or malformed JWT) never gets as far as choosing headers.
+  const userTok = `${b64u({ alg: 'HS256' })}.${b64u({ role: 'authenticated', sub: 'u' })}.c2ln`; const fz = good(); let ref = false;
+  try { await runReadiness({ origin: ORIGIN, expectedRef: REF, key: userTok, fetchImpl: fz.impl }); } catch (e) { ref = e instanceof Refusal; }
+  check(ref && fz.calls.length === 0, 'a signed-in user token is refused before any request (no Authorization form exists for it)');
 }
 
 // ---- the wrapper refuses everything else (nothing reaches the fake)

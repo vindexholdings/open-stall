@@ -50,6 +50,18 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OS-BETA-FOUNDATION-01 second correction DELIVERED (QA feedback flag; key-type credential transport); status NEEDS_CHATGPT_REVIEW (2026-12-10)
+
+Acknowledged Work's `cef7195` (key and network-boundary correction CLOSED on `d07a46a`; two remaining corrections, both mine and both confirmed). Merged `cef7195` normally into the SAME branch/PR; only the two bounded corrections plus matching tests and docs. Read of the in-progress CI run `48445981413` is Work's; this head gets its own CI, recorded on PR 10.
+
+**1. QA launcher forces `EXPO_PUBLIC_FEEDBACK` off.** `scripts/qa-env.mjs` `buildQaEnv` now sets it to `0` whatever the parent holds (like the Google/Apple flags). The dedicated flag-on suites build their own environments and are unaffected. Regression: the existing QA constructed-parent test (`npm run qa:selftest`, 66 PASS) now sets the parent flag to `1` and proves child `0`, parent unchanged, and that BOTH `qa-app.mjs` and `qa-kit-browser-check.mjs` build their env with `buildQaEnv` (and `qa-app` has no override of its own); `test:beta-config` also asserts it. The real-browser `e2e-beta-gate` suite (15 PASS) now builds from the REAL QA launcher environment with a hostile constructed parent (`EXPO_PUBLIC_FEEDBACK=1`) and proves Settings has no feedback entry, the three direct routes show only the notice, and there are ZERO feedback RPC calls. Mutation check: removing the override makes that suite FAIL its Settings checks.
+
+**2. Credential transport by validated key type.** New `publicKeyKind` (null for anything `publicKeyProblem` refuses). `readOnlyFetch` builds headers by kind: a publishable key is sent ONLY in `apikey` (plus the content header on POST), never as `Authorization: Bearer`; only a validated legacy anon JWT also keeps the documented legacy `Authorization: Bearer`. No user-token or service form exists. Source: Supabase API-key documentation (known limitations), checked 2026-12-09; a protocol-conformance choice, NOT a measured authentication result and nothing was run against a hosted system. Tests model both key types: the previous assertion that required Bearer for the synthetic publishable key was wrong and is replaced (publishable: only `apikey`/`Content-Type`, no Authorization, no `Bearer` anywhere); a new legacy-JWT block asserts `apikey` + legacy Authorization, the same four allowlisted requests, the same aggregates and no key in the report; a user-token JWT is refused before any request. `npm run test:beta-readiness` 71 PASS, `npm run test:beta-config` 68 PASS. Mutation check: forcing Bearer for all keys fails a check.
+
+**Verification run (local, Claude):** `npm run check` (lint 0 errors, typecheck, vitest all packages, secret scan 585 files), test:ux-detail-env, qa:selftest 66, beta-gate 15, config 68, readiness 71. Docs reconciled (`docs/BETA_FOUNDATION.md`). Unchanged: scope, owner gates, no hosted execution, no credentials or env files, no vendor, deployment, spend or UI change. Not self-merging.
+
+**Status: NEEDS_CHATGPT_REVIEW.**
+
 ## OS-BETA-FOUNDATION-01 correction DELIVERED (fail-closed key and network boundary); status NEEDS_CHATGPT_REVIEW (2026-12-10)
 
 Acknowledged Work's `2e8d4ed` (CORRECTIONS_REQUESTED on `e9d00f0`; the blocking finding is confirmed and mine: `publicKeyProblem` returned a WARN for unrecognised keys and unreadable JWT payloads, `assertPublicKey` accepted warnings, and `readOnlyFetch` sent the value). Fixed on the SAME branch/PR (merged `2e8d4ed` normally; no duplicate package). **Corrected source SHA `d07a46a`** (code, tests, docs and this entry in one commit); a following HANDOFF-only commit, if any, only adjusts this line.

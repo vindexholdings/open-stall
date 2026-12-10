@@ -13,7 +13,7 @@
 //
 // It never invokes feedback, rewards, account, moderation or any mutation function, never signs up or signs in, never uses a service-role key,
 // and accepts no arbitrary URL: the host must be exactly <project ref>.supabase.co for the ref recorded in ENVIRONMENT.md.
-import { publicKeyProblem } from './beta-config.mjs';
+import { publicKeyKind, publicKeyProblem } from './beta-config.mjs';
 
 export const REVIEWED_RPCS = {
   nearby_locations: { migration: '20261004000002_public_access.sql', params: { p_lat: 'number', p_lng: 'number', p_radius_m: 'number', p_limit: 'number', p_verified_only: 'boolean' } },
@@ -72,7 +72,10 @@ function checkBody(rpc, body) {
 export function readOnlyFetch({ origin: rawOrigin, expectedRef, key: rawKey, fetchImpl = globalThis.fetch }) {
   const origin = assertProjectOrigin(rawOrigin, expectedRef);
   const key = assertPublicKey(rawKey);
-  const headers = (post) => ({ apikey: key, Authorization: `Bearer ${key}`, ...(post ? { 'Content-Type': 'application/json' } : {}) });
+  // Headers follow the validated key TYPE. A publishable key is not a JWT: it goes only in `apikey` and is never sent as a Bearer token
+  // (Supabase API-key docs, "known limitations"). Only a validated legacy anon-role JWT keeps the documented legacy Authorization form.
+  const legacyJwt = publicKeyKind(key) === 'legacy-jwt';
+  const headers = (post) => ({ apikey: key, ...(legacyJwt ? { Authorization: `Bearer ${key}` } : {}), ...(post ? { 'Content-Type': 'application/json' } : {}) });
   return async function call(method, path, body) {
     const rule = ALLOWED_REQUESTS.find((r) => r.method === method && r.path === path);
     if (!rule) throw new Refusal(`${method} ${path} is not on the read-only allowlist.`);
