@@ -136,6 +136,8 @@ const cli = (over, args = []) => {
 };
 const goodCli = cli({ ...GOOD, EXPO_PUBLIC_SUPABASE_URL: 'https://xzzbcejgprilmolvdaes.supabase.co', SYNTHETIC_DECOY_SECRET: 'SENTINELDECOY' });
 check(goodCli.code === 0 && /^OK: no errors/m.test(goodCli.out), 'CLI: a good configuration for the project recorded in ENVIRONMENT.md exits 0', goodCli.out);
+check(/Legal content \(informational[^)]*not a backend or provider check\): NOT APPROVED/.test(goodCli.out) && /not ready privacy  status=unavailable/.test(goodCli.out) && goodCli.code === 0, 'CLI: reports the shipped legal pages as NOT APPROVED as information only (still exit 0, labelled as not a backend/provider check)');
+check(/Legal content[^\n]*NOT APPROVED/.test(cli({ ...GOOD, EXPO_PUBLIC_QA_MOCK: '1' }).out) && cli({ ...GOOD, EXPO_PUBLIC_QA_MOCK: '1' }).code === 1, 'CLI: the legal line is informational and does not change a failing configuration result');
 check(!/SENTINELDECOY/.test(goodCli.out) && !goodCli.out.includes(GOOD.EXPO_PUBLIC_SUPABASE_ANON_KEY) && !goodCli.out.includes('tiles.synthetic.example'), 'CLI: prints no value and ignores non-public variables');
 const wrongProject = cli(GOOD);
 check(wrongProject.code === 1 && /URL-WRONG-PROJECT/.test(wrongProject.out), 'CLI: a bundle for a different project than ENVIRONMENT.md exits 1', wrongProject.out);

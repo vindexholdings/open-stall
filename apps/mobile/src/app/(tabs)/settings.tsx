@@ -12,6 +12,7 @@ import { Screen } from '../../components/Screen';
 import { Section } from '../../components/Section';
 import { StatusBanner } from '../../components/StatusBanner';
 import { TextField } from '../../components/TextField';
+import { LEGAL_DOCUMENTS, LEGAL_KINDS } from '../../legal/documents';
 
 const MODES: { key: DisplayMode; label: string; hint: string }[] = [
   { key: 'plain', label: 'Plain', hint: 'Straightforward wording.' },
@@ -88,6 +89,12 @@ export default function SettingsScreen() {
           <SecondaryButton label="My feedback" onPress={() => router.push('/feedback/mine')} />
         </Section>
       ) : null}
+
+      <Section title="Privacy, terms and guidelines" hint="Not available yet: the approved text has not been provided. These pages are placeholders and ask you to agree to nothing.">
+        {LEGAL_KINDS.map((k) => (
+          <SecondaryButton key={k} label={LEGAL_DOCUMENTS[k].title} onPress={() => router.push(`/legal/${k}`)} accessibilityHint="Opens a read-only page. Its text is not available yet." />
+        ))}
+      </Section>
 
       {signedIn ? (
         <Section title="Display name">

@@ -179,6 +179,7 @@ export default function SignInScreen() {
       ) : (
         <Text style={styles.body}>Sign-in with Google or Apple isn’t available in this build yet. Use your email and password.</Text>
       )}
+      {mode === 'sign-up' ? <SecondaryButton label="Privacy, Terms and Guidelines" onPress={() => router.push('/legal')} accessibilityHint="Opens read-only pages. Their text is not available yet, and creating an account does not ask you to agree to them." /> : null}
       <SecondaryButton label="Not now, back to restrooms" onPress={() => router.replace('/')} />
     </Screen>
   );

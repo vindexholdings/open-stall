@@ -63,5 +63,18 @@ check(!/\.\.\.process\.env/.test(src) && !/spawnSync/.test(src) && !/process\.en
   check(!/\.\.\.process\.env/.test(ms), 'maps harness: no inherited-env spread anywhere');
 }
 
+// ---- OS-BETA-LEGAL-PREP-01: the legal-pages harness launches its children only with the allowlisted environment and a disposable HOME
+{
+  const ls = readFileSync(new URL('./e2e-legal.mjs', import.meta.url), 'utf8');
+  check(/execFileSync\('npx'[\s\S]{0,260}env: buildCleanEnv\(process\.env, HOME_DIR, buildQaEnv\(\{\}/.test(ls), 'legal harness: the Expo export call site passes buildCleanEnv(process.env, HOME_DIR, buildQaEnv({}, ...))');
+  check(/chromium\.launch\([\s\S]{0,200}env: browserEnv\(process\.env, HOME_DIR\)/.test(ls), 'legal harness: the chromium.launch call site passes browserEnv(...)');
+  check(!/\.\.\.process\.env/.test(ls) && !/spawnSync/.test(ls) && !/process\.env\.HOME/.test(ls), 'legal harness: no inherited-env spread, no discovery spawn, no caller-HOME read');
+  const hostile = { ...parent, EXPO_PUBLIC_FEEDBACK: '1', EXPO_PUBLIC_GOOGLE_SIGN_IN: '1' };
+  const { buildQaEnv } = await import('./qa-env.mjs');
+  const lh = makeTempHome();
+  const env = buildCleanEnv(hostile, lh, buildQaEnv({}, 'http://127.0.0.1:54822'));
+  check(!Object.values(env).some((v) => /sentinel|synthetic/.test(String(v))) && env.HOME === lh && env.EXPO_PUBLIC_FEEDBACK === '0', 'legal harness: the constructed environment carries no parent secret or HOME, and the QA launcher values win (feedback forced off)');
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);

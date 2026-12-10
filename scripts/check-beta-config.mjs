@@ -6,6 +6,7 @@
 // Output lists rule ids, variable NAMES and fixed messages, never values. Exit 0 = no errors, 1 = errors, 2 = bad usage.
 import { readFileSync } from 'node:fs';
 import { validateBetaConfig } from './beta-config.mjs';
+import { describeLegalReadiness, legalReadiness, readShippedRecords } from './legal-readiness.mjs';
 
 const args = process.argv.slice(2);
 const known = (a) => a === '--allow-feedback' || a.startsWith('--allow-host=');
@@ -28,5 +29,7 @@ for (const f of result.findings) console.log(`${f.level === 'error' ? 'ERROR' : 
 const errors = result.findings.filter((f) => f.level === 'error').length;
 const warns = result.findings.length - errors;
 console.log(result.ok ? `OK: no errors (${warns} warning${warns === 1 ? '' : 's'}).` : `NOT READY: ${errors} error${errors === 1 ? '' : 's'}, ${warns} warning${warns === 1 ? '' : 's'}.`);
+// Informational only: it never changes the exit code (an unapproved legal page is a content gate, not a configuration error).
+for (const line of describeLegalReadiness(legalReadiness(readShippedRecords()))) console.log(line);
 console.log('Limits: this does not prove the backend works, that the licence terms are met, or that the built app matches these values.');
 process.exit(result.ok ? 0 : 1);

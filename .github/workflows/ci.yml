@@ -77,6 +77,8 @@ jobs:
         run: npm run test:beta-readiness
       - name: App feedback gated off by default (real browser; Settings and direct routes show no feedback and make no feedback request)
         run: npm run test:e2e:beta-gate
+      - name: Legal pages (real browser, read-only drafts)
+        run: npm run test:e2e:legal
       - name: App feedback enabled path (real browser, mock backend; flag on)
         run: npm run test:e2e:feedback
       - name: Compact detail harness environment isolation (constructed synthetic parent)

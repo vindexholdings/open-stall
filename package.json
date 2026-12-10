@@ -34,6 +34,7 @@
     "test:e2e:ux-detail": "node scripts/e2e-ux-detail.mjs",
     "test:ux-detail-env": "node scripts/ux-detail-env-selftest.mjs",
     "test:e2e:beta-gate": "node scripts/e2e-beta-gate.mjs",
+    "test:e2e:legal": "node scripts/e2e-legal.mjs",
     "test:e2e:feedback": "node scripts/e2e-feedback.mjs",
     "test:beta-config": "node scripts/beta-config-selftest.mjs",
     "test:beta-readiness": "node scripts/beta-readiness-selftest.mjs",
