@@ -529,7 +529,9 @@ try {
     st = await waitLayer(page, 'satellite', 'placeholder');
     check(st.zooms.join() === '18', 'zoom: Satellite supports 18, so the view comes down to 18 and no tile beyond it is requested', JSON.stringify(st.zooms));
     check(satHits.every((h) => Number(h.split('/')[2]) <= 18), 'zoom: no satellite tile above its configured maximum was requested');
-    check(await page.locator('.leaflet-control-zoom-in.leaflet-disabled').count() === 1, 'zoom: the zoom-in control is disabled at the satellite maximum');
+    let zoomDisabled = false; // Leaflet updates the control when its zoom animation ends, so allow that moment
+    for (let i = 0; i < 20 && !zoomDisabled; i++) { zoomDisabled = (await page.locator('.leaflet-control-zoom-in.leaflet-disabled').count()) === 1; if (!zoomDisabled) await page.waitForTimeout(150); }
+    check(zoomDisabled, 'zoom: the zoom-in control is disabled at the satellite maximum');
     await layerBtn(page, 'Street').click();
     st = await waitLayer(page, 'street', 'placeholder');
     check(st.zooms.join() === '18', 'zoom: back on Street the view stays at 18 (not reset)', JSON.stringify(st.zooms));
