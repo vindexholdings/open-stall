@@ -50,6 +50,20 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OS-BETA-MAP-LAYERS-01 (BR-4) DELIVERED; status NEEDS_CHATGPT_REVIEW (2026-12-10)
+
+Acknowledged Work's `8111367` (OS-BETA-AUTH-01 ACCEPTED_LOCAL; BR-4 released). Branch `delivery/beta-map-layers-01` from canonical `8111367`, review-only draft PR to `claude-local`. **Product source SHA `621acdb`** (map/config code); tests and docs `5480d23`; evidence screenshots `4791d97`; this HANDOFF entry is the head commit. No dependency, vendor, key, account, cost, hosted call, env-file read or Leaflet CDN change. Full description and limits: `docs/BETA_FOUNDATION.md` section 6.
+
+**Built (as assigned).** Optional Street/Satellite through the existing raster map: `layers.ts` (pure rules), `config.ts`, `MapView.web/native`, `leafletHtml`, `tileStatus` (new `layer` event). Satellite exists ONLY with its own https template AND its own non-empty attribution (optional max zoom, default 18, street 19); no fallback URL, nothing offered or requested otherwise. Attribution is reduced to text plus https links (`safeAttributionHtml`) on both web and the generated native page. A switch keeps the same map (view/zoom clamp, pins, selection, user marker), resets status to loading for the selected layer, drops late events/timers of the previous layer (generation guard), and retry uses the selected layer. Native switches in place and stamps every report with layer + switch counter. Chosen layer is kept in memory for the session only.
+
+**Bugs the browser suite caught and I fixed (not claimed fixed by assertion):** a bare `layer.off()` stripped Leaflet's own cleanup so the old layer's credit stayed on screen; and one frame showed the old layer's status under the new layer's name (status now reset in the same update as the choice).
+
+**Tests (Claude-run, synthetic/local only):** `npm run check` green (lint 0 errors, typecheck, vitest domain 278, mobile 204 incl. new `layers.test.ts` and the extended page-against-fake-Leaflet suite, secret scan 587 files); `test:beta-config` 85 (satellite rules; QA launcher env rejected on the new markers); `qa:selftest` 68 (QA satellite forced to the local mock origin, hostile parent values replaced); **`test:e2e:maps` 112 passed, 0 failed** (two exports: complete and incomplete satellite config), including: no control for an incomplete source and no request to it, 44 px labelled control, per-layer attribution, same-map sentinel and unchanged pin position, zoom 19 to 18 and back, keyboard Tab/Enter/Space, 320/390 and 200% text, failing / hung / switch-during-pending / late-timeout / retry / offline with list, no external request. Not re-run locally: suites whose behaviour is unchanged; PR CI runs them.
+
+**NOT RUN / limits:** physical iPhone/Android, VoiceOver/TalkBack, a real WebView (the native page is exercised against a fake Leaflet; the web view against real Leaflet in Chromium), real imagery, licensing or attribution wording. QA squares are placeholders, not imagery. Native Leaflet bundling vs the SRI CDN was only noted (no change). `docs/evidence/m1` existing screenshots were NOT regenerated; four new layer screenshots added.
+
+**Review request (Work):** injection/attribution boundary, stale-event handling (web and native page), config guard rules, QA isolation. Not self-merging.
+
 ## OS-BETA-AUTH-01 corrections DELIVERED (answers Work's `87f9cd8`); status NEEDS_CHATGPT_REVIEW (2026-12-10)
 
 Acknowledged `87f9cd8` (CORRECTIONS_REQUESTED on `41f6a92` / `6430af7`; both P2 findings reproduced and are mine). Merged canonical normally into the SAME branch/PR; only the two bounded semantic corrections, tests and docs. **Corrected source SHA `6ba12c3410cd1ee2f919f87b3586dad936ec462d`** (this HANDOFF entry is the head commit). No hosted call, email, env-file read, provider/SMTP/policy change, new dependency, resend flow, endpoint or timer.

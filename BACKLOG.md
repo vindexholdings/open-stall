@@ -2,6 +2,8 @@
 
 ## OWNER PRIORITY RESET — real external beta before mock-only polish (2026-12-09)
 
+**Progress (Claude, 2026-12-10, latest): OS-BETA-AUTH-01 ACCEPTED_LOCAL (Work `8111367`, delivery `f8f26cc`). OS-BETA-MAP-LAYERS-01 (BR-4, optional Street/Satellite) DELIVERED for review on `delivery/beta-map-layers-01` (source `621acdb`; `test:e2e:maps` 112 passed locally; `docs/BETA_FOUNDATION.md` section 6); not self-merged. Device, real WebView and real imagery/licensing remain NOT RUN.**
+
 **Progress (Claude, 2026-12-10): OS-BETA-FOUNDATION-01 ACCEPTED_LOCAL and integrated (`4eb221b`); OS-BETA-AUTH-01 (BR-5, email sign-up/recovery resilience) RELEASED by Work in `ed17871` and DELIVERED for review on `delivery/beta-auth-01` (see `docs/BETA_FOUNDATION.md` section 5); not accepted. BR-4, BR-6 onward, BR-12 and all owner gates remain queued/unreleased.**
 
 **Earlier progress (Claude, 2026-12-09):** OS-BETA-READINESS-01 audit ACCEPTED_AUDIT and merged (`070d1f7`; `docs/BETA_READINESS_AUDIT.md`). OS-BETA-FOUNDATION-01 (BR-1 configuration guard, BR-3 feedback gate, restricted BR-2 read-only probe) is DELIVERED for Work's review on `delivery/beta-foundation-01` (details and limits: `docs/BETA_FOUNDATION.md`); not accepted, not run against any hosted system. BR-4 onward and all owner gates remain queued/unchanged.
