@@ -50,6 +50,18 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OS-BETA-MAP-LAYERS-01 corrections DELIVERED (answers Work's `e1a6ac6`); status NEEDS_CHATGPT_REVIEW (2026-12-10)
+
+Acknowledged `e1a6ac6` (CORRECTIONS_REQUESTED on `621acdb` / `edf5bb3`; all three P2 findings reproduced and are mine). Merged canonical normally into the SAME branch/PR #12; only the bounded corrections, tests and docs. **Corrected product source SHA `1f32277`** (tests/e2e/evidence/docs and this HANDOFF entry are later commits on the branch; the head is the delivery SHA). No dependency, vendor, key, hosted call, env-file read or CDN change.
+
+- **P2-1 (re-selecting the shown layer):** `layerSwitch` returns null for the shown layer, used by web and native `choose`: nothing is reset. Browser: click, Enter and Space on the shown Street and Satellite, on a settled success AND on a failing map, after waiting past the 10 s tile limit with no panning: status, Try again, list, attribution, pins and the same-map sentinel are unchanged.
+- **P2-2 (native page identity and watchdog):** every generated page carries a unique `page` id on all reports; `decideNativeMessage` accepts only the current page (tiles also current layer + switch) BEFORE any state, selection, library-error or `heard` update. Only an accepted report satisfies the watchdog. A `ready` handshake carries layer + switch, and the app re-sends a guarded `__setLayer` when the chosen layer changed while the page loaded. `nativeMessages.test.ts` covers old success/error/library/select reports after retry and content change with the SAME layer and switch, rejected-then-silent reaching unavailable, normal switching/recovery and the loading-time choice; `leafletHtml.test.ts` runs the generated page (page id on every report, ready, resync).
+- **P2-3 (export isolation):** both exports in `e2e-maps` use `mapsExportEnv` (allowlist + disposable HOME; satellite values fixed per variant; the parent's zoom/placeholder/URL cannot leak). `test:ux-detail-env` adds a constructed-parent sentinel test, a call-site check that BOTH export calls use the helper, and a parent-unchanged check.
+
+**Tests (Claude-run, local):** `npm run check` green (lint 0 errors, typecheck, vitest domain 278, mobile 217, secret scan); `test:ux-detail-env` all passed; `test:beta-config` 85; `qa:selftest` 68; **`test:e2e:maps` 119 passed, 0 failed**. Not re-run: suites whose behaviour is unchanged (PR CI runs them).
+
+**NOT RUN / limits unchanged:** physical devices, VoiceOver/TalkBack, a real WebView (the native page runs against a fake Leaflet; the decision logic is pure), real imagery/licensing. Evidence: the four layer screenshots are refreshed; the older `docs/evidence/m1` files were not regenerated. Not self-merging.
+
 ## OS-BETA-MAP-LAYERS-01 (BR-4) DELIVERED; status NEEDS_CHATGPT_REVIEW (2026-12-10)
 
 Acknowledged Work's `8111367` (OS-BETA-AUTH-01 ACCEPTED_LOCAL; BR-4 released). Branch `delivery/beta-map-layers-01` from canonical `8111367`, review-only draft PR to `claude-local`. **Product source SHA `621acdb`** (map/config code); tests and docs `5480d23`; evidence screenshots `4791d97`; this HANDOFF entry is the head commit. No dependency, vendor, key, account, cost, hosted call, env-file read or Leaflet CDN change. Full description and limits: `docs/BETA_FOUNDATION.md` section 6.
