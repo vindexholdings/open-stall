@@ -89,7 +89,7 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     const tiles: Tile[] = [];
     // Every tile layer the page creates, with its own handlers. `off()` is only RECORDED (handlers stay), so a test can still deliver a
     // late event from a replaced layer and prove the page itself ignores it, not just the library.
-    type FakeLayer = { url: string; maxZoom: number; attribution: string; handlers: Record<string, ((e?: unknown) => void)[]>; offCalled: boolean; removed: boolean; added: boolean; on: (n: string, fn: (e?: unknown) => void) => FakeLayer; off: () => FakeLayer; addTo: () => FakeLayer };
+    type FakeLayer = { url: string; maxZoom: number; attribution: string; handlers: Record<string, ((e?: unknown) => void)[]>; offCalled: boolean; removed: boolean; added: boolean; on: (n: string | Record<string, (e?: unknown) => void>, fn?: (e?: unknown) => void) => FakeLayer; off: (hs?: unknown) => FakeLayer; addTo: () => FakeLayer };
     const layers: FakeLayer[] = [];
     let maxZoomSet: number | null = null;
     const mapHandlers: Record<string, (() => void)[]> = {};
@@ -116,8 +116,12 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
         offCalled: false,
         removed: false,
         added: false,
-        on: (n, fn) => { (l.handlers[n] ??= []).push(fn); return l; },
-        off: () => { l.offCalled = true; return l; },
+        on: (n: string | Record<string, (e?: unknown) => void>, fn?: (e?: unknown) => void) => {
+          if (typeof n === 'string') (l.handlers[n] ??= []).push(fn!);
+          else for (const [k, f] of Object.entries(n)) (l.handlers[k] ??= []).push(f);
+          return l;
+        },
+        off: (hs?: unknown) => { l.offCalled = hs !== undefined; return l; }, // a bare off() would strip Leaflet's own handlers, so the page must pass ITS handlers
         addTo: () => { l.added = true; return l; },
       };
       layers.push(l);

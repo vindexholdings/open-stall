@@ -45,7 +45,7 @@ export function buildLeafletHtml(
   function post(msg) { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
   if (typeof L === 'undefined') { post({ type: 'library-error' }); return; }
   var map = L.map('map').setView([d.center.latitude, d.center.longitude], d.zoom);
-  var seq = d.seq, gen = 0, activeId = null, layer = null;
+  var seq = d.seq, gen = 0, activeId = null, layer = null, handlers = null;
   // Status describes the tiles of the CURRENT viewport and zoom, measured after every tile event and move (never lifetime totals),
   // so earlier or cached tiles cannot hide a failure now on screen and a failure ends with its view.
   var mapEl = document.getElementById('map');
@@ -92,13 +92,16 @@ export function buildLeafletHtml(
     var mine = ++gen;
     seq = newSeq; activeId = def.id; last = '';
     clearTimeout(recheck); if (pending) { clearTimeout(pending); pending = null; }
-    if (layer) { layer.off(); map.removeLayer(layer); }
+    if (layer) { layer.off(handlers); map.removeLayer(layer); } // only OUR listeners: Leaflet's own 'remove' handlers clear the old attribution
     map.setMaxZoom(def.maxZoom);
     var next = L.tileLayer(def.urlTemplate, { attribution: def.attribution, maxZoom: def.maxZoom });
     layer = next;
-    next.on('tileloadstart', function (e) { if (mine !== gen) return; zoomOf.set(e.tile, e.coords.z); startedAt.set(e.tile, Date.now()); failed.delete(e.tile); report(); });
-    next.on('tileload', function (e) { if (mine !== gen) return; zoomOf.set(e.tile, e.coords.z); failed.delete(e.tile); report(); });
-    next.on('tileerror', function (e) { if (mine !== gen) return; zoomOf.set(e.tile, e.coords.z); failed.add(e.tile); report(); });
+    handlers = {
+      tileloadstart: function (e) { if (mine !== gen) return; zoomOf.set(e.tile, e.coords.z); startedAt.set(e.tile, Date.now()); failed.delete(e.tile); report(); },
+      tileload: function (e) { if (mine !== gen) return; zoomOf.set(e.tile, e.coords.z); failed.delete(e.tile); report(); },
+      tileerror: function (e) { if (mine !== gen) return; zoomOf.set(e.tile, e.coords.z); failed.add(e.tile); report(); }
+    };
+    next.on(handlers);
     next.addTo(map);
     report();
   }

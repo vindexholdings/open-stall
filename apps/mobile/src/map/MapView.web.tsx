@@ -91,13 +91,16 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
       let gen = 0;
       let tileLayer: L.TileLayer | undefined;
       let activeId: MapLayerId | undefined;
+      let handlers: L.LeafletEventHandlerFnMap = {};
       const activate = (def: MapLayer) => {
         if (activeId === def.id) return;
         const mine = ++gen;
         activeId = def.id;
         clearTimeout(recheck);
         if (tileLayer) {
-          tileLayer.off();
+          // Remove only OUR listeners: a bare off() would also strip Leaflet's own 'remove' handlers, which clear the old layer's
+          // attribution and map events, leaving the previous layer's credit on screen.
+          tileLayer.off(handlers);
           m.removeLayer(tileLayer);
         }
         // Leaflet lowers the zoom itself when the new layer supports less, and the same view otherwise stays put.
@@ -110,9 +113,12 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
           fn();
         };
         // Listeners go on BEFORE the layer is added, so the first tiles are observed too.
-        next.on('tileloadstart', (ev: L.TileEvent) => live(ev, () => { startedAt.set(ev.tile, Date.now()); failed.delete(ev.tile); measure(); }));
-        next.on('tileload', (ev: L.TileEvent) => live(ev, () => { failed.delete(ev.tile); measure(); }));
-        next.on('tileerror', (ev: L.TileErrorEvent) => live(ev, () => { failed.add(ev.tile); measure(); }));
+        handlers = {
+          tileloadstart: (ev: L.TileEvent) => live(ev, () => { startedAt.set(ev.tile, Date.now()); failed.delete(ev.tile); measure(); }),
+          tileload: (ev: L.TileEvent) => live(ev, () => { failed.delete(ev.tile); measure(); }),
+          tileerror: (ev: L.TileErrorEvent) => live(ev, () => { failed.add(ev.tile); measure(); }),
+        } as L.LeafletEventHandlerFnMap;
+        next.on(handlers);
         bump({ type: 'layer', placeholder: def.placeholder });
         next.addTo(m);
         measure();
@@ -171,6 +177,8 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     layerRef.current = next; // set now, so a rebuild in the same render already uses the chosen layer
     setChosenLayer(id);
     setLayerId(id);
+    // The previous layer's status must not be shown for even one frame under the new layer's name.
+    setState((s) => ({ token, facts: initialFacts(next.placeholder, s.token === token ? s.facts.offline : false) }));
   };
 
   const status = tileStatusOf(facts);

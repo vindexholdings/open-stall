@@ -475,7 +475,8 @@ try {
     };
   }, REGION);
   const layerBtn = (page, name) => page.getByRole('button', { name, exact: true });
-  const waitLayer = async (page, layer, status, maxMs = 8000) => { const t0 = Date.now(); let st; while (Date.now() - t0 < maxMs) { st = await layerState(page); if (st.layer === layer && st.status === status) return st; await page.waitForTimeout(100); } return st; };
+  // Waits for the layer AND status; for a working layer ('placeholder') also for its own tiles to be on screen, so the checks read a settled view.
+  const waitLayer = async (page, layer, status, maxMs = 8000) => { const t0 = Date.now(); let st; while (Date.now() - t0 < maxMs) { st = await layerState(page); if (st.layer === layer && st.status === status && (status !== 'placeholder' || (layer === 'satellite' ? st.satLoaded : st.streetLoaded) > 0)) return st; await page.waitForTimeout(100); } return st; };
   const zoomClick = async (page, dir) => { await page.locator(`.leaflet-control-zoom-${dir}`).click(); await page.waitForTimeout(700); };
   const hitsBefore = () => ({ s: satHits.length, t: tileHits.length });
 
