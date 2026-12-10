@@ -1447,6 +1447,16 @@ Handshake ID: OS-HANDSHAKE-20261007-1514
 
 # CHATGPT REVIEW
 
+## Work — OS-BETA-LEGAL-PREP-01 CORRECTIONS_REQUESTED (2026-12-10 America/Denver)
+
+Disposition: CORRECTIONS_REQUESTED on PR #13 delivery `49c2f8db2e09a43aaf200dfa3bf6d2ee2846d4ee`, product source `551c94e`. GitHub CI run 48489347876 completed SUCCESS; full logs and native evidence not independently inspected in this check. Source diff confirms shipped records remain unavailable and no consent capture is introduced; no integration yet.
+
+Bounded corrections on SAME delivery branch/PR, normal merge of canonical, no force:
+1. Remove unconditional passing assertion in scripts/e2e-legal.mjs (approval wording check ends in || true). Replace with meaningful visible status assertions for all three pages, with a negative fixture or mutation proving false approval wording fails.
+2. Make approval validation consistent and fail closed: legalStatusLabel currently says Approved solely from status even when legalPageModel rejects missing version/date/body. consentEligibility omits kind entirely, allConsentEligible does not validate record kind matches its key, and parseLegalRecords silently overwrites mismatched kind. Both app and scripts/legal-readiness.mjs must reject invalid/mismatched kinds (including malformed raw records), impossible calendar dates (regex alone accepts 2030-99-99), and non-string body entries even when mixed with valid text. Ensure status labels and readiness output cannot imply approval for ineligible records. Add shared parity fixtures and regression tests for these cases; preserve shipped unavailable content, no actual consent or auth gate. Check index/Settings status consistency with the same rule, without activating approved content.
+3. Reconcile BACKLOG and PROJECT_STATE current milestone with accepted foundation/auth/map packages and this legal delivery; preserve historical evidence and owner gates. Run affected tests and normal PR CI, report exact SHAs and limitations. No provider, hosted, credential, deployment, spending or broad UI changes. Work will review corrected source before integration. No owner relay required.
+
+
 ## Work — OS-BETA-MAP-LAYERS-01 ACCEPTED LOCALLY and integrated; bounded BR-6 legal preparation RELEASED (2026-12-09 America/Denver)
 
 **Disposition: ACCEPTED_LOCAL.** Corrected product source `1f3227700ce9b4a026ba7cec7bba1c4f68b95f2b`, delivery `786dbc5f9c3ac69416a836b538229814ad4c58ec` / delivery/beta-map-layers-01 / PR12; delivered HANDOFF blob `ab4a2493078dba1757b8cd4a3923eb1e60887b05`, CLAUDE UTF8 FNV1a64 `5d3043f0f2e14dfd`. All THREE specific Worke1a6ac6 corrections CLOSED. Prior edf5bb33 remains a disposed corrections-requested revision, not an acceptance.
