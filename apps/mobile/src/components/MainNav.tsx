@@ -5,15 +5,19 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './Icon';
 import { useFocusStyle } from './focus';
+import { pressTab, type TabPressDeps } from './tabPress';
 
-/** The slice of the navigator's tab-bar props that is used here (the navigator library is not a direct dependency). */
+/**
+ * The slice of the navigator's tab-bar props that is used here (the navigator library is not a direct dependency). These are the props Expo Router 58's
+ * JS tabs actually pass to `tabBar` (`state`, `descriptors`, `emitter`, `navigateToTab`, `insets`); there is no `navigation`. The press-handling members
+ * are optional on purpose: a tap must never crash if the contract changes (see tabPress.ts).
+ */
 export type MainNavProps = {
   state: { index: number; routes: { key: string; name: string }[] };
   descriptors: Record<string, { options: { title?: string; href?: string | null; tabBarAccessibilityLabel?: string } }>;
-  navigation: { navigate: (name: string) => void };
-};
+} & Pick<TabPressDeps, 'emitter' | 'navigateToTab' | 'navigation'>;
 
-const HREF: Record<string, string> = { index: '/', favorites: '/favorites', account: '/account', settings: '/settings' };
+export const HREF: Record<string, string> = { index: '/', favorites: '/favorites', account: '/account', settings: '/settings' };
 const ICON: Record<string, IconName> = { index: 'pin', favorites: 'heart', account: 'user', settings: 'gear' };
 
 /**
@@ -21,8 +25,9 @@ const ICON: Record<string, IconName> = { index: 'pin', favorites: 'heart', accou
  * not an ARIA tablist, because a tablist promises arrow-key behavior this bar does not have. Native: a real tab bar
  * (role tab + selected state), where screen readers provide the tab gestures themselves.
  */
-export function MainNav({ state, descriptors, navigation }: MainNavProps) {
+export function MainNav({ state, descriptors, emitter, navigateToTab, navigation }: MainNavProps) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const items = state.routes
     .map((route, i) => ({ route, focused: state.index === i, options: descriptors[route.key]?.options ?? {} }))
     .filter((x) => x.options.href !== null && HREF[x.route.name] !== undefined);
@@ -55,7 +60,7 @@ export function MainNav({ state, descriptors, navigation }: MainNavProps) {
             accessibilityRole="tab"
             accessibilityLabel={spoken}
             accessibilityState={{ selected: focused }}
-            onPress={() => navigation.navigate(route.name)}
+            onPress={() => pressTab({ emitter, navigateToTab, navigation, routerNavigate: (href) => router.navigate(href as never) }, route, focused, (name) => HREF[name])}
             style={styles.item}
           >
             {content}
