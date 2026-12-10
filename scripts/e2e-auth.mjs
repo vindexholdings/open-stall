@@ -31,6 +31,7 @@ function findChrome() {
 
 // ---------------------------------------------------------------- mock backend
 const requests = [];
+const attempts = new Map(); // per email+endpoint counters for the flaky (throttled once, then ok) account
 const LOC_ID = '3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d5e';
 const LOC_ROW = { id: LOC_ID, name: 'Mock Park Restroom', address_line: '1 Park Way', city: 'Cody', region: 'WY', postal_code: '82414', latitude: 44.5263, longitude: -109.0565,
   verification: 'verified', last_verified_at: '2026-10-01T00:00:00Z', opening_hours: null, fee_required: false, key_required: false, purchase_required: false,
@@ -50,6 +51,13 @@ const mock = createServer(async (req, res) => {
   }
   if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'pkce') return data.auth_code && data.code_verifier ? json(200, session()) : json(400, { error_code: 'bad_code', msg: 'bad code' });
   if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'refresh_token') return json(200, session());
+  // BR-5 mock behaviours (synthetic): the real structured email-limit body, a connection that drops, and a throttle that clears after one request. The hostile text must never be rendered.
+  if (u.pathname === '/auth/v1/signup' || u.pathname === '/auth/v1/recover') {
+    const THROTTLE = { code: 429, error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded for victim@example.com token=SECRET123 https://evil.example/confirm?token=abc' };
+    if (data.email === 'throttle@test.dev') return json(429, THROTTLE);
+    if (data.email === 'flaky@test.dev') { const k = `${u.pathname}:${data.email}`; attempts.set(k, (attempts.get(k) ?? 0) + 1); if (attempts.get(k) === 1) return json(429, THROTTLE); }
+    if (data.email === 'netfail@test.dev') { req.socket.destroy(); return; }
+  }
   if (u.pathname === '/auth/v1/signup') return json(200, { ...USER, id: '99999999-2222-4333-8444-555555555555', email: data.email, confirmation_sent_at: new Date().toISOString() });
   if (u.pathname === '/auth/v1/recover') return json(200, {});
   if (u.pathname === '/auth/v1/logout') { res.writeHead(204, cors); return res.end(); }
@@ -183,6 +191,122 @@ try {
     await fill(page, 'Email', 'anyone@test.dev'); await button(page, 'Forgot password?').click();
     check(await text(page, 'If that email has an account, we sent a reset link.'), 'reset message does not reveal whether the account exists');
     await ctx.close();
+  }
+
+  // 2b. OS-BETA-AUTH-01 (BR-5): email-limit and uncertain-outcome handling, honest wording, manual retry only, expired-link routes
+  {
+    const SECRETS = ['victim@example.com', 'SECRET123', 'evil.example', 'token=abc'];
+    const sent = (path, email) => requests.filter((r) => r.path === path && r.body?.email === email).length;
+    const openSignUp = async (page, email, pw = 'a long passphrase here') => { await page.goto(`${base}/auth/sign-in`); await button(page, 'New here? Create an account').click(); await fill(page, 'Email', email); await fill(page, 'Password', pw); };
+    const bodyText = async (page) => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+    const noLeak = async (page, msgs) => { const t = await bodyText(page); return SECRETS.every((x) => !t.includes(x)) && msgs.every((m) => SECRETS.every((x) => !m.includes(x))); };
+
+    // sign-up: definitive email throttle
+    {
+      const { ctx, page } = await newPage(); const msgs = []; page.on('console', (m) => msgs.push(m.text())); page.on('pageerror', (e) => msgs.push(String(e)));
+      await openSignUp(page, 'throttle@test.dev');
+      await button(page, 'Create account').dblclick(); // same-tick double tap
+      check(await text(page, 'We can’t send another email right now.'), 'sign-up: the structured email limit gets the specific explanation');
+      const t = await bodyText(page);
+      check(t.includes('this attempt did not send one') && /Wait a little while, then tap Try again/.test(t) && /inbox and spam folder/.test(t), 'sign-up: it says nothing was sent by this attempt, gives a manual next step, and points to the inbox', t.slice(0, 400));
+      check(!/we sent a confirmation link/i.test(t) && !t.includes('Check your inbox') && !t.includes('Almost done'), 'sign-up: it never claims an email was sent');
+      check((await page.getByRole('alert').filter({ hasText: 'We can’t send another email right now.' }).count()) === 1, 'sign-up: the explanation is announced as an alert (one live region)');
+      check(await noLeak(page, msgs), 'sign-up: no backend text, address, token or link is rendered or logged', JSON.stringify(msgs.slice(0, 3)));
+      check((await page.getByLabel('Email', { exact: true }).inputValue()) === 'throttle@test.dev' && (await page.getByLabel('Password', { exact: true }).inputValue()) === 'a long passphrase here', 'sign-up: the entered email and password are kept');
+      check(sent('/auth/v1/signup', 'throttle@test.dev') === 1, 'sign-up: a same-tick double tap sends exactly one request', String(sent('/auth/v1/signup', 'throttle@test.dev')));
+      await page.waitForTimeout(3000);
+      check(sent('/auth/v1/signup', 'throttle@test.dev') === 1, 'sign-up: nothing is retried automatically (still one request after 3 s)');
+      await button(page, 'Try again').dblclick();
+      await page.waitForTimeout(600);
+      check(sent('/auth/v1/signup', 'throttle@test.dev') === 2, 'sign-up: Try again sends exactly one more request even on a double tap', String(sent('/auth/v1/signup', 'throttle@test.dev')));
+      check(await text(page, 'We can’t send another email right now.'), 'sign-up: a repeated throttle is explained again (no loop, no success claim)');
+      const before = requests.length; await page.goto(`${base}/`); await page.waitForTimeout(1500);
+      check(requests.filter((r) => r.path.startsWith('/auth/')).length === requests.slice(0, before).filter((r) => r.path.startsWith('/auth/')).length, 'sign-up: leaving the screen causes no further auth request');
+      await ctx.close();
+    }
+    // sign-up: throttled once, then the manual retry succeeds
+    {
+      const { ctx, page } = await newPage();
+      await openSignUp(page, 'flaky@test.dev');
+      await button(page, 'Create account').click();
+      check(await text(page, 'We can’t send another email right now.'), 'flaky: the first attempt is throttled');
+      await button(page, 'Try again').click();
+      check(await text(page, 'we sent a confirmation link'), 'flaky: the manual retry succeeds and only then says a link was sent');
+      check(sent('/auth/v1/signup', 'flaky@test.dev') === 2 && (await page.getByRole('button', { name: 'Try again' }).count()) === 0, 'flaky: exactly two requests and the Try again control is gone');
+      await ctx.close();
+    }
+    // reset: definitive throttle, account-neutral otherwise
+    {
+      const { ctx, page } = await newPage(); const msgs = []; page.on('console', (m) => msgs.push(m.text()));
+      await page.goto(`${base}/auth/sign-in`); await fill(page, 'Email', 'throttle@test.dev');
+      await button(page, 'Forgot password?').dblclick();
+      check(await text(page, 'We can’t send another email right now.'), 'reset: the structured email limit gets the specific explanation');
+      const t = await bodyText(page);
+      check(!t.includes('If that email has an account') && !/Check your inbox/.test(t), 'reset: a throttle never shows the account-neutral success wording');
+      check(sent('/auth/v1/recover', 'throttle@test.dev') === 1 && await noLeak(page, msgs), 'reset: one request for a double tap and nothing sensitive rendered or logged');
+      await button(page, 'Try again').click(); await page.waitForTimeout(500);
+      check(sent('/auth/v1/recover', 'throttle@test.dev') === 2, 'reset: Try again sends exactly one more request');
+      await ctx.close();
+    }
+    // uncertain outcome (connection dropped): separate from a throttle, no claim either way
+    for (const [label, doIt] of [['sign-up', async (page) => { await openSignUp(page, 'netfail@test.dev'); await button(page, 'Create account').click(); }], ['reset', async (page) => { await page.goto(`${base}/auth/sign-in`); await fill(page, 'Email', 'netfail@test.dev'); await button(page, 'Forgot password?').click(); }]]) {
+      const { ctx, page } = await newPage(); const msgs = []; page.on('console', (m) => msgs.push(m.text()));
+      await doIt(page);
+      check(await text(page, 'Could not reach the server'), `${label}: a dropped connection is reported as unreachable, not as a throttle`);
+      const t = await bodyText(page);
+      check(t.includes('We can’t tell whether the email was sent') && !t.includes('We can’t send another email right now.'), `${label}: it says the outcome is unknown and does not claim a send or a throttle`, t.slice(0, 400));
+      check(!/we sent a confirmation link|If that email has an account/i.test(t) && !t.includes('Check your inbox') && !t.includes('Almost done'), `${label}: no success wording is shown after an unknown outcome`);
+      check((await page.getByRole('button', { name: 'Try again' }).count()) === 1, `${label}: a manual Try again is offered`);
+      await ctx.close();
+    }
+    // reflow, target size and keyboard at 320 and 390 px with the warning showing
+    for (const [w, h] of [[320, 568], [390, 844]]) {
+      const { ctx, page } = await newPage(); await page.setViewportSize({ width: w, height: h });
+      await openSignUp(page, 'throttle@test.dev'); await button(page, 'Create account').click();
+      await text(page, 'We can’t send another email right now.');
+      const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+      check(m.sw <= m.cw, `${w}px: the throttle warning view has no sideways scroll`, JSON.stringify(m));
+      const box = await button(page, 'Try again').boundingBox();
+      check(box && box.height >= 44 && box.width >= 44, `${w}px: Try again is at least 44 px`, JSON.stringify(box));
+      await page.keyboard.press('Tab'); let reached = false;
+      for (let i = 0; i < 20 && !reached; i++) { reached = await page.evaluate(() => (document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '').trim().startsWith('Try again')); if (!reached) await page.keyboard.press('Tab'); }
+      check(reached, `${w}px: Try again is reachable with the keyboard`);
+      await ctx.close();
+    }
+    // invalid / expired / used links
+    {
+      const { ctx, page } = await newPage(); const msgs = []; page.on('console', (m) => msgs.push(m.text()));
+      const authBefore = requests.filter((r) => r.path.startsWith('/auth/')).length;
+      await page.goto(`${base}/auth/callback?error=access_denied&error_code=otp_expired&error_description=${encodeURIComponent('Email link is invalid or has expired victim@example.com')}`);
+      check(await text(page, 'That link has expired or was already used'), 'callback: an expired or used link says so');
+      const t = await bodyText(page);
+      check(/request a new one: enter your email and tap Forgot password\?/.test(t), 'callback: it names the route to a fresh link');
+      check(await noLeak(page, msgs) && !t.includes('invalid or has expired'), 'callback: the backend description is never rendered or logged');
+      await page.waitForTimeout(2500);
+      check(requests.filter((r) => r.path.startsWith('/auth/')).length === authBefore, 'callback: no code exchange, retry or other auth request is made for an error link');
+      await button(page, 'Back to sign in').click();
+      check(await text(page, 'never need one to find a restroom'), 'callback: Back to sign in returns to the sign-in screen (no loop)');
+      await fill(page, 'Email', 'anyone@test.dev'); await button(page, 'Forgot password?').click();
+      check(await text(page, 'If that email has an account, we sent a reset link.'), 'callback: from there a new reset link can be requested');
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await newPage();
+      await page.goto(`${base}/auth/callback?error=access_denied`);
+      check(await text(page, 'Sign-in was cancelled or failed') && !(await text(page, 'expired or was already used')), 'callback: a plain denial keeps the generic wording');
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await newPage();
+      await page.goto(`${base}/auth/callback?code=abcdEFGH1234abcd`);
+      page.setDefaultTimeout(20000);
+      check(await text(page, 'That link has expired or was already used'), 'callback: a code that cannot be exchanged ends in the same expired-link route after the existing timeout');
+      const n1 = requests.filter((r) => r.path.startsWith('/auth/')).length; await page.waitForTimeout(3000);
+      check(requests.filter((r) => r.path.startsWith('/auth/')).length === n1, 'callback: no automatic retry or loop after the failure');
+      await button(page, 'Back to sign in').click();
+      check(await text(page, 'never need one to find a restroom'), 'callback: Back to sign in works after a failed exchange');
+      await ctx.close();
+    }
   }
 
   // 3. Google PKCE round trip (mock provider), and open-redirect safety

@@ -1,4 +1,4 @@
-import { authErrorMessage, parseAuthCallback, validateEmail, validatePassword } from '@open-stall/domain';
+import { authErrorMessage, classifyAuthError, emailFlowHelp, parseAuthCallback, type AuthErrorKind, validateEmail, validatePassword } from '@open-stall/domain';
 
 type ErrLike = { message?: string; code?: string; status?: number } | null;
 type Res<D = unknown> = Promise<{ data: D; error: ErrLike }>;
@@ -17,16 +17,25 @@ export interface AuthClientLike {
   };
 }
 
-export type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string; cancelled?: boolean };
+/**
+ * `kind` is the structured classification of a failure (never raw backend text). `help` is the practical next step for a failed email-sending
+ * request (sign-up, reset): honest about whether anything was sent, with no invented wait time. `cancelled` is a quiet user cancel.
+ */
+export type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string; cancelled?: boolean; kind?: AuthErrorKind | 'link-invalid'; help?: string };
 const fail = (message: string): { ok: false; message: string } => ({ ok: false, message });
-const fromError = (e: ErrLike) => fail(authErrorMessage(e));
+/** `sendsEmail` marks a request whose job was to send an email, so the failure carries the honest email-specific next step. */
+const fromError = (e: ErrLike, sendsEmail = false): Result<object> & { ok: false } => {
+  const kind = classifyAuthError(e);
+  const help = sendsEmail ? emailFlowHelp(kind) : undefined;
+  return { ok: false, message: authErrorMessage(e), kind, ...(help ? { help } : {}) };
+};
 
 /** Wraps a call so thrown network errors become friendly messages instead of crashes. */
-async function guard<R extends { ok: boolean }>(run: () => Promise<R>): Promise<R | { ok: false; message: string }> {
+async function guard<R extends { ok: boolean }>(run: () => Promise<R>, sendsEmail = false): Promise<R | (Result<object> & { ok: false })> {
   try {
     return await run();
   } catch (e) {
-    return fromError({ message: e instanceof Error ? e.message : String(e) });
+    return fromError({ message: e instanceof Error ? e.message : String(e) }, sendsEmail);
   }
 }
 
@@ -48,9 +57,9 @@ export const signUpWithEmail = (c: AuthClientLike, email: string, password: stri
     const badPassword = validatePassword(password, email);
     if (badPassword) return fail(badPassword);
     const { data, error } = await c.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo } });
-    if (error) return fromError(error);
+    if (error) return fromError(error, true);
     return { ok: true, needsEmailConfirmation: !data.session };
-  });
+  }, true);
 
 /** Always reports the same success wording so the response never reveals whether an account exists. */
 export const requestPasswordReset = (c: AuthClientLike, email: string, redirectTo: string): Promise<Result> =>
@@ -58,9 +67,10 @@ export const requestPasswordReset = (c: AuthClientLike, email: string, redirectT
     const bad = validateEmail(email);
     if (bad) return fail(bad);
     const { error } = await c.auth.resetPasswordForEmail(email.trim(), { redirectTo });
-    if (error && (error.status === 429 || /rate/i.test(`${error.code} ${error.message}`))) return fromError(error);
+    // A definitive throttle and a transport failure are both reported honestly (nothing is claimed as sent). Any OTHER error stays account-neutral.
+    if (error && (error.status === 429 || /rate/i.test(`${error.code} ${error.message}`) || classifyAuthError(error) === 'network')) return fromError(error, true);
     return { ok: true };
-  });
+  }, true);
 
 export const setNewPassword = (c: AuthClientLike, password: string): Promise<Result> =>
   guard(async () => {
@@ -83,7 +93,10 @@ export const completeAuthCallback = (c: AuthClientLike, url: string): Promise<Re
     if (parsed.kind === 'error') return fail(parsed.message);
     if (parsed.kind === 'none') return fail('That sign-in link is not valid. Please try again.');
     const { error } = await c.auth.exchangeCodeForSession(parsed.code);
-    return error ? fromError(error) : { ok: true };
+    if (!error) return { ok: true };
+    // A failed exchange is an expired, used or otherwise unusable link, unless it was only a transport problem (which says nothing about the link).
+    const kind = classifyAuthError(error);
+    return kind === 'network' ? fromError(error) : { ok: false, message: 'That link has expired or was already used. Go back to sign in and request a new one.', kind: 'link-invalid' };
   });
 
 export type OpenAuthSession = (url: string, redirectTo: string) => Promise<{ type: string; url?: string }>;

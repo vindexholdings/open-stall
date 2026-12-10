@@ -20,7 +20,7 @@ import {
 WebBrowser.maybeCompleteAuthSession();
 
 type Mode = 'sign-in' | 'sign-up';
-type Notice = { kind: 'error' | 'info'; title: string; message?: string } | null;
+type Notice = { kind: 'error' | 'warning' | 'info'; title: string; message?: string; /** A user-initiated Try again is offered (email-sending requests that were refused or whose outcome is unknown). */ retry?: boolean } | null;
 
 export default function SignInScreen() {
   const { client, status, redirectUrl } = useAuth();
@@ -35,6 +35,7 @@ export default function SignInScreen() {
   const [notice, setNotice] = useState<Notice>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const running = useRef(false); // synchronous lock: a double tap must not start two sign-ins
+  const retryRef = useRef<(() => void) | null>(null); // the last email request, re-run ONLY when the user taps Try again (never automatically)
 
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
@@ -57,15 +58,21 @@ export default function SignInScreen() {
     );
   }
 
-  async function run(action: () => Promise<Result<object>>, onOk?: (r: Result<object>) => void) {
+  async function run(action: () => Promise<Result<object>>, onOk?: (r: Result<object>) => void, opts: { email?: boolean } = {}) {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setNotice(null);
+    retryRef.current = null;
     try {
       const r = await action();
       if (r.ok) onOk?.(r);
-      else if (!r.cancelled) setNotice({ kind: 'error', title: r.message });
+      else if (!r.cancelled) {
+        // Only a request whose job was to SEND an email gets a Try again, and only when it was definitively throttled or its outcome is unknown.
+        const canRetry = opts.email === true && (r.kind === 'email-rate-limit' || r.kind === 'network');
+        if (canRetry) retryRef.current = () => void run(action, onOk, opts);
+        setNotice({ kind: r.kind === 'email-rate-limit' ? 'warning' : 'error', title: r.message, message: r.help, retry: canRetry });
+      }
     } catch {
       setNotice({ kind: 'error', title: 'Something went wrong. Please try again.' });
     } finally {
@@ -84,11 +91,14 @@ export default function SignInScreen() {
           setPassword('');
         }
       },
+      { email: mode === 'sign-up' },
     );
 
   const forgot = () =>
-    run(() => requestPasswordReset(client, email, redirectUrl), () =>
-      setNotice({ kind: 'info', title: 'Check your inbox', message: 'If that email has an account, we sent a reset link.' }),
+    run(
+      () => requestPasswordReset(client, email, redirectUrl),
+      () => setNotice({ kind: 'info', title: 'Check your inbox', message: 'If that email has an account, we sent a reset link.' }),
+      { email: true },
     );
 
   const google = () =>
@@ -125,7 +135,11 @@ export default function SignInScreen() {
         />
       ) : null}
 
-      {notice ? <StatusBanner tone={notice.kind === 'error' ? 'danger' : 'success'} urgent={notice.kind === 'error'} title={notice.title} message={notice.message} /> : null}
+      {notice ? (
+        <StatusBanner tone={notice.kind === 'error' ? 'danger' : notice.kind === 'warning' ? 'warning' : 'success'} urgent={notice.kind !== 'info'} title={notice.title} message={notice.message}>
+          {notice.retry ? <SecondaryButton label="Try again" onPress={() => retryRef.current?.()} disabled={busy} accessibilityHint="Sends the same request once more. Your email and password are kept." /> : null}
+        </StatusBanner>
+      ) : null}
 
       <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" returnKeyType="next" />
       <TextField

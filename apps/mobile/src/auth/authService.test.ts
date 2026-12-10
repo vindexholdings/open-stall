@@ -36,7 +36,7 @@ describe('email sign-in', () => {
   });
   it('shows one generic message for bad credentials and survives network failures', async () => {
     const bad = fake({ signInWithPassword: vi.fn(async () => ({ data: { session: null }, error: { code: 'invalid_credentials' } })) });
-    expect(await signInWithEmail(bad.client, 'a@b.co', 'wrongpassword')).toEqual({ ok: false, message: 'Email or password is incorrect.' });
+    expect(await signInWithEmail(bad.client, 'a@b.co', 'wrongpassword')).toEqual({ ok: false, message: 'Email or password is incorrect.', kind: 'invalid-credentials' });
     const down = fake({ signInWithPassword: vi.fn(async () => { throw new Error('Network request failed'); }) });
     const r = await signInWithEmail(down.client, 'a@b.co', GOOD_PW);
     expect(r.ok).toBe(false);
@@ -77,6 +77,58 @@ describe('password reset / update', () => {
   });
 });
 
+describe('email-sending failures (sign-up and reset) are honest and leak nothing', () => {
+  const HOSTILE = { code: 'over_email_send_rate_limit', status: 429, message: 'email rate limit exceeded for victim@example.com token=SECRET123 https://evil.example/confirm' };
+  const RETRYABLE = ['sign-up', 'reset'] as const;
+  const run = async (which: (typeof RETRYABLE)[number], error: object | null, thrown?: Error) => {
+    const rej = thrown ? vi.fn(async () => { throw thrown; }) : null;
+    const f = which === 'sign-up'
+      ? fake({ signUp: (rej ?? vi.fn(async () => ({ data: { session: null }, error }))) as never })
+      : fake({ resetPasswordForEmail: (rej ?? vi.fn(async () => ({ error }))) as never });
+    const r = which === 'sign-up' ? await signUpWithEmail(f.client, 'a@b.co', GOOD_PW, 'x') : await requestPasswordReset(f.client, 'a@b.co', 'x');
+    const calls = (which === 'sign-up' ? f.auth.signUp : f.auth.resetPasswordForEmail) as ReturnType<typeof vi.fn>;
+    return { r, calls };
+  };
+  for (const which of RETRYABLE) {
+    it(`${which}: the structured email limit is a definitive throttle with the specific explanation and help; no raw backend text; one request`, async () => {
+      const { r, calls } = await run(which, HOSTILE);
+      expect(r).toMatchObject({ ok: false, kind: 'email-rate-limit', message: 'We can’t send another email right now.' });
+      expect((r as { help?: string }).help).toMatch(/did not send one/);
+      expect(JSON.stringify(r)).not.toMatch(/victim|SECRET123|evil\.example|@/);
+      expect(calls).toHaveBeenCalledTimes(1); // no automatic retry
+    });
+    it(`${which}: a plain 429 is a generic throttle (not the email explanation)`, async () => {
+      const { r } = await run(which, { status: 429, code: 'over_request_rate_limit' });
+      expect(r).toMatchObject({ ok: false, kind: 'rate-limit' });
+      expect((r as { help?: string }).help).toBeUndefined();
+    });
+    it(`${which}: a returned transport error is uncertain, never a throttle and never a claim of sending`, async () => {
+      const { r } = await run(which, { status: 0, message: 'Failed to fetch' });
+      expect(r).toMatchObject({ ok: false, kind: 'network' });
+      expect((r as { help?: string }).help).toMatch(/can’t tell whether/);
+      expect(JSON.stringify(r)).not.toMatch(/we sent|has been sent|was sent to/i);
+    });
+    it(`${which}: a thrown transport error is uncertain in the same way`, async () => {
+      const { r, calls } = await run(which, null, new TypeError('Network request failed'));
+      expect(r).toMatchObject({ ok: false, kind: 'network' });
+      expect((r as { help?: string }).help).toMatch(/can’t tell whether/);
+      expect(calls).toHaveBeenCalledTimes(1);
+    });
+  }
+  it('reset still answers account-neutrally for any other error, and success never says anything about sending', async () => {
+    for (const error of [{ message: 'User not found', status: 400 }, { message: 'Error sending recovery email', status: 500 }, { code: 'user_not_found' }]) {
+      expect((await run('reset', error)).r).toEqual({ ok: true });
+    }
+    expect((await run('reset', null)).r).toEqual({ ok: true });
+  });
+  it('sign-in failures keep their ordinary messages and carry no email help', async () => {
+    const { client } = fake({ signInWithPassword: vi.fn(async () => ({ data: { session: null }, error: { status: 429, code: 'over_request_rate_limit' } })) as never });
+    const r = await signInWithEmail(client, 'a@b.co', GOOD_PW);
+    expect(r).toMatchObject({ ok: false, kind: 'rate-limit', message: 'Too many attempts. Wait a few minutes and try again.' });
+    expect((r as { help?: string }).help).toBeUndefined();
+  });
+});
+
 describe('callback handling (PKCE only)', () => {
   const code = 'abcdEFGH1234-_.~';
   it('exchanges a valid code and rejects tokens, errors, and foreign paths without calling the backend', async () => {
@@ -87,6 +139,17 @@ describe('callback handling (PKCE only)', () => {
       expect((await completeAuthCallback(client, url)).ok).toBe(false);
     }
     expect((auth.exchangeCodeForSession as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(1);
+  });
+  it('a failed exchange is an expired or used link (no loop, no retry, nothing echoed); only a transport failure is different', async () => {
+    const bad = fake({ exchangeCodeForSession: vi.fn(async () => ({ error: { code: 'flow_state_not_found', message: 'invalid flow state, no valid flow state found for victim@example.com token=SECRET123' } })) });
+    const r = await completeAuthCallback(bad.client, `openstall://auth/callback?code=${code}`);
+    expect(r).toMatchObject({ ok: false, kind: 'link-invalid' });
+    expect(JSON.stringify(r)).not.toMatch(/victim|SECRET123|flow state/);
+    expect(bad.auth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
+    const net = fake({ exchangeCodeForSession: vi.fn(async () => ({ error: { status: 0, message: 'Failed to fetch' } })) });
+    expect(await completeAuthCallback(net.client, `openstall://auth/callback?code=${code}`)).toMatchObject({ ok: false, kind: 'network' });
+    const thrown = fake({ exchangeCodeForSession: vi.fn(async () => { throw new TypeError('Network request failed'); }) });
+    expect(await completeAuthCallback(thrown.client, `openstall://auth/callback?code=${code}`)).toMatchObject({ ok: false, kind: 'network' });
   });
 });
 

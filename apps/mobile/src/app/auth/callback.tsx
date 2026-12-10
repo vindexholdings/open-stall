@@ -1,4 +1,4 @@
-import { safeNextPath } from '@open-stall/domain';
+import { CALLBACK_MESSAGES, classifyCallbackFailure, safeNextPath, type AuthCallbackFailure } from '@open-stall/domain';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
@@ -15,11 +15,12 @@ import { completeAuthCallback } from '../../auth/authService';
 export default function AuthCallback() {
   const { client, status, recovery } = useAuth();
   const router = useRouter();
-  const params = useLocalSearchParams<{ code?: string; error?: string; error_description?: string; next?: string }>();
-  const [message, setMessage] = useState<string | null>(null);
+  const params = useLocalSearchParams<{ code?: string; error?: string; error_code?: string; error_description?: string; next?: string }>();
+  const [failure, setFailure] = useState<AuthCallbackFailure | null>(null);
   const started = useRef(false);
-  const paramError = params.error || params.error_description ? 'Sign-in was cancelled or failed. Please try again.' : null;
-  const shown = paramError ?? message;
+  // The reason comes from STRUCTURED parameters only; the backend's free-text description is never rendered.
+  const paramFailure: AuthCallbackFailure | null = params.error || params.error_description ? classifyCallbackFailure({ error: params.error, error_code: params.error_code }) : null;
+  const shown = paramFailure ?? failure;
 
   useEffect(() => {
     if (started.current || !client) return;
@@ -27,7 +28,7 @@ export default function AuthCallback() {
     if (params.error || params.error_description) return;
     if (Platform.OS !== 'web' && typeof params.code === 'string') {
       void completeAuthCallback(client, `app://auth/callback?code=${encodeURIComponent(params.code)}`).then((r) => {
-        if (!r.ok) setMessage(r.message);
+        if (!r.ok) setFailure(r.kind === 'link-invalid' ? 'expired' : 'failed');
       });
     }
   }, [client, params.code, params.error, params.error_description]);
@@ -39,14 +40,14 @@ export default function AuthCallback() {
 
   // Give the web client a moment to finish the exchange before declaring failure.
   useEffect(() => {
-    const t = setTimeout(() => setMessage((m) => m ?? (status === 'signed-in' ? null : 'We could not complete sign-in. The link may have expired.')), 10_000);
+    const t = setTimeout(() => setFailure((f) => f ?? (status === 'signed-in' ? null : 'expired')), 10_000);
     return () => clearTimeout(t);
   }, [status]);
 
   return (
     <Screen moveFocus title="Signing you in" form>
       {shown ? (
-        <StatusBanner tone="danger" urgent title={shown} message="Try signing in again. If it keeps failing, request a new link from the sign-in screen.">
+        <StatusBanner tone="danger" urgent title={CALLBACK_MESSAGES[shown].title} message={CALLBACK_MESSAGES[shown].message}>
           <SecondaryButton label="Back to sign in" onPress={() => router.replace('/auth/sign-in')} />
         </StatusBanner>
       ) : (

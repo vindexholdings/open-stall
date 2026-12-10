@@ -39,23 +39,59 @@ export function validatePassword(password: string, email?: string): string | nul
 
 type AuthErrorLike = { message?: string; code?: string; status?: number } | null | undefined;
 
+export type AuthErrorKind =
+  | 'invalid-credentials' | 'email-not-confirmed' | 'email-rate-limit' | 'rate-limit' | 'weak-password'
+  | 'signup-disabled' | 'provider-disabled' | 'network' | 'other';
+
+/**
+ * Classifies an auth backend error from STRUCTURED fields first (code, status). Only the known structured email-limit code is `email-rate-limit`
+ * (a definitive "the backend refused to send another email"); any other throttle is `rate-limit`. A transport failure is `network`: it is NOT a
+ * definitive refusal, so callers must not claim anything was or was not sent. Free-text matching is a fallback for the SDK's thrown errors only,
+ * and the text is never returned or rendered.
+ */
+export function classifyAuthError(err: AuthErrorLike): AuthErrorKind {
+  const code = (err?.code ?? '').toLowerCase();
+  const msg = (err?.message ?? '').toLowerCase();
+  if (code === 'invalid_credentials' || msg.includes('invalid login credentials')) return 'invalid-credentials';
+  if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) return 'email-not-confirmed';
+  if (code === 'over_email_send_rate_limit' || msg.includes('email rate limit')) return 'email-rate-limit';
+  if (code.includes('rate_limit') || err?.status === 429 || msg.includes('rate limit') || msg.includes('too many')) return 'rate-limit';
+  if (code === 'weak_password' || msg.includes('password should')) return 'weak-password';
+  if (code === 'signup_disabled' || msg.includes('signups not allowed')) return 'signup-disabled';
+  if (code === 'provider_disabled' || msg.includes('provider is not enabled')) return 'provider-disabled';
+  if (err?.status === 0 || msg.includes('network') || msg.includes('fetch') || msg.includes('load failed') || msg.includes('aborted')) return 'network'; // status 0 = no HTTP response was received
+  return 'other';
+}
+
+const AUTH_MESSAGES: Record<AuthErrorKind, string> = {
+  'invalid-credentials': 'Email or password is incorrect.',
+  'email-not-confirmed': 'Confirm your email first: check your inbox for the link.',
+  'email-rate-limit': 'We can’t send another email right now.',
+  'rate-limit': 'Too many attempts. Wait a few minutes and try again.',
+  'weak-password': 'Choose a stronger password (at least 8 characters).',
+  'signup-disabled': 'New accounts are not available right now.',
+  'provider-disabled': 'That sign-in method is not available yet.',
+  network: 'Could not reach the server. Check your connection and try again.',
+  other: 'Something went wrong. Please try again.',
+};
+
 /**
  * Friendly, non-leaking message for an auth backend error. Never echoes raw backend text, and does
  * not reveal whether an email has an account.
  */
 export function authErrorMessage(err: AuthErrorLike): string {
-  const code = (err?.code ?? '').toLowerCase();
-  const msg = (err?.message ?? '').toLowerCase();
-  if (code === 'invalid_credentials' || msg.includes('invalid login credentials')) return 'Email or password is incorrect.';
-  if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) return 'Confirm your email first: check your inbox for the link.';
-  if (code.includes('rate_limit') || err?.status === 429 || msg.includes('rate limit') || msg.includes('too many')) {
-    return 'Too many attempts. Wait a few minutes and try again.';
-  }
-  if (code === 'weak_password' || msg.includes('password should')) return 'Choose a stronger password (at least 8 characters).';
-  if (code === 'signup_disabled' || msg.includes('signups not allowed')) return 'New accounts are not available right now.';
-  if (code === 'provider_disabled' || msg.includes('provider is not enabled')) return 'That sign-in method is not available yet.';
-  if (msg.includes('network') || msg.includes('fetch')) return 'Could not reach the server. Check your connection and try again.';
-  return 'Something went wrong. Please try again.';
+  return AUTH_MESSAGES[classifyAuthError(err)];
+}
+
+/**
+ * The practical next step for a failed request that was meant to SEND an email (sign-up, password reset). Honest by construction: a definitive
+ * email throttle says nothing was sent by this attempt; a transport failure says we cannot tell. It never claims an email was sent, never says
+ * whether an account exists, and promises no wait time (the backend does not give a trustworthy one). Other kinds have no extra help.
+ */
+export function emailFlowHelp(kind: AuthErrorKind): string | undefined {
+  if (kind === 'email-rate-limit') return 'Emails are limited for a short time, so this attempt did not send one. Wait a little while, then tap Try again. If you already asked for one, check your inbox and spam folder first.';
+  if (kind === 'network') return 'We can’t tell whether the email was sent. Check your connection, then tap Try again. If you already asked for one, check your inbox and spam folder first.';
+  return undefined;
 }
 
 /** Internal-path-only redirect target (prevents open redirects via a `next` parameter). */
@@ -66,10 +102,30 @@ export function safeNextPath(next: string | null | undefined, fallback = '/'): s
   return next;
 }
 
+export type AuthCallbackFailure = 'expired' | 'unsupported' | 'failed';
 export type AuthCallback =
   | { kind: 'code'; code: string }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; reason: AuthCallbackFailure }
   | { kind: 'none' };
+
+/** Structured `error_code` values that mean "this emailed or sign-in link has expired, was already used, or its sign-in attempt is gone". */
+const LINK_EXPIRED_CODES = new Set(['otp_expired', 'flow_state_expired', 'flow_state_not_found', 'bad_code_verifier']);
+
+export const CALLBACK_MESSAGES: Record<AuthCallbackFailure, { title: string; message: string }> = {
+  expired: {
+    title: 'That link has expired or was already used',
+    message: 'Links work once and stop working after a short time. Go back to sign in and request a new one: enter your email and tap Forgot password?',
+  },
+  unsupported: { title: 'That sign-in link is not supported', message: 'Go back to sign in and try again.' },
+  failed: { title: 'Sign-in was cancelled or failed', message: 'Try signing in again. If it keeps failing, request a new link from the sign-in screen.' },
+};
+
+/** Classifies a callback failure from STRUCTURED parameters only. The free-text description is never read for meaning beyond this and never rendered. */
+export function classifyCallbackFailure(p: { error?: string | null; error_code?: string | null }): AuthCallbackFailure {
+  const code = (p.error_code ?? '').toLowerCase();
+  if (LINK_EXPIRED_CODES.has(code)) return 'expired';
+  return 'failed';
+}
 
 const CODE = /^[A-Za-z0-9._~-]{8,512}$/;
 
@@ -87,10 +143,11 @@ export function parseAuthCallback(url: string): AuthCallback {
   const path = `${u.host}${u.pathname}`.replace(/^\/+/, '').replace(/\/+$/, '');
   if (!(path === 'auth/callback' || path.endsWith('/auth/callback'))) return { kind: 'none' };
   if (/access_token=|refresh_token=/.test(u.hash) || u.searchParams.has('access_token')) {
-    return { kind: 'error', message: 'That sign-in link is not supported. Please try again.' };
+    return { kind: 'error', message: 'That sign-in link is not supported. Please try again.', reason: 'unsupported' };
   }
   if (u.searchParams.get('error') || u.searchParams.get('error_description')) {
-    return { kind: 'error', message: 'Sign-in was cancelled or failed. Please try again.' };
+    const reason = classifyCallbackFailure({ error: u.searchParams.get('error'), error_code: u.searchParams.get('error_code') });
+    return { kind: 'error', message: reason === 'expired' ? CALLBACK_MESSAGES.expired.title : 'Sign-in was cancelled or failed. Please try again.', reason };
   }
   const code = u.searchParams.get('code');
   if (code && CODE.test(code)) return { kind: 'code', code };
