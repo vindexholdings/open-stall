@@ -5,7 +5,7 @@ import { Screen } from '../components/Screen';
 import { Section } from '../components/Section';
 import { SecondaryButton } from '../components/SecondaryButton';
 import { StatusBanner } from '../components/StatusBanner';
-import { LEGAL_DOCUMENTS, LEGAL_KINDS, legalDocument, legalPageModel, legalStatusLabel } from './documents';
+import { LEGAL_DOCUMENTS, LEGAL_KINDS, legalDocument, legalPageModel, legalStatusLabel, legalSummary } from './documents';
 
 /**
  * Read-only legal page. All text is inert plain text from the local records (no HTML, no remote fetch, no storage, no identifier, no
@@ -50,9 +50,10 @@ export function LegalPage({ kind }: { kind: unknown }) {
 
 export function LegalIndex() {
   const router = useRouter();
+  const summary = legalSummary();
   return (
     <Screen back="pushed" moveFocus title="Privacy, Terms and Guidelines" form>
-      <StatusBanner tone="warning" title="Not available yet" message="The approved text for these pages has not been provided. Nothing here is a legal document, and nothing here asks you to agree to anything." />
+      <StatusBanner tone={summary.allUnavailable ? 'warning' : 'info'} title={summary.title} message={summary.message} />
       {LEGAL_KINDS.map((k) => (
         <Section key={k} title={LEGAL_DOCUMENTS[k].title} hint={legalStatusLabel(LEGAL_DOCUMENTS[k])}>
           <SecondaryButton label={`Open ${LEGAL_DOCUMENTS[k].title}`} onPress={() => router.push(`/legal/${k}`)} />

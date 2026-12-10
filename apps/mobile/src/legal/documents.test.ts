@@ -2,7 +2,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LEGAL_DOCUMENTS, LEGAL_KINDS, allConsentEligible, consentEligibility, consentState, isLegalKind, legalDocument, legalPageModel, legalStatusLabel, parseLegalRecords, type LegalRecord } from './documents';
+import { LEGAL_DOCUMENTS, LEGAL_KINDS, allConsentEligible, consentEligibility, consentState, isLegalKind, isRealDate, legalDocument, legalPageModel, legalStatusLabel, legalSummary, parseLegalRecords, type LegalKind, type LegalRecord } from './documents';
+import parity from './parity.fixtures.json';
 
 // Synthetic APPROVED fixtures, kept in this test only: nothing shipped is approved.
 const approved = (kind: LegalRecord['kind'], over: Partial<LegalRecord> = {}): LegalRecord => ({ kind, title: kind, status: 'approved', version: '2030-01-01', approvedAt: '2030-01-01', body: ['Synthetic approved text.'], missing: [], ...over });
@@ -150,11 +151,85 @@ describe('the preparation check and the app rule agree', () => {
       const res = legalReadiness(v);
       expect(res.ready).toBe(allConsentEligible(v));
       for (const d of res.documents) {
-        const app = consentEligibility(v[d.kind as LegalRecord['kind']]);
+        const app = consentEligibility(v[d.kind as LegalRecord['kind']], d.kind as LegalRecord['kind']);
         expect(d.ready).toBe(app.eligible);
         expect(d.reasons).toEqual(app.reasons);
       }
     }
     expect(legalReadiness(null).ready).toBe(false);
+  });
+});
+
+
+type Fixture = { name: string; key: LegalKind; record: unknown; eligible: boolean; reasons: string[] };
+const fixtures = parity as unknown as Fixture[];
+
+describe('shared parity fixtures (the app rule and the preparation script must agree on every case)', () => {
+  it('the app rule gives the expected eligibility and reasons for each fixture', () => {
+    for (const f of fixtures) {
+      const r = consentEligibility(f.record, f.key);
+      expect({ name: f.name, eligible: r.eligible, reasons: r.reasons }).toEqual({ name: f.name, eligible: f.eligible, reasons: f.reasons });
+    }
+  });
+  it('scripts/legal-readiness.mjs gives the same answer for each fixture', async () => {
+    const { documentReadiness } = (await import('../../../../scripts/legal-readiness.mjs')) as { documentReadiness: (k: string, r: unknown) => { ready: boolean; reasons: string[] } };
+    for (const f of fixtures) {
+      const r = documentReadiness(f.key, f.record);
+      expect({ name: f.name, ready: r.ready, reasons: r.reasons }).toEqual({ name: f.name, ready: f.eligible, reasons: f.reasons });
+    }
+  });
+  it('covers the cases Work named: impossible calendar dates, mixed non-string text, kind mismatch and malformed raw records', () => {
+    const names = fixtures.map((f) => f.name).join('|');
+    for (const needle of ['impossible month', 'impossible day', 'non-leap', 'non-string entry mixed', 'kind of another document', 'kind that is not', 'not an object']) expect(names).toContain(needle);
+    expect(fixtures.some((f) => f.eligible)).toBe(true);
+    expect(fixtures.some((f) => !f.eligible)).toBe(true);
+  });
+});
+
+describe('isRealDate', () => {
+  it('accepts real dates and rejects shaped-but-impossible ones', () => {
+    for (const ok of ['2030-01-01', '2032-02-29', '2030-12-31']) expect(isRealDate(ok)).toBe(true);
+    for (const bad of ['2030-99-99', '2030-00-10', '2030-13-01', '2030-02-30', '2031-02-29', '2030-04-31', '0000-01-01', '1999-12-31', '2030-1-1', '30-01-2030', ' 2030-01-01', '2030-01-01T00:00:00Z', 20300101, null, undefined]) expect(isRealDate(bad)).toBe(false);
+  });
+});
+
+describe('fail-closed status, summary and key/kind consistency', () => {
+  it('a record that says "approved" but fails the rule never reads Approved, in the label, the page or the summary', () => {
+    for (const rec of [approved('terms', { version: null }), approved('terms', { approvedAt: '2030-99-99' }), approved('terms', { body: [] }), approved('terms', { body: ['Real text', 5 as unknown as string] })]) {
+      expect(legalStatusLabel(rec)).toBe('Draft, not approved');
+      const m = legalPageModel(rec);
+      expect(m.statusTitle).toBe('Draft, not approved');
+      expect(m.tone).toBe('warning');
+      expect(m.paragraphs).toEqual([]);
+    }
+    expect(legalStatusLabel(approved('terms'))).toBe('Approved');
+    expect(legalStatusLabel(approved('terms', { status: 'draft' }))).toBe('Draft, not approved');
+    expect(legalStatusLabel(approved('terms', { status: 'unavailable' }))).toBe('Not available yet');
+  });
+  it('a record whose own kind is wrong is not eligible and not "Approved"', () => {
+    const wrong = approved('terms', { kind: 'cookies' as unknown as LegalKind });
+    expect(consentEligibility(wrong, 'terms').reasons).toContain('invalid-kind');
+    expect(legalStatusLabel(wrong)).not.toBe('Approved');
+  });
+  it('allConsentEligible validates that every record sits under its own key', () => {
+    const all = { privacy: approved('privacy'), terms: approved('terms'), guidelines: approved('guidelines') };
+    expect(allConsentEligible(all)).toBe(true);
+    expect(allConsentEligible({ ...all, privacy: approved('terms') })).toBe(false); // a terms record filed under privacy
+    expect(allConsentEligible({ ...all, guidelines: approved('guidelines', { approvedAt: '2030-02-30' }) })).toBe(false);
+  });
+  it('parseLegalRecords rejects a record that names a different kind than its key', () => {
+    const good = { privacy: LEGAL_DOCUMENTS.privacy, terms: LEGAL_DOCUMENTS.terms, guidelines: LEGAL_DOCUMENTS.guidelines };
+    expect(() => parseLegalRecords({ ...good, terms: { ...good.terms, kind: 'privacy' } })).toThrow();
+    expect(() => parseLegalRecords({ ...good, terms: { ...good.terms, kind: 'cookies' } })).toThrow();
+    const noKind = { ...good.terms } as Record<string, unknown>;
+    delete noKind.kind;
+    expect(parseLegalRecords({ ...good, terms: noKind }).terms.kind).toBe('terms');
+  });
+  it('the shared summary (index and Settings) follows the same rule as each page', () => {
+    expect(legalSummary()).toMatchObject({ allUnavailable: true, title: 'Not available yet' });
+    const all = { privacy: approved('privacy'), terms: approved('terms'), guidelines: approved('guidelines') };
+    expect(legalSummary(all)).toMatchObject({ allUnavailable: false, title: 'Available to read' });
+    expect(legalSummary({ ...all, terms: approved('terms', { approvedAt: '2030-99-99' }) })).toMatchObject({ allUnavailable: false, title: 'Some pages are not available yet' });
+    expect(legalSummary({ ...all, terms: approved('terms', { status: 'draft' }), privacy: approved('privacy', { body: [] }), guidelines: approved('guidelines', { version: '' }) })).toMatchObject({ allUnavailable: true });
   });
 });

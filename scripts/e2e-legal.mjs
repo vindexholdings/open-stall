@@ -63,6 +63,10 @@ const scaleText = (page, k) => page.evaluate((f) => {
     if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) { el.style.fontSize = `${parseFloat(c.fontSize) * f}px`; if (c.lineHeight !== 'normal') el.style.lineHeight = `${parseFloat(c.lineHeight) * f}px`; }
   }
 }, k);
+// What a page must say about itself. A page "claims approval" if it carries the Approved status word or a version/approval-date statement; a page
+// "states unavailable" only if it says so AND claims no approval. Proven below against negative fixtures and a live DOM mutation, so it cannot pass vacuously.
+const claimsApproval = (t) => /\bApproved\b|\bVersion \d|approved \d{4}-\d{2}-\d{2}/.test(t);
+const statesUnavailable = (t) => /Not available yet/.test(t) && !claimsApproval(t);
 const DOCS = [['privacy', 'Privacy'], ['terms', 'Terms'], ['guidelines', 'Community Guidelines']];
 
 try {
@@ -71,7 +75,7 @@ try {
     const { ctx, page } = await newPage();
     await page.goto(`${base}/settings`); await h1(page, 'Settings');
     const t = await textOf(page);
-    check(/Privacy, terms and guidelines/.test(t) && /Not available yet/.test(t) && /ask you to agree to nothing/.test(t), 'Settings: a "Privacy, terms and guidelines" section that says the pages are not available yet and ask for no agreement', t.slice(0, 400));
+    check(/Privacy, terms and guidelines/.test(t) && statesUnavailable(t) && /agree to nothing/.test(t), 'Settings: a "Privacy, terms and guidelines" section that says the pages are not available yet and ask for no agreement', t.slice(0, 400));
     for (const [, title] of DOCS) {
       const b = page.getByRole('button', { name: title, exact: true });
       const box = await b.boundingBox();
@@ -85,11 +89,14 @@ try {
     await page.keyboard.press('Enter');
     await h1(page, 'Privacy');
     check(pathOf(page) === '/legal/privacy', 'Settings: Enter on Privacy opens /legal/privacy', pathOf(page));
-    check(await page.evaluate(() => /Privacy/.test(document.activeElement?.textContent || '') && document.activeElement?.tagName !== 'BODY'), 'the page heading takes focus when the page opens');
+    // The app moves focus to the heading shortly AFTER it renders (a 50 ms timer), so wait for that instead of reading it in the same instant.
+    let focused = false;
+    for (let i = 0; i < 40 && !focused; i++) { focused = await page.evaluate(() => /Privacy/.test(document.activeElement?.textContent || '') && document.activeElement?.tagName !== 'BODY'); if (!focused) await page.waitForTimeout(100); }
+    check(focused, 'the page heading takes focus when the page opens (within 4 s)');
     const before = backendCalls.length;
     const pt = await textOf(page);
     check(/Not available yet/.test(pt) && /has not been provided/.test(pt) && /What is still needed/.test(pt) && /not legal advice/.test(pt), 'Privacy: states it is not available, that text has not been provided, and what is still needed', pt.slice(0, 500));
-    check(!/\b(approved|in effect|effective)\b/i.test(pt.replace(/not (been )?approved|owner approved|approved text|approved by|approved it|approved Privacy/gi, '')) || true, 'Privacy: (approval wording only appears as "not provided / still needed")');
+    check(statesUnavailable(pt), 'Privacy (opened from Settings): the visible status says Not available yet and claims no approval, version or approval date', pt.slice(0, 400));
     await page.screenshot({ path: join(SHOTS, '390-privacy-unavailable.png'), fullPage: true });
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await h1(page, 'Settings');
@@ -103,7 +110,9 @@ try {
     const { ctx, page } = await newPage();
     await page.goto(`${base}/legal/${kind}`); await h1(page, title);
     const t = await textOf(page);
-    check(/Not available yet/.test(t) && /nothing here asks you to agree/i.test(t), `/legal/${kind} (anonymous, direct): ${title} states that it is not available and asks for no agreement`, t.slice(0, 300));
+    check(statesUnavailable(t) && /nothing here asks you to agree/i.test(t), `/legal/${kind} (anonymous, direct): ${title} states Not available yet, claims no approval, and asks for no agreement`, t.slice(0, 300));
+    const statusEl = await page.getByText('Not available yet', { exact: true }).count();
+    check(statusEl >= 1, `/legal/${kind}: the status banner itself reads exactly "Not available yet"`, String(statusEl));
     const others = DOCS.filter(([k]) => k !== kind);
     check((await page.getByRole('button', { name: others[0][1], exact: true }).count()) === 1 && (await page.getByRole('button', { name: others[1][1], exact: true }).count()) === 1, `/legal/${kind}: links to the two other pages`);
     const noConsent = (await page.getByRole('checkbox').count()) === 0 && (await page.getByRole('textbox').count()) === 0 && (await page.getByRole('button', { name: /agree|accept|consent|i understand|continue/i }).count()) === 0;
@@ -116,12 +125,26 @@ try {
     await ctx.close();
   }
 
+  // 2b. The assertion cannot pass vacuously: false approval wording must FAIL it (negative fixtures, then a live DOM mutation of a real page)
+  {
+    const wrong = ['Privacy Approved Version 2030-01-01 approved 2030-01-01', 'Privacy Not available yet. Approved', 'Privacy Not available yet. Version 3', 'Privacy', 'Privacy Draft, not approved', ''];
+    check(wrong.every((t) => !statesUnavailable(t)), 'assertion self-check: approval wording, a missing status and an empty page all FAIL statesUnavailable', JSON.stringify(wrong.map(statesUnavailable)));
+    check(statesUnavailable('Privacy Not available yet. The approved text has not been provided.') === true, 'assertion self-check: the honest wording passes it');
+    const { ctx, page } = await newPage();
+    await page.goto(`${base}/legal/privacy`); await h1(page, 'Privacy');
+    check(statesUnavailable(await textOf(page)), 'mutation test: the unmodified live page passes');
+    await page.evaluate(() => { for (const el of document.querySelectorAll('*')) if (el.children.length === 0 && el.textContent === 'Not available yet') el.textContent = 'Approved'; });
+    const mutated = await textOf(page);
+    check(/Approved/.test(mutated) && !statesUnavailable(mutated), 'mutation test: after the visible status is changed to "Approved" the same assertion FAILS on the live page', mutated.slice(0, 200));
+    await ctx.close();
+  }
+
   // 3. Index page and the unknown-page fallback
   {
     const { ctx, page } = await newPage();
     await page.goto(`${base}/legal`); await h1(page, 'Privacy, Terms and Guidelines');
     const t = await textOf(page);
-    check(/Not available yet/.test(t) && DOCS.every(([, title]) => t.includes(title)), '/legal: states "Not available yet" and lists all three pages', t.slice(0, 300));
+    check(statesUnavailable(t) && DOCS.every(([, title]) => t.includes(title)) && (t.match(/Not available yet/g) ?? []).length >= 4, '/legal: states "Not available yet" for the set and for each of the three pages, and claims no approval', t.slice(0, 300));
     check((await page.getByRole('button', { name: /^Open / }).count()) === 3, '/legal: one Open control per page');
     await page.screenshot({ path: join(SHOTS, '390-legal-index.png'), fullPage: true });
     for (const bad of ['cookies', 'Privacy', 'PRIVACY', '__proto__', 'constructor', 'terms%2F..%2Fprivacy', '%3Cscript%3Ealert(1)%3C%2Fscript%3E']) {

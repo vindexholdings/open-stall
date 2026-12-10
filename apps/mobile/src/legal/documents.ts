@@ -37,6 +37,8 @@ export function parseLegalRecords(input: unknown): Record<LegalKind, LegalRecord
   for (const kind of LEGAL_KINDS) {
     const r = (input as Record<string, unknown>)[kind] as Record<string, unknown> | undefined;
     if (!r || typeof r !== 'object') throw new Error(`legal records: ${kind} missing`);
+    // A record may omit `kind` (the key supplies it) but may never name a different one: that would silently show one document under another's name.
+    if ('kind' in r && r.kind !== kind) throw new Error(`legal records: ${kind} names a different kind`);
     if (typeof r.title !== 'string' || r.title.trim() === '') throw new Error(`legal records: ${kind} title`);
     if (typeof r.status !== 'string' || !STATUSES.includes(r.status)) throw new Error(`legal records: ${kind} status`);
     if (!(r.version === null || typeof r.version === 'string')) throw new Error(`legal records: ${kind} version`);
@@ -54,42 +56,59 @@ export function legalDocument(kind: unknown): LegalRecord | null {
   return isLegalKind(kind) ? LEGAL_DOCUMENTS[kind] : null;
 }
 
-/** Short wording for the status, shown on every legal page and link. It cannot be hidden: a record that is not approved always reads as such. */
-export function legalStatusLabel(r: Pick<LegalRecord, 'status'>): string {
-  switch (r.status) {
-    case 'approved':
-      return 'Approved';
-    case 'draft':
-      return 'Draft, not approved';
-    case 'unavailable':
-      return 'Not available yet';
-  }
+export type NotEligibleReason = 'invalid-record' | 'invalid-kind' | 'kind-mismatch' | 'not-approved' | 'no-version' | 'no-approval-date' | 'no-text' | 'invalid-text';
+
+/** A real calendar date written YYYY-MM-DD (2030-99-99 and 2031-02-29 are rejected, not just badly shaped strings). */
+export function isRealDate(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (y < 2000) return false;
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
 }
 
-export type NotEligibleReason = 'not-approved' | 'no-version' | 'no-approval-date' | 'no-text';
+/**
+ * The contract for a FUTURE consent gate, FAIL CLOSED: a document may be put in front of a person for agreement only if it is a well-formed
+ * record of a valid kind (and the kind the caller expects), the owner approved it, it has a version and a real approval date, and every text entry is a
+ * string with at least one non-blank. A draft, an unavailable record, a placeholder or any malformed record is never eligible. Takes untrusted input.
+ */
+export function consentEligibility(r: unknown, expectedKind?: LegalKind): { eligible: boolean; reasons: NotEligibleReason[] } {
+  if (typeof r !== 'object' || r === null || Array.isArray(r)) return { eligible: false, reasons: ['invalid-record'] };
+  const rec = r as Record<string, unknown>;
+  const reasons: NotEligibleReason[] = [];
+  if (rec.kind === undefined ? expectedKind === undefined : !isLegalKind(rec.kind)) reasons.push('invalid-kind');
+  else if (rec.kind !== undefined && expectedKind !== undefined && rec.kind !== expectedKind) reasons.push('kind-mismatch');
+  if (rec.status !== 'approved') reasons.push('not-approved');
+  if (typeof rec.version !== 'string' || rec.version.trim() === '') reasons.push('no-version');
+  if (!isRealDate(rec.approvedAt)) reasons.push('no-approval-date');
+  const body = rec.body;
+  if (!Array.isArray(body) || !body.some((p) => typeof p === 'string' && p.trim() !== '')) reasons.push('no-text');
+  if (Array.isArray(body) && body.some((p) => typeof p !== 'string')) reasons.push('invalid-text');
+  return { eligible: reasons.length === 0, reasons };
+}
 
 /**
- * The contract for a FUTURE consent gate: a document may be put in front of a person for agreement only if the owner approved it, it has a
- * version and an approval date, and it has real text. A draft, an unavailable record or a placeholder is never eligible.
+ * Short wording for the status, shown on every legal page and link. "Approved" is said ONLY for a record that is eligible by the same rule that
+ * decides whether its text is shown; a record that merely says `approved` but lacks a version, date or text reads as a draft that is not approved.
  */
-export function consentEligibility(r: Pick<LegalRecord, 'status' | 'version' | 'approvedAt' | 'body'>): { eligible: boolean; reasons: NotEligibleReason[] } {
-  const reasons: NotEligibleReason[] = [];
-  if (r.status !== 'approved') reasons.push('not-approved');
-  if (r.version === null || r.version.trim() === '') reasons.push('no-version');
-  if (r.approvedAt === null || !/^\d{4}-\d{2}-\d{2}$/.test(r.approvedAt)) reasons.push('no-approval-date');
-  if (r.body.every((p) => p.trim() === '')) reasons.push('no-text');
-  return { eligible: reasons.length === 0, reasons };
+export function legalStatusLabel(r: LegalRecord): string {
+  if (consentEligibility(r, r.kind).eligible) return 'Approved';
+  return r.status === 'unavailable' ? 'Not available yet' : 'Draft, not approved';
 }
 
 /** What an agreement already given means for the document as it stands now. Eligibility is checked first: an ineligible record never asks for anything. */
 export type ConsentState = 'not-eligible' | 'needs-consent' | 'current';
 export function consentState(accepted: { kind: string; version: string } | null, r: LegalRecord): ConsentState {
-  if (!consentEligibility(r).eligible) return 'not-eligible';
+  if (!consentEligibility(r, r.kind).eligible) return 'not-eligible';
   return accepted !== null && accepted.kind === r.kind && accepted.version === r.version ? 'current' : 'needs-consent';
 }
 
 /** True only when all three documents are eligible (the precondition for ever showing a consent step). */
-export const allConsentEligible = (docs: Readonly<Record<LegalKind, LegalRecord>> = LEGAL_DOCUMENTS): boolean => LEGAL_KINDS.every((k) => consentEligibility(docs[k]).eligible);
+export const allConsentEligible = (docs: Readonly<Record<LegalKind, LegalRecord>> = LEGAL_DOCUMENTS): boolean => LEGAL_KINDS.every((k) => consentEligibility(docs[k], k).eligible);
 
 export type LegalPageModel = {
   title: string;
@@ -107,13 +126,22 @@ export type LegalPageModel = {
  * placeholder or draft text can never be presented as approved terms.
  */
 export function legalPageModel(r: LegalRecord): LegalPageModel {
-  const ok = consentEligibility(r).eligible;
+  const ok = consentEligibility(r, r.kind).eligible;
   if (ok) {
     return { title: r.title, tone: 'success', statusTitle: legalStatusLabel(r), statusMessage: `Version ${r.version}, approved ${r.approvedAt}.`, paragraphs: r.body, missing: [] };
   }
   const message =
-    r.status === 'draft'
+    r.status !== 'unavailable'
       ? 'This is a draft and has not been approved. It is not an agreement and does not apply to you.'
       : 'The approved text for this page has not been provided yet. Nothing here is a legal document, and nothing here asks you to agree to anything.';
-  return { title: r.title, tone: 'warning', statusTitle: legalStatusLabel(r.status === 'approved' ? { status: 'draft' } : r), statusMessage: message, paragraphs: [], missing: r.missing };
+  return { title: r.title, tone: 'warning', statusTitle: legalStatusLabel(r), statusMessage: message, paragraphs: [], missing: r.missing };
+}
+
+/** One status for the whole set, from the same rule as each page: used by the index and Settings so they never disagree with the pages. */
+export function legalSummary(docs: Readonly<Record<LegalKind, LegalRecord>> = LEGAL_DOCUMENTS): { allUnavailable: boolean; title: string; message: string } {
+  const eligible = LEGAL_KINDS.filter((k) => consentEligibility(docs[k], k).eligible).length;
+  if (eligible === 0) {
+    return { allUnavailable: true, title: 'Not available yet', message: 'The approved text for these pages has not been provided. Nothing here is a legal document, and nothing here asks you to agree to anything.' };
+  }
+  return { allUnavailable: false, title: eligible === LEGAL_KINDS.length ? 'Available to read' : 'Some pages are not available yet', message: 'Each page below states its own status. Reading a page asks you to agree to nothing.' };
 }

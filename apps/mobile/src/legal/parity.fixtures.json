@@ -1,0 +1,370 @@
+[
+ {
+  "name": "approved, complete",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "2030-01-01",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Synthetic text."
+   ]
+  },
+  "eligible": true,
+  "reasons": []
+ },
+ {
+  "name": "approved, complete, kind given and matching",
+  "key": "terms",
+  "record": {
+   "kind": "terms",
+   "status": "approved",
+   "version": "2030-01-01",
+   "approvedAt": "2030-02-28",
+   "body": [
+    "Synthetic text."
+   ]
+  },
+  "eligible": true,
+  "reasons": []
+ },
+ {
+  "name": "leap day is a real date",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2032-02-29",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": true,
+  "reasons": []
+ },
+ {
+  "name": "draft",
+  "key": "terms",
+  "record": {
+   "status": "draft",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "not-approved"
+  ]
+ },
+ {
+  "name": "unavailable placeholder",
+  "key": "privacy",
+  "record": {
+   "status": "unavailable",
+   "version": null,
+   "approvedAt": null,
+   "body": []
+  },
+  "eligible": false,
+  "reasons": [
+   "not-approved",
+   "no-version",
+   "no-approval-date",
+   "no-text"
+  ]
+ },
+ {
+  "name": "no version",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": null,
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "no-version"
+  ]
+ },
+ {
+  "name": "blank version",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "  ",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "no-version"
+  ]
+ },
+ {
+  "name": "non-string version",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": 3,
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "no-version"
+  ]
+ },
+ {
+  "name": "impossible month",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-99-99",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "no-approval-date"
+  ]
+ },
+ {
+  "name": "impossible day",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-02-30",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "no-approval-date"
+  ]
+ },
+ {
+  "name": "non-leap Feb 29",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2031-02-29",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "no-approval-date"
+  ]
+ },
+ {
+  "name": "malformed date",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "30-01-2030",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "no-approval-date"
+  ]
+ },
+ {
+  "name": "year 0000 is not accepted",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "0000-01-01",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "no-approval-date"
+  ]
+ },
+ {
+  "name": "no text",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": []
+  },
+  "eligible": false,
+  "reasons": [
+   "no-text"
+  ]
+ },
+ {
+  "name": "blank text",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "  ",
+    ""
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "no-text"
+  ]
+ },
+ {
+  "name": "a non-string entry mixed with valid text",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Valid text.",
+    5
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "invalid-text"
+  ]
+ },
+ {
+  "name": "a null entry mixed with valid text",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Valid text.",
+    null
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "invalid-text"
+  ]
+ },
+ {
+  "name": "a non-array body",
+  "key": "terms",
+  "record": {
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": "Valid text."
+  },
+  "eligible": false,
+  "reasons": [
+   "no-text"
+  ]
+ },
+ {
+  "name": "kind that is not one of the three",
+  "key": "terms",
+  "record": {
+   "kind": "cookies",
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "invalid-kind"
+  ]
+ },
+ {
+  "name": "kind of another document under this key",
+  "key": "terms",
+  "record": {
+   "kind": "privacy",
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "kind-mismatch"
+  ]
+ },
+ {
+  "name": "a non-string kind",
+  "key": "terms",
+  "record": {
+   "kind": 7,
+   "status": "approved",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "invalid-kind"
+  ]
+ },
+ {
+  "name": "an unknown status string",
+  "key": "terms",
+  "record": {
+   "status": "Approved",
+   "version": "v1",
+   "approvedAt": "2030-01-01",
+   "body": [
+    "Text."
+   ]
+  },
+  "eligible": false,
+  "reasons": [
+   "not-approved"
+  ]
+ },
+ {
+  "name": "a record that is not an object",
+  "key": "terms",
+  "record": null,
+  "eligible": false,
+  "reasons": [
+   "invalid-record"
+  ]
+ },
+ {
+  "name": "a record that is a string",
+  "key": "terms",
+  "record": "approved",
+  "eligible": false,
+  "reasons": [
+   "invalid-record"
+  ]
+ }
+]

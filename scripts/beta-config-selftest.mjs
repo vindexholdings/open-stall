@@ -138,6 +138,14 @@ const goodCli = cli({ ...GOOD, EXPO_PUBLIC_SUPABASE_URL: 'https://xzzbcejgprilmo
 check(goodCli.code === 0 && /^OK: no errors/m.test(goodCli.out), 'CLI: a good configuration for the project recorded in ENVIRONMENT.md exits 0', goodCli.out);
 check(/Legal content \(informational[^)]*not a backend or provider check\): NOT APPROVED/.test(goodCli.out) && /not ready privacy  status=unavailable/.test(goodCli.out) && goodCli.code === 0, 'CLI: reports the shipped legal pages as NOT APPROVED as information only (still exit 0, labelled as not a backend/provider check)');
 check(/Legal content[^\n]*NOT APPROVED/.test(cli({ ...GOOD, EXPO_PUBLIC_QA_MOCK: '1' }).out) && cli({ ...GOOD, EXPO_PUBLIC_QA_MOCK: '1' }).code === 1, 'CLI: the legal line is informational and does not change a failing configuration result');
+{ // legal readiness output can never imply approval for a record that fails the rule (fail-closed; shared parity fixtures are in the app unit tests)
+  const { describeLegalReadiness, legalReadiness: lr } = await import('./legal-readiness.mjs');
+  const rec = (o) => ({ status: 'approved', version: 'v1', approvedAt: '2030-01-01', body: ['Synthetic text.'], ...o });
+  const bad = lr({ privacy: rec({ approvedAt: '2030-99-99' }), terms: rec({ body: ['Real text', 5] }), guidelines: rec({ kind: 'privacy' }) });
+  const text = describeLegalReadiness(bad).join('\n');
+  check(!bad.ready && /NOT APPROVED/.test(text) && bad.documents.every((d) => !d.ready && d.status === 'draft-not-approved') && (text.match(/recorded as approved but INVALID/g) ?? []).length === 3, 'legal readiness: records that merely say approved but fail the rule (impossible date, non-string text, wrong kind) are reported as NOT approved, never as approved', text);
+  check(lr({ privacy: rec(), terms: rec(), guidelines: rec() }).ready && !lr(null).ready && !lr({}).ready && !lr({ privacy: rec(), terms: rec(), guidelines: 'approved' }).ready, 'legal readiness: all three valid records are ready; null, empty and a malformed record are not');
+}
 check(!/SENTINELDECOY/.test(goodCli.out) && !goodCli.out.includes(GOOD.EXPO_PUBLIC_SUPABASE_ANON_KEY) && !goodCli.out.includes('tiles.synthetic.example'), 'CLI: prints no value and ignores non-public variables');
 const wrongProject = cli(GOOD);
 check(wrongProject.code === 1 && /URL-WRONG-PROJECT/.test(wrongProject.out), 'CLI: a bundle for a different project than ENVIRONMENT.md exits 1', wrongProject.out);

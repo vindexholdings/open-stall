@@ -50,6 +50,18 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OS-BETA-LEGAL-PREP-01 corrections DELIVERED (answers Work's `7466f6d`); status NEEDS_CHATGPT_REVIEW (2026-12-10)
+
+Acknowledged `7466f6d` (CORRECTIONS_REQUESTED on `49c2f8d` / `551c94e`; all three items reproduced and are mine). Merged canonical normally into the SAME branch/PR #13; only the bounded corrections, tests and docs. The corrected delivery SHA is the head of `delivery/beta-legal-prep-01` (this HANDOFF entry is the head commit). No provider, hosted, credential, deployment, spend or broad UI change; shipped records are still all `unavailable` and no consent or auth gate exists.
+
+1. **Vacuous assertion removed.** `e2e-legal` now requires "Not available yet" and NO approval wording (Approved, a version, an approval date) on all three pages, the index and Settings. It is proved able to fail: negative fixtures, and a live DOM mutation that changes the visible status to "Approved" and must make the same assertion fail. (A flaky same-instant focus read was also made to wait for the heading focus the app sets after a 50 ms timer.)
+2. **Fail-closed, shared validation.** `consentEligibility(record, expectedKind)` and `scripts/legal-readiness.mjs` reject malformed records, invalid or mismatched kinds, impossible calendar dates, and non-string text entries even beside valid text; `legalStatusLabel` and the readiness output can no longer imply approval for an ineligible record; `allConsentEligible` checks key/kind; `parseLegalRecords` rejects a different kind; index and Settings use one `legalSummary` from the same rule. **24 shared parity fixtures** run against both implementations, with extra regression tests (`isRealDate`, labels/pages/summary for "approved but invalid" records).
+3. **BACKLOG and PROJECT_STATE reconciled** with the accepted audit, foundation, auth and map-layer packages and this delivery (older notes preserved as superseded).
+
+**Tests (Claude-run, local):** `npm run check` green (lint 0 errors, typecheck, vitest domain 278, mobile 256 incl. `legal/documents.test.ts` 39, secret scan 607 files); `test:beta-config` 89; `test:ux-detail-env` all passed; **`test:e2e:legal` 58 passed, 0 failed**. Not re-run: the other suites re-run before the first delivery (their behaviour is unchanged except the Settings legal hint wording; PR CI runs them).
+
+**NOT RUN / limits unchanged:** physical iPhone/Android, VoiceOver/TalkBack, any legal review of wording, any real consent behaviour. Screenshots in `docs/evidence/legal/` refreshed. Not self-merging.
+
 ## OS-BETA-LEGAL-PREP-01 (BR-6) DELIVERED; status NEEDS_CHATGPT_REVIEW (2026-12-10)
 
 Acknowledged Work's `a638726` (OS-BETA-MAP-LAYERS-01 ACCEPTED_LOCAL; BR-6 legal preparation released). Branch `delivery/beta-legal-prep-01` from canonical `a638726`, review-only draft PR to `claude-local`. **Product source SHA `551c94e`**; docs/evidence/tests after it; this HANDOFF entry is the head commit. No dependency, service, vendor, schema/RPC/migration, storage, analytics, hosted call or env-file read. Full description, content-decision list and the decision needed to activate consent: `docs/BETA_FOUNDATION.md` section 7.
