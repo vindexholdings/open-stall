@@ -115,6 +115,27 @@ describe('email-sending failures (sign-up and reset) are honest and leak nothing
       expect(calls).toHaveBeenCalledTimes(1);
     });
   }
+  for (const which of RETRYABLE) {
+    it(`${which}: transport failures whose text mentions email or rate limits stay UNCERTAIN (one call, no send or non-send claim)`, async () => {
+      const returned = await run(which, { status: 0, message: 'Network failed after email rate limit text over_email_send_rate_limit' });
+      expect(returned.r).toMatchObject({ ok: false, kind: 'network' });
+      expect((returned.r as { help?: string }).help).toMatch(/can’t tell whether/);
+      expect((returned.r as { help?: string }).help).not.toMatch(/did not send one/);
+      expect(returned.calls).toHaveBeenCalledTimes(1);
+      const thrown = await run(which, null, new TypeError('Failed to fetch: email rate limit exceeded, too many requests'));
+      expect(thrown.r).toMatchObject({ ok: false, kind: 'network' });
+      expect((thrown.r as { help?: string }).help).toMatch(/can’t tell whether/);
+      expect(thrown.calls).toHaveBeenCalledTimes(1);
+    });
+    it(`${which}: a message-only throttle phrase is at most a generic throttle, never the definitive "did not send one"`, async () => {
+      const { r } = await run(which, { message: 'email rate limit exceeded' });
+      expect(r).toMatchObject({ ok: false, kind: 'rate-limit' });
+      expect((r as { help?: string }).help).toBeUndefined();
+    });
+  }
+  it('reset stays account-neutral for a server error whose text merely contains letters like "rate" ("generate")', async () => {
+    expect((await run('reset', { status: 500, message: 'Failed to generate recovery link' })).r).toEqual({ ok: true });
+  });
   it('reset still answers account-neutrally for any other error, and success never says anything about sending', async () => {
     for (const error of [{ message: 'User not found', status: 400 }, { message: 'Error sending recovery email', status: 500 }, { code: 'user_not_found' }]) {
       expect((await run('reset', error)).r).toEqual({ ok: true });
@@ -140,16 +161,32 @@ describe('callback handling (PKCE only)', () => {
     }
     expect((auth.exchangeCodeForSession as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(1);
   });
-  it('a failed exchange is an expired or used link (no loop, no retry, nothing echoed); only a transport failure is different', async () => {
-    const bad = fake({ exchangeCodeForSession: vi.fn(async () => ({ error: { code: 'flow_state_not_found', message: 'invalid flow state, no valid flow state found for victim@example.com token=SECRET123' } })) });
-    const r = await completeAuthCallback(bad.client, `openstall://auth/callback?code=${code}`);
-    expect(r).toMatchObject({ ok: false, kind: 'link-invalid' });
-    expect(JSON.stringify(r)).not.toMatch(/victim|SECRET123|flow state/);
-    expect(bad.auth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
-    const net = fake({ exchangeCodeForSession: vi.fn(async () => ({ error: { status: 0, message: 'Failed to fetch' } })) });
-    expect(await completeAuthCallback(net.client, `openstall://auth/callback?code=${code}`)).toMatchObject({ ok: false, kind: 'network' });
+  it('exchange failures: explicit expiry or unusable copy only for structured evidence; everything else is incomplete and never claims the link was used', async () => {
+    const url = `openstall://auth/callback?code=${code}`;
+    const cases: [string, object | null, string][] = [
+      ['structured otp_expired', { code: 'otp_expired', status: 403, message: 'Email link is invalid or has expired victim@example.com token=SECRET123' }, 'link-expired'],
+      ['structured flow_state_expired', { code: 'flow_state_expired', status: 400 }, 'link-expired'],
+      ['structured flow_state_not_found', { code: 'flow_state_not_found', status: 404, message: 'invalid flow state, no valid flow state found for victim@example.com' }, 'link-unusable'],
+      ['structured bad_code_verifier', { code: 'bad_code_verifier', status: 400 }, 'link-unusable'],
+      ['a 503 server failure', { code: 'unexpected_failure', status: 503 }, 'link-incomplete'],
+      ['a 500 that mentions expiry in text', { status: 500, message: 'link has expired' }, 'link-incomplete'],
+      ['a returned transport error', { status: 0, message: 'Failed to fetch' }, 'link-incomplete'],
+      ['an unrecognised 400', { code: 'bad_code', status: 400 }, 'link-incomplete'],
+      ['an error with no fields', {}, 'link-incomplete'],
+    ];
+    for (const [name, error, kind] of cases) {
+      const f = fake({ exchangeCodeForSession: vi.fn(async () => ({ error })) as never });
+      const r = await completeAuthCallback(f.client, url);
+      expect(r, name).toMatchObject({ ok: false, kind });
+      expect(JSON.stringify(r), name).not.toMatch(/victim|SECRET123|flow state|invalid or has expired/);
+      expect(f.auth.exchangeCodeForSession, name).toHaveBeenCalledTimes(1); // no retry
+      if (kind === 'link-incomplete') expect((r as { message: string }).message, name).toBe('We couldn’t finish signing you in');
+    }
     const thrown = fake({ exchangeCodeForSession: vi.fn(async () => { throw new TypeError('Network request failed'); }) });
-    expect(await completeAuthCallback(thrown.client, `openstall://auth/callback?code=${code}`)).toMatchObject({ ok: false, kind: 'network' });
+    const t = await completeAuthCallback(thrown.client, url);
+    expect(t).toMatchObject({ ok: false });
+    expect((t as { kind?: string }).kind).toBe('network'); // the screen treats any non-link kind as incomplete
+    expect(thrown.auth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -1,4 +1,4 @@
-import { authErrorMessage, classifyAuthError, emailFlowHelp, parseAuthCallback, type AuthErrorKind, validateEmail, validatePassword } from '@open-stall/domain';
+import { authErrorMessage, CALLBACK_MESSAGES, classifyAuthError, classifyExchangeFailure, emailFlowHelp, parseAuthCallback, type AuthCallbackFailure, type AuthErrorKind, validateEmail, validatePassword } from '@open-stall/domain';
 
 type ErrLike = { message?: string; code?: string; status?: number } | null;
 type Res<D = unknown> = Promise<{ data: D; error: ErrLike }>;
@@ -21,7 +21,7 @@ export interface AuthClientLike {
  * `kind` is the structured classification of a failure (never raw backend text). `help` is the practical next step for a failed email-sending
  * request (sign-up, reset): honest about whether anything was sent, with no invented wait time. `cancelled` is a quiet user cancel.
  */
-export type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string; cancelled?: boolean; kind?: AuthErrorKind | 'link-invalid'; help?: string };
+export type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string; cancelled?: boolean; kind?: AuthErrorKind | `link-${AuthCallbackFailure}`; help?: string };
 const fail = (message: string): { ok: false; message: string } => ({ ok: false, message });
 /** `sendsEmail` marks a request whose job was to send an email, so the failure carries the honest email-specific next step. */
 const fromError = (e: ErrLike, sendsEmail = false): Result<object> & { ok: false } => {
@@ -67,8 +67,12 @@ export const requestPasswordReset = (c: AuthClientLike, email: string, redirectT
     const bad = validateEmail(email);
     if (bad) return fail(bad);
     const { error } = await c.auth.resetPasswordForEmail(email.trim(), { redirectTo });
-    // A definitive throttle and a transport failure are both reported honestly (nothing is claimed as sent). Any OTHER error stays account-neutral.
-    if (error && (error.status === 429 || /rate/i.test(`${error.code} ${error.message}`) || classifyAuthError(error) === 'network')) return fromError(error, true);
+    // A throttle (definitive or generic) and a transport failure are reported honestly (nothing is claimed as sent). Classification uses the structured
+    // fields first and never promotes free text; any OTHER error stays account-neutral.
+    if (error) {
+      const kind = classifyAuthError(error);
+      if (kind === 'email-rate-limit' || kind === 'rate-limit' || kind === 'network') return fromError(error, true);
+    }
     return { ok: true };
   }, true);
 
@@ -90,13 +94,14 @@ export const signOut = (c: AuthClientLike): Promise<Result> =>
 export const completeAuthCallback = (c: AuthClientLike, url: string): Promise<Result> =>
   guard(async () => {
     const parsed = parseAuthCallback(url);
-    if (parsed.kind === 'error') return fail(parsed.message);
-    if (parsed.kind === 'none') return fail('That sign-in link is not valid. Please try again.');
+    if (parsed.kind === 'error') return { ok: false, message: parsed.message, kind: `link-${parsed.reason}` as const };
+    if (parsed.kind === 'none') return { ok: false, message: CALLBACK_MESSAGES.unusable.title, kind: 'link-unusable' as const };
     const { error } = await c.auth.exchangeCodeForSession(parsed.code);
     if (!error) return { ok: true };
-    // A failed exchange is an expired, used or otherwise unusable link, unless it was only a transport problem (which says nothing about the link).
-    const kind = classifyAuthError(error);
-    return kind === 'network' ? fromError(error) : { ok: false, message: 'That link has expired or was already used. Go back to sign in and request a new one.', kind: 'link-invalid' };
+    // Explicit expiry or unusable-link copy only for STRUCTURED evidence; a timeout, transport failure, server error or unrecognised response is `incomplete`
+    // and never claims the link was consumed.
+    const reason = classifyExchangeFailure(error);
+    return { ok: false, message: CALLBACK_MESSAGES[reason].title, kind: `link-${reason}` as const };
   });
 
 export type OpenAuthSession = (url: string, redirectTo: string) => Promise<{ type: string; url?: string }>;

@@ -13,6 +13,7 @@ import { chromium } from 'playwright-core';
 
 const root = new URL('..', import.meta.url).pathname;
 const MOCK_PORT = 54199;
+const MOCK_URL = `http://127.0.0.1:${MOCK_PORT}`;
 const ANON = 'mock-anon-key-not-real';
 const USER = { id: '11111111-2222-4333-8444-555555555555', email: 'user@test.dev', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
 const GOOD_PW = 'correct horse battery';
@@ -31,6 +32,7 @@ function findChrome() {
 
 // ---------------------------------------------------------------- mock backend
 const requests = [];
+const pkce = { delay: 0, status: 0 }; // test control for the code exchange: a slow answer and a server failure
 const attempts = new Map(); // per email+endpoint counters for the flaky (throttled once, then ok) account
 const LOC_ID = '3f2b9c1e-8f55-4a52-9d3a-0c1a2b3c4d5e';
 const LOC_ROW = { id: LOC_ID, name: 'Mock Park Restroom', address_line: '1 Park Way', city: 'Cody', region: 'WY', postal_code: '82414', latitude: 44.5263, longitude: -109.0565,
@@ -49,6 +51,9 @@ const mock = createServer(async (req, res) => {
   if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') {
     return data.email === USER.email && data.password === GOOD_PW ? json(200, session()) : json(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
   }
+  if (u.pathname === '/__test/pkce') { pkce.delay = Number(u.searchParams.get('delay') ?? 0); pkce.status = Number(u.searchParams.get('status') ?? 0); return json(200, { ok: true }); }
+  if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'pkce' && pkce.delay) await new Promise((r) => setTimeout(r, pkce.delay));
+  if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'pkce' && pkce.status) return json(pkce.status, { code: pkce.status, error_code: 'unexpected_failure', msg: 'server exploded for victim@example.com token=SECRET123' });
   if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'pkce') return data.auth_code && data.code_verifier ? json(200, session()) : json(400, { error_code: 'bad_code', msg: 'bad code' });
   if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'refresh_token') return json(200, session());
   // BR-5 mock behaviours (synthetic): the real structured email-limit body, a connection that drops, and a throttle that clears after one request. The hostile text must never be rendered.
@@ -278,9 +283,9 @@ try {
       const { ctx, page } = await newPage(); const msgs = []; page.on('console', (m) => msgs.push(m.text()));
       const authBefore = requests.filter((r) => r.path.startsWith('/auth/')).length;
       await page.goto(`${base}/auth/callback?error=access_denied&error_code=otp_expired&error_description=${encodeURIComponent('Email link is invalid or has expired victim@example.com')}`);
-      check(await text(page, 'That link has expired or was already used'), 'callback: an expired or used link says so');
+      check(await text(page, 'That link has expired or is no longer valid'), 'callback: a link with structured expiry evidence says so');
       const t = await bodyText(page);
-      check(/request a new one: enter your email and tap Forgot password\?/.test(t), 'callback: it names the route to a fresh link');
+      check(/Go back to sign in\. If you were resetting your password, enter your email there and tap Forgot password\? for a new reset link\./.test(t) && !/confirmation|resend/i.test(t), 'callback: Back to sign in always, and Forgot password? only as conditional recovery guidance (not a confirmation resend)', t.slice(0, 400));
       check(await noLeak(page, msgs) && !t.includes('invalid or has expired'), 'callback: the backend description is never rendered or logged');
       await page.waitForTimeout(2500);
       check(requests.filter((r) => r.path.startsWith('/auth/')).length === authBefore, 'callback: no code exchange, retry or other auth request is made for an error link');
@@ -293,19 +298,51 @@ try {
     {
       const { ctx, page } = await newPage();
       await page.goto(`${base}/auth/callback?error=access_denied`);
-      check(await text(page, 'Sign-in was cancelled or failed') && !(await text(page, 'expired or was already used')), 'callback: a plain denial keeps the generic wording');
+      check(await text(page, 'Sign-in was cancelled or failed') && !(await text(page, 'expired or is no longer valid')), 'callback: a plain denial keeps the generic wording');
       await ctx.close();
     }
     {
+      // a code with no sign-in attempt behind it: the web client cannot exchange it, and the screen reports ONLY that sign-in could not be completed after the existing timeout
       const { ctx, page } = await newPage();
       await page.goto(`${base}/auth/callback?code=abcdEFGH1234abcd`);
       page.setDefaultTimeout(20000);
-      check(await text(page, 'That link has expired or was already used'), 'callback: a code that cannot be exchanged ends in the same expired-link route after the existing timeout');
+      check(await text(page, 'We couldn’t finish signing you in'), 'callback: with no structured evidence a timeout says only that sign-in could not be completed');
+      const t = await bodyText(page);
+      check(!/already used|was used|has expired or was/i.test(t) && /may have expired/.test(t) && /Try opening the link again, or go back to sign in/.test(t) && /If you were resetting your password/.test(t), 'callback: it neither claims the link expired or was used nor sends confirmation links to password recovery', t.slice(0, 400));
       const n1 = requests.filter((r) => r.path.startsWith('/auth/')).length; await page.waitForTimeout(3000);
       check(requests.filter((r) => r.path.startsWith('/auth/')).length === n1, 'callback: no automatic retry or loop after the failure');
       await button(page, 'Back to sign in').click();
-      check(await text(page, 'never need one to find a restroom'), 'callback: Back to sign in works after a failed exchange');
+      check(await text(page, 'never need one to find a restroom'), 'callback: Back to sign in works after the failure');
       await ctx.close();
+    }
+    {
+      // a server failure on the exchange (503) is not an expiry either
+      await fetch(`${MOCK_URL}/__test/pkce?status=503`);
+      const { ctx, page } = await newPage(); const msgs = []; page.on('console', (m) => msgs.push(m.text()));
+      page.setDefaultTimeout(25000);
+      await page.goto(`${base}/auth/sign-in`);
+      await button(page, 'Continue with Google').click();
+      check(await text(page, 'We couldn’t finish signing you in'), 'callback: a 503 on the exchange is reported as incomplete, not as an expired or used link');
+      const t = await bodyText(page);
+      check(!/already used|expired or is no longer valid|couldn’t be used/.test(t) && await noLeak(page, msgs), 'callback: no expiry or use claim and nothing from the failure is rendered or logged', t.slice(0, 300));
+      const n1 = requests.filter((r) => r.path === '/auth/v1/token').length; await page.waitForTimeout(3000);
+      check(requests.filter((r) => r.path === '/auth/v1/token').length === n1, 'callback: the failed exchange is not retried');
+      await ctx.close();
+      await fetch(`${MOCK_URL}/__test/pkce`);
+    }
+    {
+      // a slow exchange that eventually SUCCEEDS: the screen may say it could not finish at the timeout, but the valid session is not discarded
+      await fetch(`${MOCK_URL}/__test/pkce?delay=12500`);
+      const { ctx, page } = await newPage();
+      page.setDefaultTimeout(30000);
+      await page.goto(`${base}/auth/sign-in`);
+      await button(page, 'Continue with Google').click();
+      check(await text(page, 'We couldn’t finish signing you in'), 'callback: a slow exchange first shows the honest could-not-finish message at the timeout');
+      await page.waitForFunction(() => !location.pathname.includes('/auth/callback'), null, { timeout: 30000 }).catch(() => {});
+      await page.goto(`${base}/account`);
+      check(await text(page, `Signed in as ${USER.email}`), 'callback: when the slow exchange then succeeds the session is kept and the user is signed in');
+      await ctx.close();
+      await fetch(`${MOCK_URL}/__test/pkce`);
     }
   }
 

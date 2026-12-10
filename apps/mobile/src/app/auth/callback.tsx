@@ -28,7 +28,10 @@ export default function AuthCallback() {
     if (params.error || params.error_description) return;
     if (Platform.OS !== 'web' && typeof params.code === 'string') {
       void completeAuthCallback(client, `app://auth/callback?code=${encodeURIComponent(params.code)}`).then((r) => {
-        if (!r.ok) setFailure(r.kind === 'link-invalid' ? 'expired' : 'failed');
+        if (r.ok) return;
+        // Explicit reasons only for structured evidence; a transport failure or any other result is `incomplete` (never "expired or used").
+        const reason = typeof r.kind === 'string' && r.kind.startsWith('link-') ? (r.kind.slice(5) as AuthCallbackFailure) : 'incomplete';
+        setFailure(reason in CALLBACK_MESSAGES ? reason : 'incomplete');
       });
     }
   }, [client, params.code, params.error, params.error_description]);
@@ -38,9 +41,10 @@ export default function AuthCallback() {
     router.replace(recovery ? '/auth/reset' : (safeNextPath(params.next) as never));
   }, [status, recovery, params.next, router]);
 
-  // Give the web client a moment to finish the exchange before declaring failure.
+  // Give the web client a moment to finish the exchange before saying it did not complete. A timeout is NOT evidence of expiry or use, so the copy only says it
+  // could not be completed; if a session still arrives later, the redirect effect above takes the user on (a valid eventual session is never discarded).
   useEffect(() => {
-    const t = setTimeout(() => setFailure((f) => f ?? (status === 'signed-in' ? null : 'expired')), 10_000);
+    const t = setTimeout(() => setFailure((f) => f ?? (status === 'signed-in' ? null : 'incomplete')), 10_000);
     return () => clearTimeout(t);
   }, [status]);
 

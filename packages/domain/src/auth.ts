@@ -44,22 +44,41 @@ export type AuthErrorKind =
   | 'signup-disabled' | 'provider-disabled' | 'network' | 'other';
 
 /**
- * Classifies an auth backend error from STRUCTURED fields first (code, status). Only the known structured email-limit code is `email-rate-limit`
- * (a definitive "the backend refused to send another email"); any other throttle is `rate-limit`. A transport failure is `network`: it is NOT a
- * definitive refusal, so callers must not claim anything was or was not sent. Free-text matching is a fallback for the SDK's thrown errors only,
- * and the text is never returned or rendered.
+ * Classifies an auth backend error. PRECEDENCE (explicit, highest first):
+ *  1. `status === 0`: no HTTP response was received. This is `network` (outcome unknown) whatever the code or text say; nothing in a transport
+ *     error can prove the backend refused anything.
+ *  2. A STRUCTURED code, trusted only when it is consistent with the status: `over_email_send_rate_limit` is the definitive email throttle only
+ *     with status 429 (or no status); another `*rate_limit*` code is a generic throttle under the same condition; the other known codes map to
+ *     their kinds. A structured code with a contradictory status (for example a 500) is not trusted.
+ *  3. A numeric HTTP status: 429 is a generic throttle; any other status is `other`. Free text is NOT consulted when a response status exists.
+ *  4. ONLY when there is neither a code nor a status (an exception thrown before any response): transport words first (so a transport failure
+ *     is never promoted to a refusal by words in its text), then a few known phrases. Free text can never produce the definitive
+ *     `email-rate-limit`: a message-only throttle phrase is at most a generic `rate-limit`.
+ * The text is only matched, never returned or rendered.
  */
 export function classifyAuthError(err: AuthErrorLike): AuthErrorKind {
   const code = (err?.code ?? '').toLowerCase();
   const msg = (err?.message ?? '').toLowerCase();
-  if (code === 'invalid_credentials' || msg.includes('invalid login credentials')) return 'invalid-credentials';
-  if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) return 'email-not-confirmed';
-  if (code === 'over_email_send_rate_limit' || msg.includes('email rate limit')) return 'email-rate-limit';
-  if (code.includes('rate_limit') || err?.status === 429 || msg.includes('rate limit') || msg.includes('too many')) return 'rate-limit';
-  if (code === 'weak_password' || msg.includes('password should')) return 'weak-password';
-  if (code === 'signup_disabled' || msg.includes('signups not allowed')) return 'signup-disabled';
-  if (code === 'provider_disabled' || msg.includes('provider is not enabled')) return 'provider-disabled';
-  if (err?.status === 0 || msg.includes('network') || msg.includes('fetch') || msg.includes('load failed') || msg.includes('aborted')) return 'network'; // status 0 = no HTTP response was received
+  const status = typeof err?.status === 'number' ? err.status : undefined;
+  if (status === 0) return 'network';
+  if (code) {
+    if (code === 'over_email_send_rate_limit' && (status === undefined || status === 429)) return 'email-rate-limit';
+    if (code.includes('rate_limit') && (status === undefined || status === 429)) return 'rate-limit';
+    if (code === 'invalid_credentials') return 'invalid-credentials';
+    if (code === 'email_not_confirmed') return 'email-not-confirmed';
+    if (code === 'weak_password') return 'weak-password';
+    if (code === 'signup_disabled') return 'signup-disabled';
+    if (code === 'provider_disabled') return 'provider-disabled';
+  }
+  if (status !== undefined) return status === 429 ? 'rate-limit' : 'other';
+  if (code) return 'other'; // a code with no status that we do not recognise
+  if (/network|fetch|load failed|aborted|timed out|timeout|failed to connect|connection/.test(msg)) return 'network';
+  if (msg.includes('invalid login credentials')) return 'invalid-credentials';
+  if (msg.includes('email not confirmed')) return 'email-not-confirmed';
+  if (msg.includes('rate limit') || msg.includes('too many')) return 'rate-limit';
+  if (msg.includes('password should')) return 'weak-password';
+  if (msg.includes('signups not allowed')) return 'signup-disabled';
+  if (msg.includes('provider is not enabled')) return 'provider-disabled';
   return 'other';
 }
 
@@ -102,30 +121,52 @@ export function safeNextPath(next: string | null | undefined, fallback = '/'): s
   return next;
 }
 
-export type AuthCallbackFailure = 'expired' | 'unsupported' | 'failed';
+/**
+ * Why a callback or link exchange did not produce a session. `expired` is reserved for STRUCTURED evidence that the link or sign-in attempt expired;
+ * `unusable` is a structured code that means this link or sign-in attempt cannot be used without proving why (it may be expired or already used);
+ * `incomplete` is everything else that is not a proven refusal (timeout, transport, server error, unrecognised response): it must not claim the link
+ * was consumed. `denied` is a plain provider denial or cancel; `unsupported` is a token-bearing (implicit-flow) URL.
+ */
+export type AuthCallbackFailure = 'expired' | 'unusable' | 'incomplete' | 'denied' | 'unsupported';
+
+const LINK_EXPIRED_CODES = new Set(['otp_expired', 'flow_state_expired']);
+const LINK_UNUSABLE_CODES = new Set(['flow_state_not_found', 'bad_code_verifier', 'validation_failed', 'bad_oauth_state', 'bad_oauth_callback', 'otp_disabled']);
+
+/** Classifies a link-exchange error (SDK error) from STRUCTURED fields. Anything unrecognised, a transport failure or a server error is `incomplete`. */
+export function classifyExchangeFailure(err: AuthErrorLike): 'expired' | 'unusable' | 'incomplete' {
+  const status = typeof err?.status === 'number' ? err.status : undefined;
+  if (status === 0 || (status !== undefined && status >= 500)) return 'incomplete';
+  const code = (err?.code ?? '').toLowerCase();
+  if (LINK_EXPIRED_CODES.has(code)) return 'expired';
+  if (LINK_UNUSABLE_CODES.has(code)) return 'unusable';
+  return 'incomplete';
+}
+
+const RECOVERY_HINT = 'If you were resetting your password, enter your email there and tap Forgot password? for a new reset link.';
+export const CALLBACK_MESSAGES: Record<AuthCallbackFailure, { title: string; message: string }> = {
+  expired: { title: 'That link has expired or is no longer valid', message: `It can’t be used any more. Go back to sign in. ${RECOVERY_HINT}` },
+  unusable: { title: 'That link couldn’t be used', message: `It may have expired or already been used. Go back to sign in and try again. ${RECOVERY_HINT}` },
+  incomplete: { title: 'We couldn’t finish signing you in', message: `This may be a temporary problem, or the link may have expired. Try opening the link again, or go back to sign in. ${RECOVERY_HINT}` },
+  denied: { title: 'Sign-in was cancelled or failed', message: 'Try signing in again. If it keeps failing, go back to sign in.' },
+  unsupported: { title: 'That sign-in link is not supported', message: 'Go back to sign in and try again.' },
+};
+
+/** Classifies a callback URL failure from STRUCTURED parameters only. The free-text description is never read and never rendered. */
+export function classifyCallbackFailure(p: { error?: string | null; error_code?: string | null }): AuthCallbackFailure {
+  const code = (p.error_code ?? '').toLowerCase();
+  if (code) {
+    const k = classifyExchangeFailure({ code });
+    return k;
+  }
+  const error = (p.error ?? '').toLowerCase();
+  if (error === 'server_error' || error === 'temporarily_unavailable') return 'incomplete';
+  return 'denied';
+}
+
 export type AuthCallback =
   | { kind: 'code'; code: string }
   | { kind: 'error'; message: string; reason: AuthCallbackFailure }
   | { kind: 'none' };
-
-/** Structured `error_code` values that mean "this emailed or sign-in link has expired, was already used, or its sign-in attempt is gone". */
-const LINK_EXPIRED_CODES = new Set(['otp_expired', 'flow_state_expired', 'flow_state_not_found', 'bad_code_verifier']);
-
-export const CALLBACK_MESSAGES: Record<AuthCallbackFailure, { title: string; message: string }> = {
-  expired: {
-    title: 'That link has expired or was already used',
-    message: 'Links work once and stop working after a short time. Go back to sign in and request a new one: enter your email and tap Forgot password?',
-  },
-  unsupported: { title: 'That sign-in link is not supported', message: 'Go back to sign in and try again.' },
-  failed: { title: 'Sign-in was cancelled or failed', message: 'Try signing in again. If it keeps failing, request a new link from the sign-in screen.' },
-};
-
-/** Classifies a callback failure from STRUCTURED parameters only. The free-text description is never read for meaning beyond this and never rendered. */
-export function classifyCallbackFailure(p: { error?: string | null; error_code?: string | null }): AuthCallbackFailure {
-  const code = (p.error_code ?? '').toLowerCase();
-  if (LINK_EXPIRED_CODES.has(code)) return 'expired';
-  return 'failed';
-}
 
 const CODE = /^[A-Za-z0-9._~-]{8,512}$/;
 
@@ -147,7 +188,7 @@ export function parseAuthCallback(url: string): AuthCallback {
   }
   if (u.searchParams.get('error') || u.searchParams.get('error_description')) {
     const reason = classifyCallbackFailure({ error: u.searchParams.get('error'), error_code: u.searchParams.get('error_code') });
-    return { kind: 'error', message: reason === 'expired' ? CALLBACK_MESSAGES.expired.title : 'Sign-in was cancelled or failed. Please try again.', reason };
+    return { kind: 'error', message: CALLBACK_MESSAGES[reason].title, reason };
   }
   const code = u.searchParams.get('code');
   if (code && CODE.test(code)) return { kind: 'code', code };

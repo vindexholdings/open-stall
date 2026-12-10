@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AUTH_REQUIRED_FEATURES, CALLBACK_MESSAGES, PUBLIC_FEATURES, authErrorMessage, classifyAuthError, classifyCallbackFailure, emailFlowHelp, parseAuthCallback, requiresAuth, safeNextPath, validateEmail, validatePassword,
+  AUTH_REQUIRED_FEATURES, CALLBACK_MESSAGES, PUBLIC_FEATURES, authErrorMessage, classifyAuthError, classifyCallbackFailure, classifyExchangeFailure, emailFlowHelp, parseAuthCallback, requiresAuth, safeNextPath, validateEmail, validatePassword,
 } from './auth';
 
 describe('feature gating', () => {
@@ -49,18 +49,37 @@ describe('authErrorMessage', () => {
 });
 
 describe('classifyAuthError / emailFlowHelp', () => {
-  it('tells the structured email limit apart from other throttles and from transport failures', () => {
+  it('structured code and status win; the email limit is definitive only for a real structured 429/code', () => {
     expect(classifyAuthError({ code: 'over_email_send_rate_limit', status: 429 })).toBe('email-rate-limit');
-    expect(classifyAuthError({ code: 'OVER_EMAIL_SEND_RATE_LIMIT' })).toBe('email-rate-limit');
-    expect(classifyAuthError({ message: 'email rate limit exceeded' })).toBe('email-rate-limit');
+    expect(classifyAuthError({ code: 'OVER_EMAIL_SEND_RATE_LIMIT' })).toBe('email-rate-limit'); // structured code, no status
     expect(classifyAuthError({ code: 'over_request_rate_limit', status: 429 })).toBe('rate-limit');
     expect(classifyAuthError({ status: 429 })).toBe('rate-limit');
-    expect(classifyAuthError({ message: 'Failed to fetch' })).toBe('network');
-    expect(classifyAuthError({ status: 0, message: '' })).toBe('network');
-    expect(classifyAuthError({ message: 'TypeError: Load failed' })).toBe('network');
-    expect(classifyAuthError({ message: 'something unrelated', status: 500 })).toBe('other');
-    expect(classifyAuthError(null)).toBe('other');
     expect(classifyAuthError({ code: 'invalid_credentials' })).toBe('invalid-credentials');
+    expect(classifyAuthError({ code: 'weak_password', status: 422 })).toBe('weak-password');
+  });
+  it('a missing HTTP response (status 0) is always uncertain, whatever the code or text claim', () => {
+    expect(classifyAuthError({ status: 0, message: '' })).toBe('network');
+    expect(classifyAuthError({ status: 0, message: 'Network failed after email rate limit text' })).toBe('network');
+    expect(classifyAuthError({ status: 0, code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' })).toBe('network');
+    expect(classifyAuthError({ status: 0, message: 'Invalid login credentials email not confirmed too many requests' })).toBe('network');
+  });
+  it('contradictory response metadata is not trusted: an email-limit code on a non-429 status is just another error', () => {
+    expect(classifyAuthError({ code: 'over_email_send_rate_limit', status: 500 })).toBe('other');
+    expect(classifyAuthError({ code: 'over_request_rate_limit', status: 200 })).toBe('other');
+  });
+  it('free text is consulted only when there is no code and no status, transport words win, and text can never be the definitive email limit', () => {
+    expect(classifyAuthError({ message: 'email rate limit exceeded' })).toBe('rate-limit'); // message-only is NOT proof of a refusal to send
+    expect(classifyAuthError({ message: 'Network request failed: email rate limit exceeded, too many requests' })).toBe('network');
+    expect(classifyAuthError({ message: 'TypeError: Failed to fetch (over_email_send_rate_limit)' })).toBe('network');
+    expect(classifyAuthError({ message: 'Failed to fetch' })).toBe('network');
+    expect(classifyAuthError({ message: 'TypeError: Load failed' })).toBe('network');
+    expect(classifyAuthError({ message: 'Invalid login credentials' })).toBe('invalid-credentials');
+    // a response status exists, so its text is never used
+    expect(classifyAuthError({ status: 500, message: 'email rate limit exceeded, failed to fetch' })).toBe('other');
+    expect(classifyAuthError({ status: 400, message: 'invalid login credentials' })).toBe('other');
+    expect(classifyAuthError({ message: 'something unrelated' })).toBe('other');
+    expect(classifyAuthError({ code: 'some_unknown_code' })).toBe('other');
+    expect(classifyAuthError(null)).toBe('other');
   });
   it('a definitive throttle and an unknown outcome get different, honest help; other errors get none', () => {
     const t = emailFlowHelp('email-rate-limit') ?? '';
@@ -83,23 +102,46 @@ describe('classifyAuthError / emailFlowHelp', () => {
   });
 });
 
-describe('classifyCallbackFailure and callback messages', () => {
-  it('uses the structured error_code only', () => {
-    for (const c of ['otp_expired', 'OTP_EXPIRED', 'flow_state_expired', 'flow_state_not_found', 'bad_code_verifier']) expect(classifyCallbackFailure({ error: 'access_denied', error_code: c })).toBe('expired');
-    expect(classifyCallbackFailure({ error: 'access_denied' })).toBe('failed');
-    expect(classifyCallbackFailure({ error: 'server_error', error_code: 'something_else' })).toBe('failed');
-    expect(classifyCallbackFailure({})).toBe('failed');
+describe('link failures: explicit expiry only for structured evidence', () => {
+  it('classifyExchangeFailure: structured expiry and unusable codes, everything else incomplete', () => {
+    expect(classifyExchangeFailure({ code: 'otp_expired', status: 403 })).toBe('expired');
+    expect(classifyExchangeFailure({ code: 'FLOW_STATE_EXPIRED', status: 400 })).toBe('expired');
+    for (const c of ['flow_state_not_found', 'bad_code_verifier', 'validation_failed', 'bad_oauth_state', 'bad_oauth_callback']) expect(classifyExchangeFailure({ code: c, status: 400 })).toBe('unusable');
+    // server, transport, unknown and unrecognised failures never claim expiry or use
+    expect(classifyExchangeFailure({ status: 503, code: 'unexpected_failure' })).toBe('incomplete');
+    expect(classifyExchangeFailure({ status: 500, code: 'otp_expired' })).toBe('incomplete'); // contradictory: a 5xx is not an expiry
+    expect(classifyExchangeFailure({ status: 0, message: 'Failed to fetch' })).toBe('incomplete');
+    expect(classifyExchangeFailure({ status: 400, code: 'bad_code' })).toBe('incomplete');
+    expect(classifyExchangeFailure({ message: 'link has expired' })).toBe('incomplete'); // free text is never evidence
+    expect(classifyExchangeFailure(null)).toBe('incomplete');
   });
-  it('parseAuthCallback carries a reason and still never echoes the description', () => {
+  it('classifyCallbackFailure uses structured parameters only', () => {
+    expect(classifyCallbackFailure({ error: 'access_denied', error_code: 'otp_expired' })).toBe('expired');
+    expect(classifyCallbackFailure({ error: 'access_denied', error_code: 'flow_state_not_found' })).toBe('unusable');
+    expect(classifyCallbackFailure({ error: 'server_error', error_code: 'unexpected_failure' })).toBe('incomplete');
+    expect(classifyCallbackFailure({ error: 'server_error' })).toBe('incomplete');
+    expect(classifyCallbackFailure({ error: 'temporarily_unavailable' })).toBe('incomplete');
+    expect(classifyCallbackFailure({ error: 'access_denied' })).toBe('denied');
+    expect(classifyCallbackFailure({})).toBe('denied');
+  });
+  it('parseAuthCallback carries a reason and never echoes the description', () => {
     const e = parseAuthCallback('openstall://auth/callback?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired+victim%40example.com');
     expect(e).toMatchObject({ kind: 'error', reason: 'expired' });
     expect(JSON.stringify(e)).not.toMatch(/victim|invalid or has expired/);
-    expect(parseAuthCallback('openstall://auth/callback?error=access_denied')).toMatchObject({ kind: 'error', reason: 'failed' });
+    expect(parseAuthCallback('openstall://auth/callback?error=access_denied')).toMatchObject({ kind: 'error', reason: 'denied' });
+    expect(parseAuthCallback('openstall://auth/callback?error=server_error&error_code=unexpected_failure')).toMatchObject({ kind: 'error', reason: 'incomplete' });
     expect(parseAuthCallback('openstall://auth/callback?access_token=abc')).toMatchObject({ kind: 'error', reason: 'unsupported' });
   });
-  it('the expired copy points back to sign-in and a new link, with no sensitive content', () => {
-    expect(CALLBACK_MESSAGES.expired.title).toMatch(/expired or was already used/);
-    expect(CALLBACK_MESSAGES.expired.message).toMatch(/sign in and request a new one/i);
+  it('the copy: explicit only where evidenced, a timeout never claims expiry or use, recovery is guidance not a resend, Back to sign in always applies', () => {
+    expect(CALLBACK_MESSAGES.expired.title).toMatch(/expired or is no longer valid/);
+    expect(`${CALLBACK_MESSAGES.incomplete.title} ${CALLBACK_MESSAGES.incomplete.message}`).not.toMatch(/already used|was used|has expired or was/i);
+    expect(CALLBACK_MESSAGES.incomplete.message).toMatch(/may have expired/i);
+    expect(CALLBACK_MESSAGES.unusable.message).toMatch(/may have expired or already been used/i);
+    for (const k of ['expired', 'unusable', 'incomplete'] as const) {
+      expect(CALLBACK_MESSAGES[k].message).toMatch(/go back to sign in/i);
+      expect(CALLBACK_MESSAGES[k].message).toMatch(/If you were resetting your password/); // conditional recovery guidance, not a confirmation resend
+      expect(CALLBACK_MESSAGES[k].message).not.toMatch(/confirmation|resend/i);
+    }
     for (const m of Object.values(CALLBACK_MESSAGES)) expect(`${m.title} ${m.message}`).not.toMatch(/token|code=|@/i);
   });
 });
