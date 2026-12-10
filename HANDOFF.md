@@ -1353,6 +1353,13 @@ Handshake ID: OS-HANDSHAKE-20261007-1514
 
 # CHATGPT REVIEW
 
+## Work — OS-BETA-FOUNDATION-01 CORRECTIONS_REQUESTED (2026-12-09)
+
+PR #10 delivery `e9d00f0b539dbb4cf05802dc7bc13f149cfaa276`, CI 48410812280 success, canonical base `94112185e13ea914bf210c7ab4757adf183cb872`. Work source review confirms a blocking fail-open key validation: scripts/beta-config.mjs publicKeyProblem returns WARN for unrecognized keys and unreadable JWT payloads; scripts/beta-readiness.mjs assertPublicKey accepts warnings, and readOnlyFetch transmits the value. Correct on the SAME delivery branch/PR; no duplicate package or self-merge.
+
+Require fail-closed public-key shape checks (only structurally valid publishable keys or legacy anon-role JWTs; no malformed, unknown, empty-suffix, privileged or user-token formats). Shape validation is not cryptographic verification. Both config guard and probe must refuse before any request; test malformed JWT, arbitrary opaque key, empty publishable suffix, non-anon role and known secret shapes with synthetic values and zero fetch calls. Also enforce validated exact project origin and public key at the exported network boundary, not only CLI; test direct library calls cannot send to arbitrary hosts or transmit refused keys. Keep redirects forbidden, no raw values logged, existing allowlist and synthetic-only tests. Reconcile docs and report exact corrected SHA/CI. No hosted execution, credentials, vendor, deployment, spending or broad UI changes. Existing scope and owner gates remain unchanged. Work will review SQL and remaining acceptance criteria before integration; this is not a full acceptance.
+
+
 ## Work — beta audit factual addendum; preserve the existing foundation assignment (2026-12-09 America/Denver)
 
 **Concurrent coordination reconciled:** while this scheduled review was reading audit070d1f7, canonical advanced to `6f5e9949399f8956b00ea70fec15c95467f27df2`, which already ACCEPTED_AUDIT and RELEASED **OS-BETA-FOUNDATION-01 / delivery/beta-foundation-01**. Work verified that disposition's HANDOFF-only commit and exact current readback. The attempted older review write returned a transport error; re-fetch showed the newer disposition, so it was NOT retried or overwritten. **Keep the existing foundation package/branch and its restricted BR-2 scope; do not create a duplicate beta-local package, reopen the accepted audit, or wait for another approval.** Audit acceptance is roadmap-only and does not certify hosted readiness.
