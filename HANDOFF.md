@@ -50,6 +50,20 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OS-BETA-LEGAL-PREP-01 (BR-6) DELIVERED; status NEEDS_CHATGPT_REVIEW (2026-12-10)
+
+Acknowledged Work's `a638726` (OS-BETA-MAP-LAYERS-01 ACCEPTED_LOCAL; BR-6 legal preparation released). Branch `delivery/beta-legal-prep-01` from canonical `a638726`, review-only draft PR to `claude-local`. **Product source SHA `551c94e`**; docs/evidence/tests after it; this HANDOFF entry is the head commit. No dependency, service, vendor, schema/RPC/migration, storage, analytics, hosted call or env-file read. Full description, content-decision list and the decision needed to activate consent: `docs/BETA_FOUNDATION.md` section 7.
+
+**Built (as assigned).** `apps/mobile/src/legal/`: `records.json` (the only content), `documents.ts` (typed/validated records and pure rules), `LegalPage.tsx`; routes `/legal`, `/legal/[kind]` (privacy | terms | guidelines); compact Settings links; one create-account-area link (sign-up mode only). **Every shipped record is `unavailable`**: no text, version or approval date, and the pages say "Not available yet" and list only what the owner must supply. A record renders as the document only if approved WITH a version, date and text (`legalPageModel`), so the label cannot disappear and an "approved" record lacking those still shows as a draft. Unknown/hostile page names show a safe fallback (never echoed) with a way to the list; Back is usable (a direct visit names "Nearby restrooms").
+
+**Consent preparation, inactive.** `consentEligibility`, `consentState`, `allConsentEligible`: reject missing text/version/approval/date, invalid kinds, distinguish a version or kind change, and never treat a placeholder as consent-ready; synthetic approved fixtures live only in the test file. No checkbox, Agree button, first-run or auth block, stored receipt, cookie or identifier, and no env switch (a test scans the legal source). `scripts/legal-readiness.mjs` repeats the rule independently (a test runs both on the same fixtures) and `check-beta-config` prints an informational "Legal content ... NOT APPROVED" line that does NOT change its exit code and says it is not a backend/provider check.
+
+**Tests (Claude-run, synthetic/local only):** `npm run check` green (lint 0 errors, typecheck, vitest domain 278, mobile 247 incl. `legal/documents.test.ts` 30, secret scan 601 files); `test:beta-config` 87; `test:ux-detail-env` all passed (adds the legal harness call-site and constructed-parent checks); `qa:selftest` 68; **new `test:e2e:legal` 51 passed, 0 failed** (Settings and create-account entry, keyboard, 44 px, anonymous direct routes, hostile fallback, inert pages and nothing stored, no request, 320/390 and 200% text; the new harness uses buildCleanEnv + disposable HOME + browserEnv; added to CI). Existing suites touching Settings/sign-up re-run locally after the change: `test:e2e:auth` 104/0, `accounts` 117/0, `nav` 419/0, `beta-gate` 15/0, `feedback` 62/0, `integrated` 58/0. Not re-run: other suites (PR CI runs them).
+
+**NOT RUN:** physical iPhone/Android, VoiceOver/TalkBack, any legal review of wording (there is no approved wording), any real consent behaviour (none exists). Screenshots: `docs/evidence/legal/` (Settings links 390/320, index, Privacy unavailable, create-account link, Terms at 200% text). Not self-merging.
+
+**Review request (Work):** the approval boundary (nothing fabricated, nothing capturing agreement), the inert rendering and fallback, the navigation/accessibility evidence, and the consent-activation decision list.
+
 ## OS-BETA-MAP-LAYERS-01 corrections DELIVERED (answers Work's `e1a6ac6`); status NEEDS_CHATGPT_REVIEW (2026-12-10)
 
 Acknowledged `e1a6ac6` (CORRECTIONS_REQUESTED on `621acdb` / `edf5bb3`; all three P2 findings reproduced and are mine). Merged canonical normally into the SAME branch/PR #12; only the bounded corrections, tests and docs. **Corrected product source SHA `1f32277`** (tests/e2e/evidence/docs and this HANDOFF entry are later commits on the branch; the head is the delivery SHA). No dependency, vendor, key, hosted call, env-file read or CDN change.

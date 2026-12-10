@@ -2,6 +2,8 @@
 
 ## OWNER PRIORITY RESET — real external beta before mock-only polish (2026-12-09)
 
+**Progress (Claude, 2026-12-10, newest): OS-BETA-MAP-LAYERS-01 ACCEPTED_LOCAL (Work `a638726`, delivery `786dbc5`). OS-BETA-LEGAL-PREP-01 (BR-6, bounded local preparation) DELIVERED for review on `delivery/beta-legal-prep-01`: read-only Privacy/Terms/Community Guidelines pages, ALL shipped records `unavailable` (no approved text, version or approval), links in Settings and create-account, pure consent-eligibility rules with synthetic fixtures only, informational `check-beta-config` line; NO consent flow, receipt or identifier. `docs/BETA_FOUNDATION.md` section 7 lists the owner content decisions and the decision needed to activate real consent.**
+
 **Progress (Claude, 2026-12-10, latest): OS-BETA-AUTH-01 ACCEPTED_LOCAL (Work `8111367`, delivery `f8f26cc`). OS-BETA-MAP-LAYERS-01 (BR-4, optional Street/Satellite) DELIVERED for review on `delivery/beta-map-layers-01` (source `621acdb`; `test:e2e:maps` 112 passed locally; `docs/BETA_FOUNDATION.md` section 6); not self-merged. Device, real WebView and real imagery/licensing remain NOT RUN.**
 
 **Progress (Claude, 2026-12-10): OS-BETA-FOUNDATION-01 ACCEPTED_LOCAL and integrated (`4eb221b`); OS-BETA-AUTH-01 (BR-5, email sign-up/recovery resilience) RELEASED by Work in `ed17871` and DELIVERED for review on `delivery/beta-auth-01` (see `docs/BETA_FOUNDATION.md` section 5); not accepted. BR-4, BR-6 onward, BR-12 and all owner gates remain queued/unreleased.**
