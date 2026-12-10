@@ -5,9 +5,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 const SATELLITE = mapLayers.find((l) => l.id === 'satellite') ?? null;
+/** Every generated page (first build, retry, changed content) gets its own identity, carried by all of its reports. */
+let pageCounter = 0;
 import { DEFAULT_ZOOM, leafletAssets, mapLayers, tileConfig } from './config';
-import { getChosenLayer, setChosenLayer, type MapLayer, type MapLayerId } from './layers';
-import { buildLeafletHtml, parseMapMessage } from './leafletHtml';
+import { getChosenLayer, layerSwitch, setChosenLayer, type MapLayer, type MapLayerId } from './layers';
+import { buildLeafletHtml } from './leafletHtml';
+import { decideNativeMessage, setLayerScript } from './nativeMessages';
 import { applyTileEvent, initialFacts, statusCopy, TILE_TIMEOUT_MS, tileStatusOf, type TileEvent, type TileFacts } from './tileStatus';
 import type { MapViewProps } from './types';
 
@@ -27,18 +30,25 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
   const seqRef = useRef(0);
   const [seq, setSeq] = useState(0); // mirrors seqRef for building the page (a ref is not read during render)
   const web = useRef<React.ComponentRef<typeof WebView> | null>(null);
-  const html = useMemo(
-    () =>
-      buildLeafletHtml({ center, userLocation, markers }, tileConfig, DEFAULT_ZOOM, {
+  const built = useMemo(() => {
+    const page = ++pageCounter;
+    return {
+      page,
+      html: buildLeafletHtml({ center, userLocation, markers }, tileConfig, DEFAULT_ZOOM, {
         marker: colors.primaryStrong,
         selected: colors.accentStrong,
         unverified: colors.status.unverified.fg,
         user: colors.text,
-      }, leafletAssets, { satellite: SATELLITE, layer: layer.id, seq }),
-    // A retry rebuilds the page on the layer chosen now; a layer switch alone never reloads it.
+      }, leafletAssets, { satellite: SATELLITE, layer: layer.id, seq, page }),
+    };
+    // A retry or changed content rebuilds the page (new identity) on the layer chosen now; a layer switch alone never reloads it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, attempt],
-  );
+  }, [key, attempt]);
+  const html = built.html;
+  const pageRef = useRef(built.page);
+  useEffect(() => {
+    pageRef.current = built.page;
+  }, [built.page]);
 
   // Facts belong to one built page; new content or a retry starts again from nothing.
   const token = `${attempt}|${key}`;
@@ -50,15 +60,16 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
   );
 
   const choose = (id: MapLayerId) => {
-    const next = mapLayers.find((l) => l.id === id);
-    if (!next || next.id === layerRef.current.id) return;
+    const next = layerSwitch(layerRef.current.id, id, mapLayers);
+    if (!next) return;
     layerRef.current = next;
     seqRef.current += 1;
     setSeq(seqRef.current);
     setChosenLayer(id);
     setLayerId(id);
     apply({ type: 'layer', placeholder: next.placeholder });
-    web.current?.injectJavaScript(`window.__setLayer(${JSON.stringify(next.id)},${seqRef.current});true;`);
+    // If the page is still loading this is lost; its 'ready' report then asks for the layer again (see onMessage).
+    web.current?.injectJavaScript(setLayerScript(next.id, seqRef.current));
   };
 
   // If the page never reports anything (it did not load at all), say so after the same time limit the page itself uses.
@@ -73,17 +84,18 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
 
   const onMessage = useCallback(
     (raw: string) => {
-      const msg = parseMapMessage(raw);
-      if (!msg) return;
+      const d = decideNativeMessage(raw, { page: pageRef.current, layer: layerRef.current.id, seq: seqRef.current });
+      // Nothing from a replaced page or layer changes state, and only an ACCEPTED report from the current page satisfies the watchdog.
+      if (!d.accepted) return;
       heard.current = true;
-      if (msg.type === 'select') onSelectMarker?.(msg.id);
-      else if (msg.type === 'library-error') apply({ type: 'library-failed' });
-      else {
-        // Drop a report that belongs to a layer or switch that is no longer the one shown.
-        if (msg.layer !== layerRef.current.id || msg.seq !== seqRef.current) return;
+      if (d.kind === 'select') onSelectMarker?.(d.id);
+      else if (d.kind === 'library-error') apply({ type: 'library-failed' });
+      else if (d.kind === 'ready') {
+        if (d.resync) web.current?.injectJavaScript(setLayerScript(d.resync.layer, d.resync.seq));
+      } else {
         // The page measures the CURRENT viewport and always replaces the counts: a wholly pending view reports 0 loaded.
-        apply({ type: 'view', loaded: msg.loaded, errored: msg.errored });
-        apply({ type: msg.offline ? 'offline' : 'online' });
+        apply({ type: 'view', loaded: d.loaded, errored: d.errored });
+        apply({ type: d.offline ? 'offline' : 'online' });
       }
     },
     [onSelectMarker, apply],

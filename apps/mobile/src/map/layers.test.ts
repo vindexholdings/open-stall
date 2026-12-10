@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampZoom, getChosenLayer, layerList, resolveLayers, safeAttributionHtml, SATELLITE_DEFAULT_MAX_ZOOM, setChosenLayer } from './layers';
+import { clampZoom, getChosenLayer, layerList, layerSwitch, resolveLayers, safeAttributionHtml, SATELLITE_DEFAULT_MAX_ZOOM, setChosenLayer } from './layers';
 
 const SAT = 'https://imagery.example/{z}/{x}/{y}.jpg';
 const OK = { satelliteUrl: SAT, satelliteAttribution: 'Imagery © <a href="https://imagery.example/terms">Example</a>' };
@@ -99,5 +99,18 @@ describe('layer helpers', () => {
     expect(getChosenLayer(both)).toBe('satellite');
     expect(getChosenLayer(solo)).toBe('street');
     setChosenLayer('street');
+  });
+});
+
+describe('layerSwitch (choosing a layer)', () => {
+  const both = layerList(resolveLayers(OK));
+  it('choosing the layer that is already shown is a no-op (null), for either layer', () => {
+    expect(layerSwitch('street', 'street', both)).toBeNull();
+    expect(layerSwitch('satellite', 'satellite', both)).toBeNull();
+  });
+  it('choosing the other layer returns it; an unoffered layer is a no-op', () => {
+    expect(layerSwitch('street', 'satellite', both)?.id).toBe('satellite');
+    expect(layerSwitch('satellite', 'street', both)?.id).toBe('street');
+    expect(layerSwitch('street', 'satellite', layerList(resolveLayers({})))).toBeNull();
   });
 });

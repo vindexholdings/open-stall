@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_ZOOM, mapLayers } from './config';
-import { getChosenLayer, safeAttributionHtml, setChosenLayer, type MapLayer, type MapLayerId } from './layers';
+import { getChosenLayer, layerSwitch, safeAttributionHtml, setChosenLayer, type MapLayer, type MapLayerId } from './layers';
 import { applyTileEvent, initialFacts, statusCopy, summarizeTiles, TILE_TIMEOUT_MS, tileStatusOf, type TileEvent, type TileFacts, type TileSample } from './tileStatus';
 import type { MapViewProps } from './types';
 
@@ -172,7 +172,9 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
   }, [layer]);
 
   const choose = (id: MapLayerId) => {
-    const next = mapLayers.find((l) => l.id === id);
+    // Choosing the layer that is already shown is a true no-op: nothing is reset, so a loaded map keeps its status and a failing one keeps
+    // its notice and Try again (resetting here would show "Loading" with nothing left to re-measure it).
+    const next = layerSwitch(layerRef.current.id, id, mapLayers);
     if (!next) return;
     layerRef.current = next; // set now, so a rebuild in the same render already uses the chosen layer
     setChosenLayer(id);

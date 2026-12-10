@@ -105,6 +105,13 @@ export function resolveLayers(env: LayerEnv): ResolvedLayers {
 /** The layers a MapView can offer: always street, plus satellite only when it resolved. */
 export const layerList = (r: ResolvedLayers): MapLayer[] => (r.satellite ? [r.street, r.satellite] : [r.street]);
 
+/**
+ * What choosing `requested` does when `current` is shown: the layer to switch to, or null for a true no-op (the layer is already shown, or
+ * is not offered). A no-op must change NOTHING: no status reset, no remeasure, no notice or retry lost.
+ */
+export const layerSwitch = (current: MapLayerId, requested: MapLayerId, available: readonly MapLayer[]): MapLayer | null =>
+  requested === current ? null : (available.find((l) => l.id === requested) ?? null);
+
 /** The zoom to show after switching to `layer`: the current zoom, but never beyond what the layer supports. */
 export const clampZoom = (zoom: number, layer: Pick<MapLayer, 'maxZoom'>): number => Math.min(zoom, layer.maxZoom);
 

@@ -24,13 +24,13 @@ export function buildLeafletHtml(
   colors: { marker: string; selected: string; unverified: string; user: string },
   assets: LeafletAssets,
   /** Optional second layer and which layer (and switch counter `seq`) the page starts on; omitted means the street layer only, as before. */
-  extra?: { satellite?: MapLayer | null; layer?: MapLayerId; seq?: number },
+  extra?: { satellite?: MapLayer | null; layer?: MapLayerId; seq?: number; page?: number },
 ): string {
   const street = { id: 'street', urlTemplate: tiles.urlTemplate, attribution: safeAttributionHtml(tiles.attribution), maxZoom: tiles.maxZoom };
   const layers = [street, ...(extra?.satellite ? [{ id: 'satellite', urlTemplate: extra.satellite.urlTemplate, attribution: safeAttributionHtml(extra.satellite.attribution), maxZoom: extra.satellite.maxZoom }] : [])];
   const start = layers.some((l) => l.id === extra?.layer) ? extra?.layer : 'street';
   const attr = (u: string, sri?: string) => (sri ? ` integrity="${sri}" crossorigin="anonymous"` : '');
-  const data = safeJson({ ...props, layers, layer: start, seq: extra?.seq ?? 0, zoom, colors, stallMs: TILE_TIMEOUT_MS });
+  const data = safeJson({ ...props, layers, layer: start, seq: extra?.seq ?? 0, page: extra?.page ?? 0, zoom, colors, stallMs: TILE_TIMEOUT_MS });
   return `<!doctype html>
 <html><head>
 <meta charset="utf-8">
@@ -42,7 +42,8 @@ export function buildLeafletHtml(
 <script>
 (function () {
   var d = ${data};
-  function post(msg) { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
+  // Every report names the page it came from, so the app can drop anything from a page that has since been replaced (retry, new content).
+  function post(msg) { msg.page = d.page; if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
   if (typeof L === 'undefined') { post({ type: 'library-error' }); return; }
   var map = L.map('map').setView([d.center.latitude, d.center.longitude], d.zoom);
   var seq = d.seq, gen = 0, activeId = null, layer = null, handlers = null;
@@ -126,6 +127,9 @@ export function buildLeafletHtml(
     L.circleMarker([d.userLocation.latitude, d.userLocation.longitude],
       { radius: 7, color: '#ffffff', weight: 2, fillColor: d.colors.user, fillOpacity: 1 }).addTo(map);
   }
+  // Ready handshake: the app may have chosen another layer while this page was still loading (a script injected before the page exists is lost),
+  // so the page says which layer and switch it is on and the app answers with __setLayer if that is no longer what it wants.
+  post({ type: 'ready', layer: activeId, seq: seq });
 })();
 </script></body></html>`;
 }
@@ -148,10 +152,12 @@ export function parseSelectMessage(raw: string): string | null {
   return null;
 }
 
+/** Every message names the generated page it came from (`page`); the app accepts it only for the page it is showing now. */
 export type MapMessage =
-  | { type: 'select'; id: string }
-  | { type: 'tiles'; layer: MapLayerId; seq: number; loaded: number; errored: number; offline: boolean }
-  | { type: 'library-error' };
+  | { type: 'select'; page: number; id: string }
+  | { type: 'ready'; page: number; layer: MapLayerId; seq: number }
+  | { type: 'tiles'; page: number; layer: MapLayerId; seq: number; loaded: number; errored: number; offline: boolean }
+  | { type: 'library-error'; page: number };
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100000 ? v : 0);
 
@@ -161,13 +167,17 @@ export function parseMapMessage(raw: string): MapMessage | null {
   try {
     const msg = JSON.parse(raw) as Record<string, unknown> | null;
     if (typeof msg !== 'object' || msg === null) return null;
-    if (msg.type === 'select' && typeof msg.id === 'string') return { type: 'select', id: msg.id };
-    if (msg.type === 'tiles') {
-      // A tiles report must say which layer and switch it measured, so the app can drop one that belongs to a layer no longer shown.
+    // No page identity, no message: a report that cannot say which page sent it can never be attributed to the current one.
+    if (typeof msg.page !== 'number' || !Number.isInteger(msg.page) || msg.page < 0 || msg.page > 1e9) return null;
+    const page = msg.page;
+    if (msg.type === 'select' && typeof msg.id === 'string') return { type: 'select', page, id: msg.id };
+    if (msg.type === 'library-error') return { type: 'library-error', page };
+    if (msg.type === 'tiles' || msg.type === 'ready') {
+      // These must say which layer and switch they describe, so the app can drop one that belongs to a layer no longer shown.
       if (msg.layer !== 'street' && msg.layer !== 'satellite') return null;
-      return { type: 'tiles', layer: msg.layer, seq: count(msg.seq), loaded: count(msg.loaded), errored: count(msg.errored), offline: msg.offline === true };
+      if (msg.type === 'ready') return { type: 'ready', page, layer: msg.layer, seq: count(msg.seq) };
+      return { type: 'tiles', page, layer: msg.layer, seq: count(msg.seq), loaded: count(msg.loaded), errored: count(msg.errored), offline: msg.offline === true };
     }
-    if (msg.type === 'library-error') return { type: 'library-error' };
   } catch {
     // ignore malformed messages
   }

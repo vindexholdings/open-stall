@@ -560,6 +560,46 @@ try {
     await ctx.close();
   }
 
+  { // choosing the layer that is ALREADY selected is a true no-op (mouse and keyboard), on a settled success and on a failure
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
+    await page.evaluate((sel) => { document.querySelector(sel).dataset.sentinel = 'same-map'; }, REGION);
+    for (const [name, key, layerName] of [['Street', 'street', 'street'], ['Satellite', 'satellite', 'satellite']]) {
+      if (layerName === 'satellite') { await layerBtn(page, 'Satellite').click(); await waitLayer(page, 'satellite', 'placeholder'); }
+      const before = await layerState(page);
+      await layerBtn(page, name).click(); // mouse
+      await layerBtn(page, name).focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Space'); // keyboard
+      await page.waitForTimeout(11500); // past the 10 s tile limit, without panning
+      const after = await layerState(page);
+      check(after.layer === layerName && after.status === 'placeholder' && (key === 'street' ? after.streetLoaded > 0 : after.satLoaded > 0) && after.sentinel === 'same-map' && JSON.stringify(after.pin) === JSON.stringify(before.pin) && after.attribution === before.attribution && after.attrVisible && (await mapInfo(page)).pins >= 4 && await page.locator('[data-map-notice]').filter({ hasText: 'Loading' }).count() === 0, `re-selecting the shown ${name} layer (click, Enter, Space) keeps a settled map exactly as it was, even after the tile limit`, JSON.stringify({ before, after }));
+    }
+    await ctx.close();
+  }
+  { // re-selecting the shown layer on a FAILING layer keeps the failure, its Try again and the list, and the matching attribution
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    tiles = 'fail';
+    await findNearest(page); await showMap(page);
+    let st = await waitLayer(page, 'street', 'tile-error');
+    check(st.status === 'tile-error', 'failing street: the failure is shown first', JSON.stringify(st));
+    await layerBtn(page, 'Street').click(); await layerBtn(page, 'Street').focus(); await page.keyboard.press('Enter');
+    await page.waitForTimeout(11500);
+    st = await layerState(page);
+    check(st.layer === 'street' && st.status === 'tile-error' && await button(page, 'Try again').count() === 1 && await button(page, 'Show results list').count() === 1 && st.attribution.includes('QA mock tiles'), 're-selecting the shown Street on a failing map keeps the failure notice, Try again and the list', JSON.stringify(st));
+    sat = 'fail';
+    await layerBtn(page, 'Satellite').click();
+    st = await waitLayer(page, 'satellite', 'tile-error');
+    check(st.status === 'tile-error', 'failing satellite: the failure is shown', JSON.stringify(st));
+    await layerBtn(page, 'Satellite').click(); await layerBtn(page, 'Satellite').focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Space');
+    await page.waitForTimeout(11500);
+    st = await layerState(page);
+    check(st.layer === 'satellite' && st.status === 'tile-error' && await button(page, 'Try again').count() === 1 && await button(page, 'Show results list').count() === 1 && st.attribution.includes('QA mock satellite imagery') && !st.attribution.includes('QA mock tiles'), 're-selecting the shown Satellite on a failing map keeps the failure, Try again, the list and the satellite attribution', JSON.stringify(st));
+    sat = 'ok'; tiles = 'ok';
+    await button(page, 'Try again').click();
+    st = await waitLayer(page, 'satellite', 'placeholder');
+    check(st.layer === 'satellite' && st.satLoaded > 0, 'Try again after the re-selections still works on the selected layer', JSON.stringify(st));
+    await ctx.close();
+  }
+
   for (const w of [390, 320]) { // narrow layouts, 200% text
     const { ctx, page } = await newPage({ width: w, height: 800 });
     await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');

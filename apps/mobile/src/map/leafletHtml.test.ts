@@ -68,20 +68,20 @@ describe('default Leaflet assets', () => {
 
 describe('parseMapMessage', () => {
   it('accepts only the three known messages', () => {
-    expect(parseMapMessage('{"type":"select","id":"a"}')).toEqual({ type: 'select', id: 'a' });
-    expect(parseMapMessage('{"type":"tiles","layer":"street","seq":0,"loaded":3,"errored":1,"offline":true}')).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 3, errored: 1, offline: true });
-    expect(parseMapMessage('{"type":"library-error"}')).toEqual({ type: 'library-error' });
+    expect(parseMapMessage('{"type":"select","page":0,"id":"a"}')).toEqual({ type: 'select', page: 0, id: 'a' });
+    expect(parseMapMessage('{"type":"tiles","page":0,"layer":"street","seq":0,"loaded":3,"errored":1,"offline":true}')).toEqual({ type: 'tiles', page: 0, layer: 'street', seq: 0, loaded: 3, errored: 1, offline: true });
+    expect(parseMapMessage('{"type":"library-error","page":0}')).toEqual({ type: 'library-error', page: 0 });
   });
   it('drops anything else and clamps bad counts', () => {
     for (const bad of ['', 'nope', 'null', '[]', '{"type":"navigate","url":"https://x"}', '{"type":"select","id":5}', 'x'.repeat(2001), '{"type":"tiles","loaded":1,"errored":0,"offline":false}', '{"type":"tiles","layer":"terrain","seq":0,"loaded":1,"errored":0,"offline":false}']) expect(parseMapMessage(bad)).toBeNull();
-    expect(parseMapMessage('{"type":"tiles","layer":"street","seq":0,"loaded":-4,"errored":"9","offline":"yes"}')).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 0, errored: 0, offline: false });
+    expect(parseMapMessage('{"type":"tiles","page":0,"layer":"street","seq":0,"loaded":-4,"errored":"9","offline":"yes"}')).toEqual({ type: 'tiles', page: 0, layer: 'street', seq: 0, loaded: 0, errored: 0, offline: false });
   });
 });
 
 // The generated native page is run here against a fake Leaflet and DOM, so what the WebView would report is checked, not just the rule.
 describe('native page tile reporting (executed against a fake Leaflet)', () => {
   type Tile = { z: number; state: 'loaded' | 'failed' | 'pending'; inView: boolean; started: number; classList: { contains: (c: string) => boolean }; getBoundingClientRect: () => { left: number; right: number; top: number; bottom: number } };
-  function harness(opts?: { satellite?: MapLayer | null; layer?: 'street' | 'satellite'; seq?: number }) {
+  function harness(opts?: { satellite?: MapLayer | null; layer?: 'street' | 'satellite'; seq?: number; page?: number }) {
     const posted: Record<string, unknown>[] = [];
     const timers: { at: number; fn: () => void; id: number; dead?: boolean }[] = [];
     let now = 1000;
@@ -194,14 +194,14 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     h.load();
     for (let i = 0; i < 12; i++) h.fail();
     h.advance(200);
-    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 1, errored: 12, offline: false });
+    expect(h.last()).toEqual({ type: 'tiles', page: 0, layer: 'street', seq: 0, loaded: 1, errored: 12, offline: false });
   });
   it('after a zoom, cached tiles of the old zoom do not count, so a fully failing new view is an error', () => {
     const h = harness();
     h.load(); h.load(); h.advance(200);
     expect(h.last()).toMatchObject({ loaded: 2, errored: 0 });
     h.zoomTo(15); h.fail(15); h.fail(15); h.advance(200);
-    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 0, errored: 2, offline: false });
+    expect(h.last()).toEqual({ type: 'tiles', page: 0, layer: 'street', seq: 0, loaded: 0, errored: 2, offline: false });
   });
   it('tiles outside the viewport are ignored, and a retried tile that loads clears its failure (no latch)', () => {
     const h = harness();
@@ -215,9 +215,9 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     h.load(); h.load(); h.advance(200);
     expect(h.last()).toMatchObject({ loaded: 2, errored: 0 });
     h.zoomTo(15); h.begin(15); h.begin(15); h.begin(15); h.advance(200);
-    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 0, errored: 0, offline: false });
+    expect(h.last()).toEqual({ type: 'tiles', page: 0, layer: 'street', seq: 0, loaded: 0, errored: 0, offline: false });
     h.advance(LIMIT);
-    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 0, errored: 3, offline: false });
+    expect(h.last()).toEqual({ type: 'tiles', page: 0, layer: 'street', seq: 0, loaded: 0, errored: 3, offline: false });
   });
   it('an empty viewport (a zoom before any tile exists) reports nothing loaded rather than keeping the last view', () => {
     const h = harness();
@@ -242,11 +242,11 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     const a = h.begin(); const b = h.begin(); h.begin();
     h.advance(500); h.finish(a);
     h.advance(LIMIT + 100);
-    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 1, errored: 2, offline: false }); // partial once the limit passes
+    expect(h.last()).toEqual({ type: 'tiles', page: 0, layer: 'street', seq: 0, loaded: 1, errored: 2, offline: false }); // partial once the limit passes
     h.finish(b); h.advance(300);
-    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 2, errored: 1, offline: false }); // the third is still missing
+    expect(h.last()).toEqual({ type: 'tiles', page: 0, layer: 'street', seq: 0, loaded: 2, errored: 1, offline: false }); // the third is still missing
     h.advance(30000);
-    expect(h.last()).toEqual({ type: 'tiles', layer: 'street', seq: 0, loaded: 2, errored: 1, offline: false }); // and stays missing, 30 s later
+    expect(h.last()).toEqual({ type: 'tiles', page: 0, layer: 'street', seq: 0, loaded: 2, errored: 1, offline: false }); // and stays missing, 30 s later
   });
   it('recovery: a hung tile that finally loads, or leaves the view, stops counting', () => {
     const h = harness();
@@ -279,7 +279,7 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     expect(h.maxZoomSet()).toBe(16);
     expect(h.zoom()).toBe(16); // current view kept, only lowered because the layer cannot go further
     h.advance(200);
-    expect(h.last()).toEqual({ type: 'tiles', layer: 'satellite', seq: 1, loaded: 0, errored: 0, offline: false });
+    expect(h.last()).toEqual({ type: 'tiles', page: 0, layer: 'satellite', seq: 1, loaded: 0, errored: 0, offline: false });
   });
   it('a loaded old layer cannot hide a failing new one, and the old failure cannot poison a good new one', () => {
     const h = harness({ satellite: SAT });
@@ -312,6 +312,19 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     h.switchTo('street', 2);
     h.load(14); h.advance(200);
     expect(h.last()).toMatchObject({ layer: 'street', seq: 2, loaded: 1, errored: 0 });
+  });
+  it('every report carries the page identity, and the page says it is ready on which layer and switch', () => {
+    const h = harness({ satellite: SAT, layer: 'satellite', seq: 4, page: 17 });
+    h.load(); h.advance(200);
+    expect(h.posted.every((m) => m.page === 17)).toBe(true);
+    expect(h.posted.find((m) => m.type === 'ready')).toEqual({ type: 'ready', page: 17, layer: 'satellite', seq: 4 });
+    expect(h.last()).toMatchObject({ type: 'tiles', page: 17, layer: 'satellite', seq: 4 });
+  });
+  it('the page can be moved to another layer once it exists (the resync an app sends after a "ready" that is out of date)', () => {
+    const h = harness({ satellite: SAT, page: 3 });
+    h.switchTo('satellite', 2);
+    h.load(14); h.advance(200);
+    expect(h.last()).toMatchObject({ type: 'tiles', page: 3, layer: 'satellite', seq: 2, loaded: 1 });
   });
   it('a request for an unknown layer changes nothing', () => {
     const h = harness({ satellite: SAT });
