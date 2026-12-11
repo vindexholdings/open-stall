@@ -168,7 +168,7 @@ try {
     check(await text(page, 'Cody Library Restroom'), 'detail loads signed out');
     check((await page.locator('[role="heading"][aria-level="1"]').count()) === 1, 'detail has exactly one level-1 heading');
     const h = await headings(page);
-    check(h.includes('Get there'), 'the Get there section keeps its heading', JSON.stringify(h));
+    check((await page.getByRole('button', { name: 'Map and travel mode', exact: true }).count()) === 1, 'the map and travel mode sit in one labeled disclosure (BR-11A: map deferred below the fold)', JSON.stringify(h));
     const order = await page.evaluate(() => [...document.querySelectorAll('[role="button"]')].map((e) => e.getAttribute('aria-label') || (e.textContent || '').trim()).filter((n) => ['Check in', 'More details', 'About these details', 'Save, rate or report'].includes(n)));
     check(JSON.stringify(order) === JSON.stringify(['Check in', 'More details', 'About these details', 'Save, rate or report']), 'reading order: Check in near the summary, then the three labeled disclosures', JSON.stringify(order));
     check((await page.getByRole('button', { name: 'More details', exact: true }).getAttribute('aria-expanded')) === 'false' && (await page.getByRole('button', { name: 'About these details', exact: true }).getAttribute('aria-expanded')) === 'false' && (await page.getByRole('button', { name: 'Save, rate or report', exact: true }).getAttribute('aria-expanded')) === 'false', 'the secondary sections start collapsed and say so (aria-expanded false)');
@@ -203,7 +203,8 @@ try {
     await page.goto(`${base}/location/${SPARSE}`);
     check(await text(page, 'Park Pavilion Restroom'), 'sparse detail loads');
     check(await text(page, 'Unverified restroom'), 'unverified restrooms carry a visible banner');
-    check(await text(page, 'hasn’t confirmed this restroom yet'), 'the banner explains what unverified means');
+    await page.getByRole('button', { name: /^Show details: Unverified restroom/ }).click();
+    check(await text(page, 'hasn’t confirmed this restroom yet'), 'the compact banner opens to explain what unverified means');
     check(await text(page, 'No community ratings yet'), 'unrated says "No community ratings yet"');
     check(!/\b0(\.0)? ?\/ ?5\b/.test(await page.locator('body').innerText()), 'a missing rating is never shown as 0');
     const g2 = await factGroups(page);
@@ -247,7 +248,7 @@ try {
     const { ctx, page } = await newPage({ width: 1280, height: 900 });
     await page.goto(`${base}/location/${RICH}`);
     check(await text(page, 'Cody Library Restroom'), 'wide detail loads');
-    const access = await page.getByRole('button', { name: 'More details', exact: true }).boundingBox(); const nav = await page.getByRole('heading', { name: 'Get there', exact: true }).boundingBox();
+    const access = await page.getByRole('button', { name: 'More details', exact: true }).boundingBox(); const nav = await page.getByRole('button', { name: 'Map and travel mode', exact: true }).boundingBox();
     check(access && nav && nav.x > access.x + 300, 'on wide screens the actions column sits beside the facts', JSON.stringify({ access, nav }));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(overflow <= 1, 'no horizontal scroll on wide screens');
