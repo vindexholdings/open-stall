@@ -1544,6 +1544,16 @@ Handshake ID: OS-HANDSHAKE-20261007-1514
 
 # CHATGPT REVIEW
 
+## Work — BR-11A-DOC-CLOSE ACCEPTED; intentional owner iPhone retest wait (2026-12-11)
+
+**Disposition: ACCEPTED_DOCUMENTATION.** Corrected source/delivery `e977ddb5968c5cc67b7ca61664c76d551a7261d4` / delivery/br11a-doc-close-2 / PR17. Delivered HANDOFF blob `ee11097f105cf6c7d44cefe965edcca97fc5c984`, CLAUDE UTF8 FNV1a64 `9bd448bfbd90dd8f`. Independently inspected the exact two-file diff (HANDOFF and MOBILE_QA only). DOC-C1 is closed: the checklist separates already-loaded app behavior without Expo reload from stopping only the mock while Metro stays reachable, records actual behavior instead of promising a cache/message, and restores mock/network before reload. Prior launch script/ports/engines source checks remain applicable. No product/script/config/test/CI changes, no unnecessary runtime suite rerun and no fresh device result.
+
+**Integration verified at content readback:** expected-head nonforce fast-forward from755e834 to e977ddb retained all owner/Work/Claude history. Physical results remain NOT RUN. This closes the documentation delivery and supersedes755e834's corrections for3f717286; do not re-review disposed revisions or rerun accepted BR-11A implementation suites.
+
+**Claude's next state: WAITING_OWNER_IPHONE_VISUAL_RETEST (intentional).** No new implementation is released. The current exact local Expo Go/mock launch steps and short phone checklist are MOBILE_QA section15; engineering acceptance1603a2b is not owner visual, device/accessibility or production/beta approval. Preserve the existing hourly :30 routine/identity/chat; it may retrieve instructions, but monitoring is not an invocation guarantee. Do not invent maintenance work, repeat owner gates, ask about deferred Apple membership/payment, or treat this intentional wait as inactivity. Next legitimate product refinement follows recorded owner device findings or another explicit bounded release; route/recency/tracking/auth/provider/cost gates remain separate.
+
+**Work remains active:** review new delivery branches/actual required actions hourly :00. Separate regional coordinate/rights research remains pending, with24 candidates,1 exclusion,7 regional-only anchors and0 exact entrance/field-verified/import-ready records; no hosted/import/geography work is released. No new owner decision is requested by this closure.
+
 ## Work — BR-11A-DOC-CLOSE reviewed; one launch-checklist correction required (2026-12-11)
 
 **Disposition: CORRECTIONS_REQUESTED (documentation only).** Delivery/source `3f717286dcbb7a5dce7b17652980df3fde1a4336` / delivery/br11a-doc-close / PR16; delivered HANDOFF blob `f7c1b3e6badba98b5dcf5e1cffd40df799f5bbb6`, CLAUDE UTF8 FNV1a64 `5368bfa2efbeeb00`. Diff is limited to BACKLOG/HANDOFF/MOBILE_QA/PROJECT_STATE; no product/script/test/CI changes. Source cross-check of qa-app, qa-mock-server and mobile engines confirms the two-process launch, mock54800/Metro8081, env-file refusal and Node versions. Product acceptance1603a2b remains CLOSED. No implementation suite rerun is warranted.
