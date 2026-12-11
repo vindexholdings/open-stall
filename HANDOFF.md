@@ -50,6 +50,47 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## BR-11A DELIVERED (compact GasBuddy-inspired Nearby/List AND Detail, palette A); status NEEDS_CHATGPT_REVIEW (2026-12-11)
+
+Branch `delivery/br11a-compact-ui` (canonical `claude-local` merged in normally as `ded9aff`; no force push, no history rewrite). **Source SHA `3e042ad`** (tests/evidence/HANDOFF SHAs: tests and evidence are in the same branch at that SHA; the HANDOFF commit that records this entry is the branch head, named in the PR). Review-only DRAFT PR to `claude-local`; I do not merge. Owner final visual acceptance on a physical iPhone is still required.
+
+**What changed (UI only; no auth/backend/schema/RPC/reward/recency change, no new dependency, no hosted action).**
+- *Tokens:* palette A (primary `#123D49`, accent `#168A8A`, pale accent `#E5F3F2`, background `#F4F6F8`, text `#243238`) through the shared tokens, so the theme stays configurable and there is no second build or rename. White on `#168A8A` is only about 4.2:1, so the accent is used for fills and graphics (>=3:1 tested) and text uses the stronger teal.
+- *Nearby:* the blue hero, the duplicate Map/Favorites/Add shortcuts and the VIP progress card are gone from the home screen (hiding the card changes no reward policy; `useRewardsProgress` and the rewards code are untouched). Order is now search/filters, the stable List|Map switch, then one container of hairline-separated rows. The closest match (saved-filter aware: "Closest match" while searching/filtering, otherwise "Nearest") is simply the first row with a pale-teal background, so it is never duplicated. Each row has two to three short lines: name + honest straight-line distance, verification badge + rating, and icon-led facts (required restrictions in amber and first; confirmed absences as a struck icon with a negative accessible label; unknown facts counted as "N not reported", never as "No"). The whole left part opens the details; a separate labelled **Directions** button (>=48 px, visible text, name `Directions to NAME`) opens only the external maps link. "Don't see one? Add a restroom" is a quiet 44 px link below the list. The offline and loading banners use a one-line compact form (44 px "Details" control) that keeps the safety wording when opened. The summary line says "straight-line distances, not routes" (no invented routes or ETAs).
+- *Detail:* compact notices, a tight summary, the access restrictions and hours first (with the adjacent "?" correction buttons, still 44 px hit areas), then one moderate **Check in** (48 px, was 56) beside one **Navigate in Apple/Google Maps** button (visible text contained in the accessible name), then the positive amenity list. The map, travel mode and "Pin in the wrong place?" are folded into a closed "Map and travel mode" disclosure (open by default on wide screens); "More details" and "About these details" stay disclosures. No guessed confirmations or dates.
+- *Pure logic:* `compactFacts()` in `packages/domain/src/facts.ts` (restrictions, available amenities, unknowns kept separate, spoken text) with 3 new tests.
+
+**Measured BEFORE (`7f635b7`-era source, identical fixture and harness) vs AFTER (CSS px, Chromium, bottom nav top at 781 px):**
+
+| Nearby 390x844 | BEFORE | AFTER |
+|---|---|---|
+| Unique places usable above the nav | **1** | **4** (Cody Library, Park Pavilion, Corner Gas, Far Trailhead) |
+| Title / search / switch height | 46 / 44 / 48 | 46 / 44 / 48 (unchanged) |
+| First place name top | 204 (hero card) | 248 (summary line sits above the list) |
+| Featured row height | 208 | 149 |
+| List scroll height | 1649 | 876 |
+| 320x640: usable / scroll | 1 / 1964 | 1 / 1172 |
+| 200% text: usable / first row height / scroll | 0 / 572 / 3452 | 0 / 468 / 2238 |
+
+| Detail 390x844 | BEFORE | AFTER |
+|---|---|---|
+| Name bottom | 114 | 114 |
+| Check in top / height | 210 / 56 | 398 / 48 |
+| External Directions button | top 1145 (below the fold) | top 398, beside Check in (above the fold) |
+| Map top | 697 (below the fold, always rendered) | deferred in the closed disclosure |
+| Scroll height | 1477 | 866 |
+| 320: Check in top / Directions top | 244 / 1199 | 432 / 488 |
+
+**Honest deviations.** (1) The first place's name starts 44 px lower than the old hero's name; that is because the one-line summary sits above the list, and the gain is that 4 places (not 1) are usable. (2) At 200% text neither version has a usable place above the nav; the AFTER row reflows (the Directions target drops under the text instead of squeezing it) and is 468 px tall, so one row still fills most of a screen; no facts are hidden. (3) At 200% text on Detail, Check in (104 px tall, top 646) is partly behind the bottom nav in the harness viewport, because the restrictions and hours now come first (restrictions first is the owner's ranking); the `e2e-ux-detail` first-screen check still passes (it measures hours and Check in with no bottom nav). (4) At 320 px width the Directions target wraps under the row text, so only one place is usable above the nav there (same count as before). (5) Detail amenity rows keep their 44 px correction hit areas, which makes the positive list taller than a dense icon grid; I kept the target size over density.
+
+**Tests (Claude-run, local; allowlist environment helpers, isolated temp HOME, synthetic values only; NOT an OS sandbox).** `npm run check` green (lint, typecheck, packages 380, ui 37, domain `compactFacts`, secrets scan 623 files). Real-browser e2e on local mocks, all pass: `compact-ui` harness + acceptance 32/0 (>=3 usable places, no duplicate featured row, row-open vs Directions isolation, 44/48 px targets, label-in-name, struck/unknown facts, unverified notice fold/open, closed map disclosure, correction sheet writes nothing, List|Map, 320, 200%, no non-local requests apart from the pressed external maps link); discovery 154/0; detail 91/0; ux-detail 51/0; corrections 61/0; maps 119/0; home-card 36/0; nav 419/0; integrated 58/0; accounts 117/0; auth (passed); beta-gate 15/0; feedback 62/0; legal 58/0. Assertions were changed only for intentional approved UI changes (the removed hero/quick actions/VIP card, short fact labels, map moved into a disclosure, compact notice); behaviour checks (Directions destination-only, search, filters, Back history, favorites/auth return, Check in outcomes, pending-only corrections) are kept. `e2e-home-card.mjs` was rewritten around the featured row, keeping its honest-unknown, no-extra-request and 320/390/wide/200% checks.
+
+**Evidence.** `docs/evidence/br11a/before-*.png`, `after-*.png` (Nearby and Detail at 390, 320 and 200% text, full-page, restriction-rich and sparse detail, offline state) and `measurements-before.json` / `measurements-after.json`. `scripts/e2e-compact-ui.mjs` (harness) and `scripts/compact-ui-acceptance.mjs` reproduce them.
+
+**NOT RUN / limits.** No physical iPhone, simulator or Expo Go run; native VoiceOver, native tab behaviour and native haptics are untested here, and Jake's iPhone re-test of the four tabs and Back, the offline/map-startup connectivity check and the visual acceptance of this package are still owed. The offline capture is whatever state the app reaches after the mock backend fails (it does not prove the saved-list offline path on device). `scripts/e2e-rewards-progress.mjs` (not wired into npm or CI) asserts the home VIP card that BR-11A removes from the home screen by owner direction, so it was not run; the rewards hook and policy are unchanged. No production, hosted, provider, cost, secret, migration, signing or tester action was taken. In-app navigation remains a separate follow-on; the external fallback and straight-line labels are kept.
+
+**Review request.** Please review the density trade-offs above (especially deviations 2 and 3), confirm whether restrictions-before-Check-in on Detail at 200% text is the intended ranking, and integrate or return with corrections. No other package started.
+
 ## OS-IPHONE-TABS-01 DELIVERED (native tab-navigation crash fix); status NEEDS_CHATGPT_REVIEW (2026-12-10)
 
 Acknowledged Work's `bb7d6c2` (OS-IPHONE-TABS-01 released from the owner's physical-iPhone red-screen evidence) and the later priority note (BR-11A follows only after Work integrates this fix; not started). Branch `delivery/iphone-tabs-crash-01` from canonical `bb7d6c2`, merged normally with the later canonical notes, review-only draft PR to `claude-local`. **Product source SHA `d4ed3c7`**; this HANDOFF entry is the head commit. No dependency, provider, hosted change or UI redesign.

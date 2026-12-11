@@ -234,48 +234,48 @@
       {
         "name": "Cody Library Restroom",
         "top": 304,
-        "boxHeight": 193,
+        "boxHeight": 197,
         "dirW": 70,
-        "dirH": 44,
-        "dirBottom": 469
+        "dirH": 48,
+        "dirBottom": 473
       },
       {
         "name": "Park Pavilion Restroom",
-        "top": 479,
-        "boxHeight": 131,
+        "top": 483,
+        "boxHeight": 135,
         "dirW": 70,
-        "dirH": 44,
-        "dirBottom": 600
+        "dirH": 48,
+        "dirBottom": 608
       },
       {
         "name": "Corner Gas Station",
-        "top": 610,
-        "boxHeight": 175,
+        "top": 618,
+        "boxHeight": 179,
         "dirW": 70,
-        "dirH": 44,
-        "dirBottom": 775
+        "dirH": 48,
+        "dirBottom": 787
       },
       {
         "name": "Far Trailhead Restroom",
-        "top": 785,
-        "boxHeight": 131,
+        "top": 797,
+        "boxHeight": 135,
         "dirW": 70,
-        "dirH": 44,
-        "dirBottom": 906
+        "dirH": 48,
+        "dirBottom": 922
       },
       {
         "name": "Visitor Center Restroom",
-        "top": 916,
-        "boxHeight": 174,
+        "top": 932,
+        "boxHeight": 178,
         "dirW": 70,
-        "dirH": 44,
-        "dirBottom": 1081
+        "dirH": 48,
+        "dirBottom": 1101
       }
     ],
     "usableAboveNav": [
       "Cody Library Restroom"
     ],
-    "scrollHeight": 1152,
+    "scrollHeight": 1172,
     "bodyFontPx": 14
   },
   "detail-320": {
