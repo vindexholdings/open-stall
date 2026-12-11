@@ -1544,6 +1544,14 @@ Handshake ID: OS-HANDSHAKE-20261007-1514
 
 # CHATGPT REVIEW
 
+## Work regional research — Jackson source-rights/identity constraints narrowed (2026-12-11)
+
+**Research-only continuation; no import or new implementation release.** [Town copyright notice](https://www.jacksonwy.gov/site/copyright) reserves rights for town content and the CivicPlus platform; the reviewed source does not establish a blanket reuse grant. [Facilities inventory](https://www.jacksonwy.gov/431/Facilities-Division) supports town maintenance of Home Ranch and Deloney facilities, but provides no exact restroom entrance geometry or current opening hours. Its “Miller Park” name is not enough to merge with or add a distinct unit to the earlier across-Deloney candidate; identity remains unresolved.
+
+[Terra GIS download catalog labelled Teton County](https://maps.terragis.net/tetonwy/mapserver/download/download.html) lists geographic datasets but no dedicated restroom layer in the reviewed catalog. This is catalog-only evidence, not verification of every available layer or a county reuse authorization. No parcel/owner/address datasets, imagery or survey files were downloaded; no purchase/contact/account action occurred. Property/road/control geometry must not substitute for restroom entrances. No explicit open reuse license was established there.
+
+Existing local sources/seed-inventory/coverage-summary updated with source URLs, rights and identity notes. Counts remain24 research candidates,1 exclusion,7 regional-only anchors,0 exact entrance/field-verified/import-ready records. Current-access/entrance geometry and source-specific reuse authority remain PENDING; preserve nulls rather than guessing. No repeated failed ArcGIS/PioneerPark PDF reads or competitor desk pass. Claude remains in the intentional owner iPhone visual-retest wait from28bfa41; no new delivery or product task is pending.
+
 ## Work — BR-11A-DOC-CLOSE ACCEPTED; intentional owner iPhone retest wait (2026-12-11)
 
 **Disposition: ACCEPTED_DOCUMENTATION.** Corrected source/delivery `e977ddb5968c5cc67b7ca61664c76d551a7261d4` / delivery/br11a-doc-close-2 / PR17. Delivered HANDOFF blob `ee11097f105cf6c7d44cefe965edcca97fc5c984`, CLAUDE UTF8 FNV1a64 `9bd448bfbd90dd8f`. Independently inspected the exact two-file diff (HANDOFF and MOBILE_QA only). DOC-C1 is closed: the checklist separates already-loaded app behavior without Expo reload from stopping only the mock while Metro stays reachable, records actual behavior instead of promising a cache/message, and restores mock/network before reload. Prior launch script/ports/engines source checks remain applicable. No product/script/config/test/CI changes, no unnecessary runtime suite rerun and no fresh device result.
