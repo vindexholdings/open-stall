@@ -219,6 +219,19 @@ export default function LocationDetail() {
           <Text style={rating.hasRatings ? styles.rating : styles.ratingNone}>{rating.headline}</Text>
         </View>
       </View>
+      <FactGroup label="Access" facts={groups.restrictions} onCorrect={onCorrectFact} />
+      <View style={styles.factItem}>
+        <View style={styles.factText} accessible accessibilityLabel={`Hours: ${hours.text}`}>
+          <Icon name={hours.reported ? 'clock' : 'help'} size={16} color={hours.reported ? colors.text : colors.textMuted} inner={colors.background} />
+          <Text style={[styles.featureText, !hours.reported && styles.unknown]}>{hours.reported ? `Hours: ${hours.text}` : 'Hours not reported'}</Text>
+        </View>
+        <QuestionButton
+          name={hours.reported ? 'Correct hours' : 'Add hours'}
+          hint="Opens a small form to suggest the hours. A person reviews it before it is listed."
+          onPress={() => openSheet({ kind: 'hours', current: hours.reported ? hours.text : null })}
+          prominent={!hours.reported}
+        />
+      </View>
       <View style={styles.actionRow}>
         <View style={styles.actionCell}>
           <CheckInAction
@@ -236,19 +249,6 @@ export default function LocationDetail() {
           />
           {nav.result && !nav.result.ok ? nav.notice : null}
         </View>
-      </View>
-      <FactGroup label="Access" facts={groups.restrictions} onCorrect={onCorrectFact} />
-      <View style={styles.factItem}>
-        <View style={styles.factText} accessible accessibilityLabel={`Hours: ${hours.text}`}>
-          <Icon name={hours.reported ? 'clock' : 'help'} size={16} color={hours.reported ? colors.text : colors.textMuted} inner={colors.background} />
-          <Text style={[styles.featureText, !hours.reported && styles.unknown]}>{hours.reported ? `Hours: ${hours.text}` : 'Hours not reported'}</Text>
-        </View>
-        <QuestionButton
-          name={hours.reported ? 'Correct hours' : 'Add hours'}
-          hint="Opens a small form to suggest the hours. A person reviews it before it is listed."
-          onPress={() => openSheet({ kind: 'hours', current: hours.reported ? hours.text : null })}
-          prominent={!hours.reported}
-        />
       </View>
       <FactGroup label="Amenities" facts={groups.positives} onCorrect={onCorrectFact} />
       {l.attribution ? <Text style={styles.addr}>{l.attribution}</Text> : null}

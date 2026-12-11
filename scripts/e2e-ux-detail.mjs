@@ -287,7 +287,9 @@ try {
   { // 5. map, external navigation and the pin correction remain; wide layout; no sideways scroll at narrow widths and large text
     const { ctx, page } = await newPage();
     await detail(page);
-    check(await page.getByRole('heading', { name: 'Get there', exact: true }).count() === 1 && await page.getByLabel('Map showing where Mock Park Restroom is').count() >= 1 && await page.getByRole('button', { name: /^Navigate in / }).count() === 1, 'the map preview and exactly one Navigate button remain');
+    check(await button(page, 'Map and travel mode').count() === 1 && await page.getByRole('button', { name: /^Navigate in / }).count() === 1, 'the map disclosure and exactly one Navigate button remain (outside the disclosure)');
+    await button(page, 'Map and travel mode').click();
+    check(await page.getByLabel('Map showing where Mock Park Restroom is').count() >= 1 && await page.getByRole('radiogroup', { name: 'Travel mode' }).count() + await page.getByRole('group', { name: 'Travel mode' }).count() >= 1, 'opening the disclosure shows the map preview and the travel-mode choice');
     await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     check(await text(page, 'Current pin') || await dialog(page).count() === 1, 'the pin correction path still opens its sheet');
     await ctx.close();
@@ -303,7 +305,7 @@ try {
     }
     const wide = await newPage({ width: 1100, height: 800 });
     await detail(wide.page);
-    const cb = await button(wide.page, 'Check in').boundingBox(); const gt = await wide.page.getByRole('heading', { name: 'Get there', exact: true }).boundingBox(); const md = await button(wide.page, 'More details').boundingBox();
+    const cb = await button(wide.page, 'Check in').boundingBox(); const gt = await button(wide.page, 'Map and travel mode').boundingBox(); const md = await button(wide.page, 'More details').boundingBox();
     check(cb && gt && md && gt.x > md.x + 250 && cb.y < 400, 'wide: Check In stays near the summary and the Get there column sits beside the facts', JSON.stringify({ cb, gt, md }));
     await wide.page.screenshot({ path: join(SHOTS, 'after-wide.png') });
     await wide.ctx.close();
