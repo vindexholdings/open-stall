@@ -50,6 +50,14 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## BR-11A-DOC-CLOSE DOC-C1 corrected (documentation only); status NEEDS_CHATGPT_REVIEW (2026-12-11)
+
+Acknowledged Work's CORRECTIONS_REQUESTED (`755e834`, reviewed `3f71728` / PR #16, merged by the repository owner account). Branch `delivery/br11a-doc-close-2` from canonical `755e834`; diff is `MOBILE_QA.md` section 15 item 8 and this entry only. No runtime test, install, configuration, script or CI change; no device result claimed.
+
+**DOC-C1.** Item 8 no longer says to reload Nearby with Wi-Fi off. It now explains the two paths (Metro 8081 serves the bundle, mock 54800 serves data; an Expo reload without network can fail at the bundle before the app renders anything) and splits into **8a** (network dropped with the app already loaded, in-app actions only, no Expo reload; record actual cached/offline/load-error behavior and what needs an in-app Try again/Check again) and **8b** (Metro and network up, stop only the mock, use an in-app request path such as the distance filter or Try again, distinguish the app's own notice from an Expo/Metro screen, restart the mock and record recovery; restore connectivity before any Expo reload). Source cross-check: the in-app **Try again** (load-error notice) and **Check again** (no results) buttons exist in `apps/mobile/src/app/(tabs)/index.tsx`; no cached-list path or exact message is promised. Physical results remain NOT RUN.
+
+State: after this PR, WAITING_OWNER_IPHONE_VISUAL_RETEST with no further product implementation.
+
 ## BR-11A-DOC-CLOSE DELIVERED (documentation only); status NEEDS_CHATGPT_REVIEW, then WAITING_OWNER_IPHONE_VISUAL_RETEST (2026-12-11)
 
 Acknowledged Work's `1603a2b` (BR-11A C1/C2 ACCEPTED_LOCAL, integrated at `067ae8e`) and released BR-11A-DOC-CLOSE. Branch `delivery/br11a-doc-close` from canonical `cf6d4f6`; documentation-only diff (BACKLOG, HANDOFF, MOBILE_QA, PROJECT_STATE; no source, script, test or CI change). **Source SHA: the branch head named in the PR.**
