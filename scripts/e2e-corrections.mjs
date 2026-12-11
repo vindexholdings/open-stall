@@ -301,7 +301,7 @@ try {
     await page.addInitScript(() => { window.__geo = 0; const g = navigator.geolocation; const orig = g.getCurrentPosition.bind(g); g.getCurrentPosition = (...a) => { window.__geo++; return orig(...a); }; });
     await signedIn(page);
     acct.edits.length = 0;
-    await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
+    { const mb = button(page, 'Map and travel mode'); if ((await mb.getAttribute('aria-expanded')) !== 'true') await mb.click(); } await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     await dialog(page).getByRole('region', { name: /Map to correct the pin/ }).waitFor({ state: 'visible' });
     const mapState = async () => { const t0 = Date.now(); let st = null; while (Date.now() - t0 < 8000) { st = await dialog(page).locator('[data-map-status]').first().getAttribute('data-map-status'); if (st === 'placeholder' || st === 'ready') return st; await page.waitForTimeout(100); } return st; };
     const mapSt = await mapState();
@@ -324,7 +324,7 @@ try {
     check(await page.evaluate(() => window.__geo) === 0, 'pin: choosing a spot by moving it never asks for the device position');
     await button(page, 'Done').click();
     // current position, only when chosen
-    await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
+    { const mb = button(page, 'Map and travel mode'); if ((await mb.getAttribute('aria-expanded')) !== 'true') await mb.click(); } await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     await button(page, 'Use my current position').click();
     await dialog(page).getByText(/of the current pin\./).waitFor({ state: 'visible' }); // the move is described only once the position arrived
     const geoCalls = await page.evaluate(() => window.__geo);
@@ -334,7 +334,7 @@ try {
     check(Math.abs(q.latitude - HERE.latitude) < 1e-5 && Math.abs(q.longitude - HERE.longitude) < 1e-5, 'pin: the proposal is the chosen device position', JSON.stringify(q));
     await button(page, 'Done').click();
     // a large move is flagged but not blocked
-    await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
+    { const mb = button(page, 'Map and travel mode'); if ((await mb.getAttribute('aria-expanded')) !== 'true') await mb.click(); } await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     await page.getByRole('radio', { name: '50 m', exact: true }).click();
     for (let i = 0; i < 11; i++) await button(page, 'Move north').click();
     check(await text(page, 'more than 500 m'), 'pin: a very large move shows a second-look warning');

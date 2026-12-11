@@ -145,6 +145,8 @@ const newPage = async ({ width = 390, height = 844, geolocation = true, at = HER
 };
 const text = (page, t) => page.getByText(t, { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible' }).then(() => true, () => false);
 const button = (page, name) => page.getByRole('button', { name, exact: true });
+/** BR-11A: the detail map sits in a closed "Map and travel mode" disclosure; open it before looking at the map. */
+const openMap = async (page) => { const b = button(page, 'Map and travel mode'); await b.waitFor({ state: 'visible' }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
 const cardNames = (page) => page.locator('[role="listitem"] [role="heading"]').allInnerTexts();
 /** Tab until the focused element's accessible name includes `needle`. Returns whether it got there. */
 async function tabTo(page, needle, max = 60) {
@@ -236,12 +238,11 @@ try {
   { // both controls, repeated toggles, keyboard, back/filter preservation
     const { ctx, page } = await newPage({ width: 390, height: 844 });
     await findNearest(page);
-    const quick = page.getByRole('button', { name: 'Show map' });
-    check(await quick.count() === 1, 'the Map quick action is offered on a phone');
-    await quick.click(); await mapStatus(page, 'placeholder');
-    check((await radioOn(page, 'Map')) === 'true' && (await mapInfo(page)).region, 'quick action Map: switches to the map and the segmented control agrees');
-    await page.getByRole('button', { name: 'Show list' }).click();
-    check((await radioOn(page, 'List')) === 'true' && !(await mapInfo(page)).region && (await cardNames(page)).length === 4, 'quick action List: back to the 4 results');
+    check(await page.getByRole('button', { name: 'Show map' }).count() === 0 && await page.getByRole('radio', { name: 'Map' }).count() === 1, 'the single List | Map control is offered on a phone (no duplicate Map shortcut)');
+    await page.getByRole('radio', { name: 'Map' }).click(); await mapStatus(page, 'placeholder');
+    check((await radioOn(page, 'Map')) === 'true' && (await mapInfo(page)).region, 'List | Map: Map switches to the map');
+    await page.getByRole('radio', { name: 'List' }).click();
+    check((await radioOn(page, 'List')) === 'true' && !(await mapInfo(page)).region && (await cardNames(page)).length === 4, 'List | Map: List returns to the 4 results');
     let ok = true; let last = null;
     for (let i = 0; i < 6; i++) {
       await showMap(page); const s = await mapStatus(page, 'placeholder'); const mi = await mapInfo(page);
@@ -357,7 +358,7 @@ try {
   { // detail: inline map preview with and without location, one Navigate action, dispatch per platform
     const { ctx, page } = await newPage({ width: 390, height: 844 });
     await findNearest(page);
-    await page.getByRole('link', { name: /^Details for Cody Library Restroom/ }).first().click(); await urlSettled(page);
+    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).first().click(); await urlSettled(page); await openMap(page);
     await page.getByRole('region', { name: /Map showing where Cody Library Restroom is/ }).waitFor({ state: 'visible' });
     await mapStatus(page, 'placeholder');
     const mi = await mapInfo(page);
@@ -374,7 +375,7 @@ try {
     await ctx.close();
     // without a location: no permission request, truthful fallback, map still works
     const n = await newPage({ width: 390, height: 844, geolocation: false });
-    await n.page.goto(`${base}/location/${LIB}`);
+    await n.page.goto(`${base}/location/${LIB}`); await openMap(n.page);
     await n.page.getByRole('region', { name: /Map showing where Cody Library Restroom is/ }).waitFor({ state: 'visible' });
     await mapStatus(n.page, 'placeholder');
     const ni = await mapInfo(n.page);
@@ -386,7 +387,7 @@ try {
     const d = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: [] });
     await d.route('**/*', (r) => { const h = new URL(r.request().url()).hostname; return h === '127.0.0.1' ? r.continue() : r.abort(); });
     const dp = await d.newPage(); dp.setDefaultTimeout(15000);
-    await dp.goto(`${base}/location/${LIB}`);
+    await dp.goto(`${base}/location/${LIB}`); await openMap(dp);
     await dp.getByRole('region', { name: /Map showing where/ }).waitFor({ state: 'visible' });
     check(await dp.getByText('Distance isn’t shown because your location isn’t shared', { exact: false }).count() >= 1, 'denied location: same truthful fallback, no crash');
     await d.close();
@@ -394,7 +395,7 @@ try {
     const ios = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/126.0 Mobile/15E148 Safari/604.1', permissions: ['geolocation'], geolocation: HERE });
     await ios.route('**/*', (r) => { const u = new URL(r.request().url()); if (u.hostname === '127.0.0.1') return r.continue(); external.push(u.href); return r.abort(); });
     const ip = await ios.newPage(); ip.setDefaultTimeout(15000);
-    await ip.goto(`${base}/location/${LIB}`);
+    await ip.goto(`${base}/location/${LIB}`); await openMap(ip);
     await ip.getByRole('button', { name: 'Navigate in Apple Maps' }).waitFor({ state: 'visible' });
     const w = await clickNavigate(ip, 'Navigate in Apple Maps');
     check(!!w && /^https:\/\/maps\.apple\.com\/\?daddr=44\.5273,-109\.0565&dirflg=/.test(w) && !/saddr/.test(w), 'iPhone browser: Apple Maps link with destination only', String(w));
@@ -406,7 +407,7 @@ try {
     // rejected launch, case 1: window.open throws
     const r = await newPage({ width: 390, height: 844 });
     await r.page.addInitScript(() => { window.open = () => { throw new Error('blocked'); }; });
-    await r.page.goto(`${base}/location/${LIB}`);
+    await r.page.goto(`${base}/location/${LIB}`); await openMap(r.page);
     await r.page.getByRole('button', { name: 'Navigate in Google Maps' }).click();
     check(await r.page.getByRole('alert').filter({ hasText: 'Directions didn’t open' }).count() === 1 && await r.page.getByText('We couldn’t open Google Maps.', { exact: false }).count() >= 1, 'rejected launch: says directions did not open and names the app');
     check(await r.page.getByRole('button', { name: 'Open the Google Maps link' }).count() === 1, 'rejected launch: offers the Google Maps web link (worded as a link, not as a forced browser)');
@@ -414,7 +415,7 @@ try {
     // case 2: a pop-up blocker refuses (window.open returns null). The fallback is refused too: the error must STAY, with the link to copy.
     const q = await newPage({ width: 390, height: 844 });
     await q.page.addInitScript(() => { window.__open = window.open.bind(window); window.__refuse = true; window.open = (...a) => (window.__refuse ? null : window.__open(...a)); });
-    await q.page.goto(`${base}/location/${LIB}`);
+    await q.page.goto(`${base}/location/${LIB}`); await openMap(q.page);
     await q.page.getByRole('button', { name: 'Navigate in Google Maps' }).click();
     await q.page.getByRole('alert').filter({ hasText: 'Directions didn’t open' }).waitFor({ state: 'visible' });
     await q.page.screenshot({ path: join(SHOTS, '390-navigate-rejected.png') });
@@ -439,7 +440,7 @@ try {
   { // keyboard order, focus visible and 200% text on the detail screen
     const { ctx, page } = await newPage({ width: 390, height: 844 });
     await page.goto(`${base}/location/${LIB}`);
-    await page.getByRole('region', { name: /Map showing where/ }).waitFor({ state: 'visible' });
+    await button(page, 'Navigate in Google Maps').waitFor({ state: 'visible' }); // BR-11A: Navigate sits above the closed map disclosure, so Tab from the top reaches it first
     const reached = await tabTo(page, 'Navigate in Google Maps', 80);
     const ring = await page.evaluate(() => { const e = document.activeElement; const c = e ? getComputedStyle(e) : null; return !!c && (c.outlineStyle !== 'none' || c.boxShadow !== 'none'); });
     check(reached && ring, 'keyboard: Tab reaches Navigate and it shows a focus indicator');
