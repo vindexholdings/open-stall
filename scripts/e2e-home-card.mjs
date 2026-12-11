@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// M3: real-browser test of the expandable nearest-restroom card on the home screen (collapsed/expanded, honest unknowns, keyboard, no extra requests,
-// 320/390/wide and 200% text) against a LOCAL MOCK of the REST backend.
+// M3 / BR-11A: real-browser test of the compact featured (closest) row on the home screen (honest unknowns, one-touch Directions, keyboard,
+// no extra requests, row follows search, 320/390/wide and 200% text) against a LOCAL MOCK of the REST backend. The M3 expandable card was
+// replaced by the compact featured row (owner direction, BR-11A); the honest-unknown and no-extra-request guarantees are kept.
 // Builds the actual Expo web export and drives it with Playwright (headless Chromium). Contacts no real service. Writes screenshots to docs/evidence/m3/.
 import { Buffer } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -110,136 +111,102 @@ const scaleText = (page, k) => page.evaluate((f) => {
 
 const overflowX = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 
-const toggle = (page) => page.getByRole('button', { name: /^Show (more|fewer) details about/ });
-const region = (page) => page.getByRole('region', { name: /^Nearest (restroom|match)$/ });
-const home = async (page) => { await page.goto(`${base}/`); await button(page, 'Find Nearest Restroom').click(); await region(page).first().waitFor({ state: 'visible' }); };
+const featured = (page) => page.getByRole('link', { name: /^(Nearest|Closest match)\. / });
+const featuredRow = (page) => featured(page).locator('xpath=ancestor::*[@role="listitem"][1]');
+const home = async (page) => { await page.goto(`${base}/`); await button(page, 'Find Nearest Restroom').click(); await featured(page).first().waitFor({ state: 'visible' }); };
 const calls = (p) => requests.filter((r) => r.path === p).length;
 
 try {
-  { // collapsed by default; expand in place; honest facts; keyboard; no extra requests
+  { // the featured row: honest facts, one-touch Directions, keyboard, no extra requests
     const { ctx, page } = await newPage();
     await page.addInitScript(() => { window.__geo = 0; const g = navigator.geolocation; const orig = g.getCurrentPosition.bind(g); g.getCurrentPosition = (...a) => { window.__geo++; return orig(...a); }; });
     await home(page);
-    const card = region(page);
-    check(await card.getByRole('heading', { name: 'Cody Library Restroom' }).count() === 1, 'home: the nearest card names the nearest restroom');
-    check(await text(page, 'straight-line') && await card.getByRole('link', { name: 'Details for Cody Library Restroom' }).count() === 1 && await card.getByRole('button', { name: 'Directions to Cody Library Restroom' }).count() === 1, 'home: compact card keeps distance, Directions and Details');
-    check(await toggle(page).getAttribute('aria-expanded') === 'false' && await toggle(page).innerText() === 'More', 'home: the card is compact by default and the toggle says it is collapsed');
-    check(await page.getByText('Behind the main entrance').count() === 0 && await page.getByText('Hours:').count() === 0, 'home: no extra facts are shown while collapsed');
-    const compactH = (await card.boundingBox()).height;
-    await page.screenshot({ path: join(SHOTS, '390-home-collapsed.png') });
+    const row = featuredRow(page);
+    const rowText = (await row.innerText()).replace(/\s+/g, ' ');
+    check(await featured(page).count() === 1 && /Cody Library Restroom/.test(rowText), 'home: the featured row names the nearest restroom, once');
+    check(/straight-line|\d+(\.\d+)? (ft|mi)/.test(rowText) && await row.getByRole('button', { name: 'Directions to Cody Library Restroom' }).count() === 1, 'home: the featured row keeps a straight-line distance and one-touch Directions');
+    check(/No key/.test(rowText) && /No purchase/.test(rowText) && /Wheelchair/.test(rowText) && /Hot water/.test(rowText), 'home: known facts are shown with short labels', rowText);
+    check(/not reported/.test(rowText) && !/\bNo (fee|baby)/.test(rowText), 'home: unreported facts are counted as "not reported", never as "No"', rowText);
+    check(await page.getByText('Behind the main entrance').count() === 0 && await page.getByText('Hours:').count() === 0, 'home: long-form details (hours, where) stay on the detail screen');
     const before = { nearby: calls('/rest/v1/rpc/nearby_locations'), detail: calls('/rest/v1/rpc/get_public_location'), geo: await page.evaluate(() => window.__geo) };
     const urlBefore = page.url();
-    await toggle(page).click();
-    check(await toggle(page).getAttribute('aria-expanded') === 'true' && await toggle(page).innerText() === 'Less', 'home: expanding sets aria-expanded and changes the label');
-    check(await text(page, 'Hours: Mo-Su 06:00-22:00 (may be out of date)') && await text(page, 'Where: Behind the main entrance') && await text(page, 'Hot water available') && await text(page, 'Wheelchair accessible') && await text(page, 'No key needed'), 'home: expanded shows reported hours, where to find it, access and amenities');
-    check(await text(page, 'Fee not reported') && await text(page, 'Baby changing not reported'), 'home: unreported facts say "not reported" (unknown is never "No")');
-    check(await text(page, 'Verified Sep 2026: Open Stall confirmed this restroom exists'), 'home: expanded shows the verification line');
-    check((await card.boundingBox()).height > compactH, 'home: the card grows in place');
-    check(page.url() === urlBefore, 'home: expanding does not navigate');
-    check(calls('/rest/v1/rpc/nearby_locations') === before.nearby && calls('/rest/v1/rpc/get_public_location') === before.detail && await page.evaluate(() => window.__geo) === before.geo, 'home: expanding makes no backend request and asks for no new location');
+    await row.getByRole('button', { name: 'Directions to Cody Library Restroom' }).focus();
+    check(page.url() === urlBefore && calls('/rest/v1/rpc/get_public_location') === before.detail && await page.evaluate(() => window.__geo) === before.geo, 'home: no extra backend request and no new location request from the row');
     check(requests.every((r) => r.auth === null || r.auth === `Bearer ${ANON}`), 'home: signed-out discovery stays anonymous (only the public anon key is ever sent; no user token)');
-    const group = await page.getByRole('group', { name: 'More about Cody Library Restroom' }).count();
-    check(group === 1 && await toggle(page).getAttribute('aria-controls') === await page.getByRole('group', { name: 'More about Cody Library Restroom' }).getAttribute('id'), 'home: the toggle controls a labeled region');
-    const order = await page.evaluate(() => { const r = [...document.querySelectorAll('[role="region"]')].find((e) => /^Nearest/.test(e.getAttribute('aria-label') || '')); const i = (s) => r.innerText.indexOf(s); return [i('Directions'), i('Details'), i('Less'), i('Hours:'), i('Verified Sep 2026: Open')]; });
-    check(order.every((n, k) => n >= 0 && (k === 0 || n > order[k - 1])), 'home: reading order is summary, actions (with the toggle), then the extra facts', JSON.stringify(order));
-    const box = await toggle(page).boundingBox();
-    check(box.height >= 44 && box.width >= 44, 'home: the toggle is at least 44 px', JSON.stringify(box));
-    await page.screenshot({ path: join(SHOTS, '390-home-expanded.png') });
-    // keyboard: focus stays on the toggle, Enter and Space both toggle
-    await toggle(page).focus();
+    const box = await row.getByRole('button', { name: 'Directions to Cody Library Restroom' }).boundingBox();
+    check(box.height >= 44 && box.width >= 44, 'home: the Directions target is at least 44 px', JSON.stringify(box));
+    await page.screenshot({ path: join(SHOTS, '390-home-featured.png') });
+    // keyboard: the row link opens details with Enter
+    await featured(page).focus();
     await page.keyboard.press('Enter');
-    check(await toggle(page).getAttribute('aria-expanded') === 'false', 'keyboard: Enter collapses');
-    check(await page.evaluate(() => /details about/.test(document.activeElement?.getAttribute('aria-label') || '')), 'keyboard: focus stays on the toggle after it changes');
-    await page.keyboard.press('Space');
-    check(await toggle(page).getAttribute('aria-expanded') === 'true', 'keyboard: Space expands');
-    // real actions still work from the expanded card
-    await card.getByRole('link', { name: 'Details for Cody Library Restroom' }).click();
-    await page.getByRole('heading', { level: 2, name: 'Get there' }).first().waitFor({ state: 'visible' });
-    check(page.url().includes(`/location/${LIB}`), 'actions: Details still opens the restroom page');
+    await button(page, 'Map and travel mode').waitFor({ state: 'visible' });
+    check(page.url().includes(`/location/${LIB}`), 'actions: Enter on the row opens the restroom page');
     await page.goBack();
-    await region(page).first().waitFor({ state: 'visible' });
-    check(await region(page).getByRole('heading', { name: 'Cody Library Restroom' }).count() === 1, 'actions: Back returns to the home card');
+    await featured(page).first().waitFor({ state: 'visible' });
+    check(await featured(page).count() === 1, 'actions: Back returns to the home list');
     check(!(await overflowX(page)), '390: nothing scrolls sideways');
     await ctx.close();
   }
-  { // expansion belongs to one restroom; unknown facts stay unknown; search and filters keep working
+  { // the featured row follows search; unknown facts stay unknown; filters keep working
     const { ctx, page } = await newPage();
     await home(page);
-    await toggle(page).click();
-    check(await toggle(page).getAttribute('aria-expanded') === 'true', 'search: expanded');
     await page.getByLabel('Search these restrooms').fill('Quiet');
-    await region(page).getByRole('heading', { name: 'Quiet Park Restroom' }).waitFor({ state: 'visible' });
-    check(await region(page).getAttribute('aria-label') === 'Nearest match' && await toggle(page).getAttribute('aria-expanded') === 'false', 'search: a different nearest match returns to compact (the card never shows another place\u2019s facts)');
-    await toggle(page).click();
-    check(await text(page, 'Hours not reported') && await text(page, 'Key requirement not reported') && await text(page, 'Fee not reported'), 'unknowns: a place with nothing reported says "not reported"');
-    check(await page.getByText(/^No (key|purchase|fee)/).count() === 0 && await page.getByText(/^Where:/).count() === 0, 'unknowns: nothing is invented (no "No ...", no Where line)');
-    check(await text(page, 'Unverified: Open Stall has not confirmed this restroom yet.'), 'unknowns: unverified status is stated');
-    await page.screenshot({ path: join(SHOTS, '390-home-expanded-unknown.png') });
+    await page.getByRole('link', { name: /^Closest match\. Quiet Park Restroom/ }).waitFor({ state: 'visible' });
+    check(await featured(page).count() === 1, 'search: the featured row becomes the closest match and the tag says so');
+    const t = (await featuredRow(page).innerText()).replace(/\s+/g, ' ');
+    check(/\d+ not reported/.test(t) && !/\bNo (key|purchase|fee)/.test(t) && !/Wheelchair|Hot water/.test(t), 'unknowns: a place with nothing reported says "not reported" and invents nothing', t);
+    check(/Unverified/.test(t), 'unknowns: unverified status is stated on the row', t);
+    await page.screenshot({ path: join(SHOTS, '390-home-featured-unknown.png') });
     await page.getByLabel('Search these restrooms').fill('');
-    await region(page).getByRole('heading', { name: 'Cody Library Restroom' }).waitFor({ state: 'visible' });
-    check(await toggle(page).getAttribute('aria-expanded') === 'false', 'search: clearing it returns to the compact nearest card');
+    await page.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ }).waitFor({ state: 'visible' });
+    check(await featured(page).count() === 1, 'search: clearing it returns the nearest restroom to the featured row');
     await page.getByRole('button', { name: /^Show filters/ }).click();
     await page.getByRole('dialog').waitFor({ state: 'visible' });
     check(await page.getByRole('dialog').count() === 1, 'filters: the filter dialog still opens from the home screen');
     await page.keyboard.press('Escape');
-    check(await page.getByRole('button', { name: 'Map' }).count() >= 1 && await page.getByRole('link', { name: 'Favorites, your saved restrooms' }).count() === 1, 'regression: the List/Map switch and quick actions are still there');
+    check(await page.getByRole('radio', { name: 'Map' }).count() === 1 && await page.getByRole('radio', { name: 'List' }).count() === 1, 'regression: the List/Map switch is still there');
     await ctx.close();
   }
-  { // Work's M3 review: the expansion must reset whenever the nearest restroom changes, so A -> B -> A never re-expands A
+  { // Work's M3 review, kept for the compact row: the featured row follows the nearest restroom and never shows another place's facts
     const { ctx, page } = await newPage();
     const reqStart = requests.length;
     await home(page);
     const search = page.getByLabel('Search these restrooms');
-    const nameOf = () => region(page).getByRole('heading', { level: 2 }).first().innerText();
+    const nameOf = async () => (await featured(page).getAttribute('aria-label')).split('. ')[1];
     check(await nameOf() === 'Cody Library Restroom', 'round trip: A (Cody Library Restroom) is nearest');
-    await toggle(page).click();
-    check(await toggle(page).getAttribute('aria-expanded') === 'true' && await text(page, 'Where: Behind the main entrance'), 'round trip: A is expanded');
     await search.fill('Corner');
-    await region(page).getByRole('heading', { name: 'Corner Gas Station' }).waitFor({ state: 'visible' });
-    check(await toggle(page).getAttribute('aria-expanded') === 'false' && await page.getByText('Where: Behind the main entrance').count() === 0, 'round trip: B (Corner Gas Station) is nearest and compact, with none of A\u2019s facts; B was never toggled');
+    await page.getByRole('link', { name: /^Closest match\. Corner Gas Station/ }).waitFor({ state: 'visible' });
+    check(!/Wheelchair|Hot water/.test(await featuredRow(page).innerText()), 'round trip: B (Corner Gas Station) is featured with none of A’s facts');
     await search.fill('');
-    await region(page).getByRole('heading', { name: 'Cody Library Restroom' }).waitFor({ state: 'visible' });
-    check(await toggle(page).getAttribute('aria-expanded') === 'false' && await page.getByText('Where: Behind the main entrance').count() === 0, 'round trip: A is nearest again and is COMPACT (it does not re-expand)');
-    await toggle(page).click();
-    check(await toggle(page).getAttribute('aria-expanded') === 'true' && await text(page, 'Where: Behind the main entrance'), 'round trip: the person can still expand A again');
-    // through no result at all: A expanded -> nothing matches -> A again
+    await page.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ }).waitFor({ state: 'visible' });
+    check(await nameOf() === 'Cody Library Restroom', 'round trip: A is nearest again');
     await search.fill('zzzz-no-such-restroom');
-    await region(page).waitFor({ state: 'detached' }).catch(() => {});
-    check(await region(page).count() === 0, 'no result: the nearest card is gone');
+    await featured(page).waitFor({ state: 'detached' }).catch(() => {});
+    check(await featured(page).count() === 0, 'no result: no featured row is shown (no stale row)');
     await search.fill('');
-    await region(page).getByRole('heading', { name: 'Cody Library Restroom' }).waitFor({ state: 'visible' });
-    check(await toggle(page).getAttribute('aria-expanded') === 'false' && await page.getByText('Where: Behind the main entrance').count() === 0, 'no result: A -> none -> A returns COMPACT');
-    // same-restroom behavior is unchanged: expand, collapse and expand again without any change of nearest
-    await toggle(page).click(); await toggle(page).click(); await toggle(page).click();
-    check(await toggle(page).getAttribute('aria-expanded') === 'true', 'same restroom: normal expand/collapse still works');
+    await page.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ }).waitFor({ state: 'visible' });
+    check(await nameOf() === 'Cody Library Restroom', 'no result: A -> none -> A returns the featured row');
     const mine = requests.slice(reqStart);
     check(mine.filter((r) => r.path === '/rest/v1/rpc/get_public_location').length === 0 && mine.every((r) => r.auth === null || r.auth === `Bearer ${ANON}`), 'round trip: no detail request and no user token in this flow');
     await ctx.close();
   }
-  { // widths and 200% text: collapsed and expanded fit with nothing sideways
+  { // widths and 200% text: the featured row fits with nothing sideways, targets stay 44 px
     for (const [w, h, tag] of [[320, 568, '320'], [390, 844, '390'], [1100, 800, 'wide']]) {
       const { ctx, page } = await newPage({ width: w, height: h });
       await home(page);
-      check(!(await overflowX(page)), `${tag}: collapsed card, nothing scrolls sideways`);
-      await toggle(page).click();
-      check(!(await overflowX(page)), `${tag}: expanded card, nothing scrolls sideways`);
-      const inside = await region(page).evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].every((c) => c.getBoundingClientRect().right <= r.right + 1); });
-      check(inside, `${tag}: expanded content stays inside the card`);
-      await page.screenshot({ path: join(SHOTS, `${tag}-home-expanded.png`) });
-      if (tag === 'wide') { await toggle(page).click(); await page.screenshot({ path: join(SHOTS, 'wide-home-collapsed.png') }); }
+      check(!(await overflowX(page)), `${tag}: nothing scrolls sideways`);
+      const inside = await featuredRow(page).evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].every((c) => c.getBoundingClientRect().right <= r.right + 1); });
+      check(inside, `${tag}: row content stays inside the row`);
+      await page.screenshot({ path: join(SHOTS, `${tag}-home-featured.png`) });
       if (tag !== 'wide') {
         await scaleText(page, 2); await page.waitForTimeout(400);
-        check(!(await overflowX(page)), `${tag} at 200% text: expanded card, nothing scrolls sideways`);
-        const t = await toggle(page).boundingBox();
-        check(!!t && t.height >= 44, `${tag} at 200% text: the toggle keeps a 44 px target`, JSON.stringify(t));
-        const inside2 = await region(page).evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].every((c) => c.getBoundingClientRect().right <= r.right + 1); });
-        check(inside2, `${tag} at 200% text: expanded content stays inside the card`);
-        await region(page).evaluate((el) => el.scrollIntoView({ block: 'start' })); await page.waitForTimeout(150);
-        await page.screenshot({ path: join(SHOTS, `${tag}-home-expanded-text200.png`) });
-        await toggle(page).click(); await page.waitForTimeout(200);
-        check(!(await overflowX(page)), `${tag} at 200% text: collapsed card, nothing scrolls sideways`);
-        await region(page).evaluate((el) => el.scrollIntoView({ block: 'start' })); await page.waitForTimeout(150);
-        await page.screenshot({ path: join(SHOTS, `${tag}-home-collapsed-text200.png`) });
+        check(!(await overflowX(page)), `${tag} at 200% text: nothing scrolls sideways`);
+        const d = await featuredRow(page).getByRole('button', { name: 'Directions to Cody Library Restroom' }).boundingBox();
+        check(!!d && d.height >= 44 && d.width >= 44, `${tag} at 200% text: Directions keeps a 44 px target`, JSON.stringify(d));
+        const inside2 = await featuredRow(page).evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].every((c) => c.getBoundingClientRect().right <= r.right + 1); });
+        check(inside2, `${tag} at 200% text: row content stays inside the row`);
+        await featuredRow(page).evaluate((el) => el.scrollIntoView({ block: 'start' })); await page.waitForTimeout(150);
+        await page.screenshot({ path: join(SHOTS, `${tag}-home-featured-text200.png`) });
       }
       await ctx.close();
     }
