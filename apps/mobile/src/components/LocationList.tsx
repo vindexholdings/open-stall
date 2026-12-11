@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   chipUnknown: { color: colors.textMuted, fontStyle: 'italic', fontWeight: '400' },
   plainFact: { fontSize: 12.5, lineHeight: 17, color: colors.text, backgroundColor: colors.surfaceMuted, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radii.pill, overflow: 'hidden' },
   // a separate labelled target on the right: at least 44 x 44, full row height, with a hairline between it and the row
-  directions: { minWidth: 64, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 6, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
+  directions: { minWidth: 64, minHeight: touchTarget.min, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 6, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
   directionsText: { fontSize: 11.5, lineHeight: 15, fontWeight: '600', color: colors.primaryStrong },
   empty: { ...typography.body, color: colors.textMuted },
 });
