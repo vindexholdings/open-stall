@@ -2,6 +2,8 @@
 
 Status: kit built, self-tested here and independently verified on a Mac (section 2b; accepted by Work at `d9f8e8a`); **Claude and Work have run no native runtime, physical device or screen reader; the only device evidence is the owner's iPhone/VoiceOver observation in section 2c (older build).** Everything in "Results" below is NOT RUN until a person fills it in. Nothing here touches the live Supabase project, a real tile server, a paid service or any account.
 
+> **Current build checklist and launch steps: section 15 (consolidated after BR-11A, 2026-12-11).** Sections 11-14 describe earlier builds; their home-card, Get-there and quick-action wording is superseded by the compact Nearby/Detail UI. Nothing in this file is a device result unless a person records one in the section 8 template.
+
 ## 1. Evidence split (what each kind of evidence proves)
 | Level | What it proves | Status |
 |---|---|---|
@@ -279,3 +281,27 @@ No install, paid build or account upgrade is needed. A bundle that builds is **n
 5. Settings > Larger Text at maximum: nothing is cut off and every **?** is still tappable.
 6. Hours or pin correction sheet: the field and **Send for review** stay visible above the keyboard (NOT RUN on a device).
 
+## 15. Current build (after BR-11A): consolidated iPhone checklist and exact local launch (device behavior NOT RUN)
+
+**Status.** BR-11A (compact GasBuddy-inspired Nearby/List and Detail, palette A) is ACCEPTED_LOCAL by Work on browser evidence only (source `e998ff2`, delivery `067ae8e`, PR #15; CI compact acceptance 37/0; four usable Nearby places above the bottom nav at 390x844 default text versus one before; before/after screenshots and measurements in `docs/evidence/br11a/`). **Not run by anyone: Jake's physical-iPhone visual acceptance, the four-tab and Back re-test of the native tab fix (OS-IPHONE-TABS-01), Expo Go launch of this build, VoiceOver, Dynamic Type/Larger Text, live phone-to-mock connectivity.** Chromium "200% text" in the e2e suites doubles CSS font sizes; it is not native font scaling.
+
+**Local launch (mock only; nothing live, no credentials; checked against `scripts/qa-app.mjs`, `scripts/qa-mock-server.mjs`, `package.json`, `apps/mobile/app.json`).**
+1. Needs: Node 22.13+ (or 24.3+, 26+; `apps/mobile` `engines`), `npm ci` at the repository root, an iPhone with Expo Go that supports SDK 58, and the computer and phone on the SAME Wi-Fi (no VPN or guest-network isolation that blocks local traffic).
+2. Both processes must stay running, each in its own terminal: Terminal 1 `npm run qa:mock` (in-memory fixture, listens on `0.0.0.0:54800`; `http://<computer-ip>:54800/health` must answer from the phone's browser); Terminal 2 `npm run qa:app -- --target lan` (Metro on port 8081 in Expo Go mode; it bakes the mock URL for this computer's LAN IP into the bundle).
+3. On the iPhone, scan the QR code Terminal 2 prints, or enter the printed `exp://<computer-ip>:8081` in Expo Go. Allow location "While Using" when asked; repeat once with it denied (Settings > Privacy > Location Services > Expo Go).
+4. The launcher refuses to start if any `apps/mobile/.env*` file exists, and the app only ever talks to the mock; the map tiles are flat grey squares labelled "QA placeholder map" (expected). If the app shows its offline/error state while the mock answers `/health` from the phone's browser, record cleartext-HTTP blocking as the likely cause (section 3) rather than assuming it works. No Apple developer membership is needed for Expo Go (deferred by the owner; a development build is not authorized and not needed). If a different port is needed, pass the same `--port` to both (`QA_PORT=<n> npm run qa:mock` and `npm run qa:app -- --target lan --port <n>`). Do not put personal network details or addresses into this repository.
+
+**Checklist (record PASS / FAIL / NOT RUN per item with the section 8 template: device, iOS version, Expo Go version, build source):**
+1. Tabs and Back (OS-IPHONE-TABS-01): tap Nearby, Favorites, Account and Settings in turn, twice each; repeat a tap on the active tab; open a restroom and use Back and the iOS edge-swipe. Expected: no red error screen, the right screen each time, Back returns to the list with search and filters intact.
+2. Nearby first screen (BR-11A, owner's visual check): search and filters, the List|Map switch and the closest match as the first row, with at least three places visible above the tab bar at default text. Names, distance ("straight-line"), verification badge and facts are readable; required restrictions (key, purchase, fee) stand out; unavailable facts are crossed out; unknown facts read "N not reported". The palette looks right to the owner.
+3. Row targets: tapping the row opens details; the separate **Directions** button opens Apple Maps to the destination only and does not also open details.
+4. Detail: name, access restrictions and hours, then one **Check in** beside **Navigate in Apple Maps**, then amenities; each "?" opens the correction sheet; "Map and travel mode" opens the map and "Pin in the wrong place?"; "More details" and "About these details" open.
+5. Notices: the offline and Unverified notices are one line with a "Details" control that opens the full wording.
+6. List|Map and WebView map (see section 11 for the map steps): pins, attribution, the QA placeholder note, no blank or wrong-size map after rotating or switching six times.
+7. Location: allowed and denied paths; denied still lets search and the map work.
+8. Offline: turn Wi-Fi off on the phone and reload Nearby; the offline message with Try again appears; turn Wi-Fi back on and recover.
+9. Readers and text size: VoiceOver reads row names, facts, Directions and the disclosures; Settings > Accessibility > Display & Text Size > Larger Text at maximum: nothing clipped, the rating/count wraps, Check in, Navigate and the disclosures stay reachable by scrolling above the tab bar.
+10. Safe areas and keyboard: notch/Dynamic Island and the tab bar never overlap content; search and correction forms with the keyboard up.
+11. Sign-in with the mock QA account (Account tab) and a favorite, then Back to where you were (mock accounts only).
+
+**Not covered by this checklist:** production or hosted services, real tiles, real accounts, tester invitation, signing/TestFlight/App Store, route engines or ETAs (none exist; distances are straight-line). Android remains NOT RUN.
