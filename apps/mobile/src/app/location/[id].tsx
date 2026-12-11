@@ -28,7 +28,6 @@ import { CheckInAction, LocationActions } from '../../components/LocationActions
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { RadioGroup } from '../../components/RadioGroup';
 import { Screen } from '../../components/Screen';
-import { Section } from '../../components/Section';
 import { SecondaryButton } from '../../components/SecondaryButton';
 import { StatusBanner } from '../../components/StatusBanner';
 import { VerificationBadge } from '../../components/VerificationBadge';
@@ -220,11 +219,24 @@ export default function LocationDetail() {
           <Text style={rating.hasRatings ? styles.rating : styles.ratingNone}>{rating.headline}</Text>
         </View>
       </View>
-      <CheckInAction
-        location={l}
-        suggestions={groups.more.filter((f) => f.value === 'unknown')}
-        onSuggest={(f) => openSheet({ kind: 'amenity', factKey: f.key, current: null })}
-      />
+      <View style={styles.actionRow}>
+        <View style={styles.actionCell}>
+          <CheckInAction
+            compact
+            location={l}
+            suggestions={groups.more.filter((f) => f.value === 'unknown')}
+            onSuggest={(f) => openSheet({ kind: 'amenity', factKey: f.key, current: null })}
+          />
+        </View>
+        <View style={styles.actionCell}>
+          <SecondaryButton
+            label={`Navigate in ${providerName(provider)}`}
+            onPress={() => void nav.go(l.coordinates, mode)}
+            accessibilityHint={`Opens ${mode} directions to this restroom in ${providerName(provider)}. Straight-line distance only; the route comes from that app.`}
+          />
+          {nav.result && !nav.result.ok ? nav.notice : null}
+        </View>
+      </View>
       <FactGroup label="Access" facts={groups.restrictions} onCorrect={onCorrectFact} />
       <View style={styles.factItem}>
         <View style={styles.factText} accessible accessibilityLabel={`Hours: ${hours.text}`}>
@@ -261,7 +273,7 @@ export default function LocationDetail() {
   );
 
   const getThere = (
-    <Section compact title="Get there">
+    <Disclosure id="map-travel" title="Map and travel mode" defaultOpen={wide}>
       <MapView
         center={l.coordinates}
         userLocation={origin ?? undefined}
@@ -280,15 +292,9 @@ export default function LocationDetail() {
         value={mode}
         onChange={setMode}
       />
-      <PrimaryButton
-        label={`Navigate in ${providerName(provider)}`}
-        onPress={() => void nav.go(l.coordinates, mode)}
-        accessibilityHint={`Opens ${mode} directions to this restroom in ${providerName(provider)}.`}
-      />
       {modeNote ? <Text style={styles.body}>{modeNote}</Text> : null}
-      {nav.result && !nav.result.ok ? nav.notice : null}
       <SecondaryButton label="Pin in the wrong place?" onPress={() => openSheet({ kind: 'pin' })} accessibilityHint="Opens a small form to suggest a better spot for the pin. A person reviews it before it changes." />
-    </Section>
+    </Disclosure>
   );
 
   const side = (
@@ -301,10 +307,10 @@ export default function LocationDetail() {
   return (
     <Screen back="pushed" moveFocus title={l.name}>
       {current.fromCache ? (
-        <StatusBanner tone="warning" title="Offline: showing saved details" message="These details may be out of date." />
+        <StatusBanner compact tone="warning" title="Offline: showing saved details" message="These details may be out of date." />
       ) : null}
       {l.verification === 'unverified' ? (
-        <StatusBanner tone="warning" title="Unverified restroom" message={UNVERIFIED_EXPLANATION} />
+        <StatusBanner compact tone="warning" title="Unverified restroom" message={UNVERIFIED_EXPLANATION} />
       ) : null}
       {summary}
       {wide ? (
@@ -331,6 +337,8 @@ const styles = StyleSheet.create({
   body: { ...typography.body, color: colors.textMuted },
   addr: { ...typography.label, fontWeight: '400', color: colors.textMuted },
   summary: { gap: spacing.xs + 2 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'flex-start' },
+  actionCell: { flexGrow: 1, flexBasis: 150, gap: spacing.xs },
   strongSmall: { ...typography.label, fontSize: 15, color: colors.text },
   badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
   rating: { ...typography.label, fontWeight: '400', color: colors.text },

@@ -9,11 +9,17 @@ import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
  * carries the meaning, so icons are hidden from assistive technology.
  */
 export type IconName =
-  | 'search' | 'pin' | 'list' | 'map' | 'filter' | 'heart' | 'user' | 'plus' | 'check' | 'close' | 'info' | 'alert' | 'help' | 'chevron' | 'navigate' | 'compass' | 'gear' | 'medal' | 'star' | 'clock' | 'back' | 'minus';
+  | 'search' | 'pin' | 'list' | 'map' | 'filter' | 'heart' | 'user' | 'plus' | 'check' | 'close' | 'info' | 'alert' | 'help' | 'chevron' | 'navigate' | 'compass' | 'gear' | 'medal' | 'star' | 'clock' | 'back' | 'minus'
+  // amenity and restriction glyphs (BR-11A); each is always paired with a word or an accessible name
+  | 'wheelchair' | 'key' | 'fee' | 'bag' | 'people' | 'baby' | 'drop';
 
-type Props = { name: IconName; size?: number; color?: string; /** Color of cut-outs (the hole in a pin). Defaults to the surface color. */ inner?: string };
+type Props = {
+  name: IconName; size?: number; color?: string;
+  /** Color of cut-outs (the hole in a pin). Defaults to the surface color. */ inner?: string;
+  /** Draw a diagonal strike through the icon: a CONFIRMED absence (never used for an unknown). The words or accessible name still say it. */ strike?: boolean;
+};
 
-export function Icon({ name, size = 24, color = colors.text, inner = colors.surface }: Props) {
+export function Icon({ name, size = 24, color = colors.text, inner = colors.surface, strike = false }: Props) {
   const u = size / 24; // one grid unit
   const w = Math.max(1.5, 2 * u); // stroke weight
   const box: ViewStyle = { width: size, height: size };
@@ -133,6 +139,53 @@ export function Icon({ name, size = 24, color = colors.text, inner = colors.surf
         <View style={dot(5, 1.5, 14, color)} /><View style={dot(8.6, 5.1, 6.8, inner)} />
       </>);
       break;
+    case 'wheelchair':
+      body = (<>
+        <View style={dot(8.5, 1.5, 4.5)} />
+        <View style={bar(10.7, 6, 7.5, 90)} />
+        <View style={bar(10.7, 10, 6)} />
+        <View style={bar(10.7, 14, 6.5)} />
+        <View style={bar(17.5, 14.5, 6.5, 62)} />
+        <View style={ring(3.5, 11, 11.5)} />
+      </>);
+      break;
+    case 'key':
+      body = (<>
+        <View style={ring(2, 7, 9)} />
+        <View style={bar(10.5, 11.5, 11.5)} />
+        <View style={bar(18, 14.5, 4, 90)} />
+        <View style={bar(21, 14.5, 3, 90)} />
+      </>);
+      break;
+    case 'fee':
+      body = (<>
+        <View style={ring(2, 2, 20)} />
+        <Text style={{ position: 'absolute', left: 0, top: 3.5 * u, width: 24 * u, textAlign: 'center', fontSize: 13 * u, lineHeight: 16 * u, fontWeight: '800', color }}>$</Text>
+      </>);
+      break;
+    case 'bag':
+      body = (<>
+        <View style={ring(7.5, 2.5, 9)} />
+        <View style={{ position: 'absolute', left: 3.5 * u, top: 8.5 * u, width: 17 * u, height: 13 * u, borderRadius: 2.5 * u, backgroundColor: color }} />
+      </>);
+      break;
+    case 'people':
+      body = (<>
+        <View style={dot(3.5, 2, 5.5)} />
+        <View style={{ position: 'absolute', left: 3 * u, top: 9 * u, width: 6.5 * u, height: 12 * u, borderRadius: 3 * u, backgroundColor: color }} />
+        <View style={dot(14.5, 2, 5.5)} />
+        <View style={{ position: 'absolute', left: 14 * u, top: 9 * u, width: 6.5 * u, height: 12 * u, borderRadius: 3 * u, backgroundColor: color }} />
+      </>);
+      break;
+    case 'baby':
+      body = (<>
+        <View style={dot(8, 2, 8)} />
+        <View style={{ position: 'absolute', left: 4.5 * u, top: 11.5 * u, width: 15 * u, height: 10 * u, borderRadius: 5 * u, backgroundColor: color }} />
+      </>);
+      break;
+    case 'drop':
+      body = <View style={{ position: 'absolute', left: 6 * u, top: 7 * u, width: 12 * u, height: 12 * u, backgroundColor: color, borderRadius: 12 * u, borderTopLeftRadius: 0, transform: [{ rotate: '-45deg' }] }} />;
+      break;
     case 'compass':
       body = (<><View style={ring(2, 2, 20)} /><View style={{ position: 'absolute', left: 8.2 * u, top: 6.5 * u, width: 0, height: 0, borderLeftWidth: 3.8 * u, borderRightWidth: 3.8 * u, borderBottomWidth: 11 * u, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: color, transform: [{ rotate: '35deg' }] }} /></>);
       break;
@@ -146,6 +199,12 @@ export function Icon({ name, size = 24, color = colors.text, inner = colors.surf
       style={[styles.base, box]}
     >
       {body}
+      {strike ? (
+        <>
+          <View style={{ ...bar(0, 12, 24, -45, w + 4 * u), backgroundColor: inner }} />
+          <View style={bar(0, 12, 24, -45)} />
+        </>
+      ) : null}
     </View>
   );
 }

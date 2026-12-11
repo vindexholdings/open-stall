@@ -7,9 +7,11 @@ type Props = {
   onPress?: () => void;
   disabled?: boolean;
   accessibilityHint?: string;
+  /** Moderate height (48) for rows where it sits beside another action. */
+  compact?: boolean;
 };
 
-export function PrimaryButton({ label, onPress, disabled = false, accessibilityHint }: Props) {
+export function PrimaryButton({ label, onPress, disabled = false, accessibilityHint, compact = false }: Props) {
   const focus = useFocusStyle();
   return (
     <Pressable
@@ -19,7 +21,7 @@ export function PrimaryButton({ label, onPress, disabled = false, accessibilityH
       disabled={disabled}
       onPress={onPress}
       {...focus.handlers}
-      style={({ pressed }) => [styles.button, (pressed || disabled) && styles.dimmed, focus.style]}
+      style={({ pressed }) => [styles.button, compact && styles.compact, (pressed || disabled) && styles.dimmed, focus.style]}
     >
       <Text style={styles.label}>{label}</Text>
     </Pressable>
@@ -35,6 +37,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },
+  compact: { minHeight: touchTarget.min },
   dimmed: { opacity: 0.6 },
   label: { ...typography.heading, color: colors.onPrimaryStrong },
 });

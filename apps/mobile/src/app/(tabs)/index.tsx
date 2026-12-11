@@ -3,12 +3,11 @@ import {
   communityRatingText,
   countActiveFilters,
   DEFAULT_FILTERS,
+  compactFacts,
   formatDistance,
-  homeCardDetails,
   nearestVerifiedContext,
   nextWiderRadius,
   radiusLabel,
-  quickFacts,
   resultsSummary,
   searchLocations,
   type TravelMode,
@@ -21,9 +20,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AccessibilityInfo, findNodeHandle, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance, type ViewStyle } from 'react-native';
 import { usePreferences } from '../../account/preferences';
-import { NearestCard, QuickActions, SearchBar, type QuickAction } from '../../components/Dashboard';
-import { ProgressCard } from '../../components/Progress';
-import { useRewardsProgress } from '../../rewards/useRewardsProgress';
+import { SearchBar } from '../../components/Dashboard';
+import { Icon } from '../../components/Icon';
 import { enterActivates, useFocusStyle } from '../../components/focus';
 import { FilterPanel } from '../../components/FilterPanel';
 import { LocationList, type LocationListItem } from '../../components/LocationList';
@@ -38,6 +36,24 @@ import { useNearbyLocations } from '../../location/useNearbyLocations';
 import { useUserLocation } from '../../location/useUserLocation';
 import { MapView, type MapMarker } from '../../map';
 import { useDirections } from '../../navigation/useDirections';
+
+/** "Add a restroom": a quiet 44 px link (it replaced the shortcut pill; adding still needs sign-in and the same attestation flow). */
+function AddRestroomLink({ onPress }: { onPress: () => void }) {
+  const focus = useFocusStyle();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel="Add restroom"
+      onPress={onPress}
+      {...enterActivates(onPress)}
+      {...focus.handlers}
+      style={[styles.addLink, focus.style]}
+    >
+      <Icon name="plus" size={16} color={colors.primaryStrong} />
+      <Text style={styles.addLinkText}>Don’t see one? Add a restroom</Text>
+    </Pressable>
+  );
+}
 
 const VIEW_OPTIONS = [
   { value: 'list', label: 'List' },
@@ -77,9 +93,6 @@ function NoneNearby({ radiusMeters, onWiden, onRetry }: { radiusMeters: number; 
 
 export default function NearbyScreen() {
   const router = useRouter();
-  const progress = useRewardsProgress(3);
-  const refreshProgress = progress.refresh;
-  useFocusEffect(useCallback(() => { refreshProgress(); }, [refreshProgress]));
   const { width } = useWindowDimensions();
   const wide = layoutFor(width) === 'wide';
   const { state, request } = useUserLocation();
@@ -156,33 +169,14 @@ export default function NearbyScreen() {
         badge: verificationBadge(l),
         subtitle: [l.addressLine, l.city].filter(Boolean).join(', ') || undefined,
         distance: formatDistance(l.distanceMeters),
-        facts: quickFacts(l),
+        compact: compactFacts(l),
         ratingText: communityRatingText(l.averageRating, l.ratingCount) ?? undefined,
-        tag: i === 0 ? 'Nearest' : undefined,
+        // The closest match is the FIRST row, subtly featured (never repeated elsewhere), so every place counts once.
+        tag: i === 0 ? (searching || activeFilters > 0 ? 'Closest match' : 'Nearest') : undefined,
       })),
-    [results],
+    [results, searching, activeFilters],
   );
 
-  const nearest = results[0];
-  const nearestItem = nearest
-    ? {
-        id: nearest.id,
-        name: nearest.name,
-        distance: formatDistance(nearest.distanceMeters),
-        distanceNote: 'straight-line',
-        badge: verificationBadge(nearest),
-        facts: quickFacts(nearest),
-        subtitle: [nearest.addressLine, nearest.city].filter(Boolean).join(', ') || undefined,
-        details: homeCardDetails(nearest),
-      }
-    : null;
-  // The expansion remembers WHICH restroom it belongs to. When that is no longer the nearest one it is reset during render (React's supported
-  // "adjust state when a value changes" pattern, not an effect), so A -> B -> A, or A -> no result -> A, always comes back compact.
-  const nearestId = nearest?.id ?? null;
-  const [expansion, setExpansion] = useState<{ id: string | null; open: boolean }>({ id: null, open: false });
-  if (expansion.id !== nearestId) setExpansion({ id: nearestId, open: false });
-  const nearestExpanded = expansion.id === nearestId && expansion.open;
-  const toggleNearest = useCallback(() => setExpansion((cur) => ({ id: nearestId, open: cur.id === nearestId ? !cur.open : true })), [nearestId]);
   // Destination only: the maps app uses the device's own position as the origin, so the user's coordinates are never sent.
   const nav = useDirections();
   const directionsTo = (id: string) => {
@@ -191,15 +185,6 @@ export default function NearbyScreen() {
     const mode: TravelMode = prefs.transport;
     void nav.go(target.coordinates, mode);
   };
-  const directions = () => { if (nearest) directionsTo(nearest.id); };
-  const quickActions: QuickAction[] = [
-    ...(origin && !wide
-      ? [{ key: 'view', label: view === 'map' ? 'List' : 'Map', spoken: view === 'map' ? 'Show list' : 'Show map', icon: view === 'map' ? 'list' : 'map', tone: 'blue', kind: 'button', onPress: () => setView(view === 'map' ? 'list' : 'map') } satisfies QuickAction]
-      : []),
-    { key: 'favorites', label: 'Favorites', spoken: 'Favorites, your saved restrooms', icon: 'heart', tone: 'rose', kind: 'link', onPress: () => router.navigate('/favorites') },
-    { key: 'add', label: 'Add restroom', spoken: 'Add restroom', icon: 'plus', tone: 'amber', kind: 'link', onPress: () => router.navigate('/contribute') },
-  ];
-
   const loading = nearby.state.status === 'loading';
   const failed = nearby.state.status === 'error';
 
@@ -207,7 +192,7 @@ export default function NearbyScreen() {
   const notices = origin ? (
     <>
       {nearby.state.fromCache ? (
-        <StatusBanner tone="warning" title="You’re offline" message="Showing saved restrooms, which may be out of date." />
+        <StatusBanner compact tone="warning" title="You’re offline: showing saved restrooms" message="Showing saved restrooms, which may be out of date. Check your connection and try again." />
       ) : null}
       {!locationSource ? (
         <StatusBanner tone="info" title="Restroom data isn’t connected" message="Restroom data isn’t connected in this build." />
@@ -217,7 +202,7 @@ export default function NearbyScreen() {
           <PrimaryButton label="Try again" onPress={nearby.refresh} />
         </StatusBanner>
       ) : null}
-      {loading ? <StatusBanner tone="info" title="Looking for restrooms…" /> : null}
+      {loading ? <StatusBanner compact tone="info" title="Looking for restrooms…" /> : null}
     </>
   ) : null;
 
@@ -260,8 +245,8 @@ export default function NearbyScreen() {
         style={styles.summary}
       >
         {loading ? 'Searching…' : searching ? (results.length === 0 ? `No restrooms match “${query.trim()}”` : `${results.length} ${results.length === 1 ? 'restroom matches' : 'restrooms match'} “${query.trim()}”`) : resultsSummary(results.length, activeFilters)}
+        {results.length > 0 ? <Text style={styles.disclosure}>{' · straight-line distances, not routes'}</Text> : null}
       </Text>
-      {results.length > 0 ? <Text style={styles.disclosure}>Distances are straight-line from you, not walking routes.</Text> : null}
       {verifiedHint && results.length > 0 ? (
         <VerifiedHint id={verifiedHint.id} name={verifiedHint.name} distance={formatDistance(verifiedHint.distanceMeters)} onOpen={openLocation} />
       ) : null}
@@ -269,8 +254,8 @@ export default function NearbyScreen() {
     </>
   ) : null;
 
-  // Search and filters come first. Then the compact featured result, compact actions and the honest VIP preview.
-  // Phones: stacked at the top. Wide: the top of the left column, beside the map.
+  // Search and filters come first, then the List/Map switch and the results (the closest match is the first row, featured). Phones: stacked
+  // at the top. Wide: the top of the left column, beside the map.
   const searchBlock = (
     <>
       {origin ? (
@@ -281,52 +266,49 @@ export default function NearbyScreen() {
       ) : null}
     </>
   );
-  const restBlock = (
-    <>
-      {origin && nearestItem ? <NearestCard item={nearestItem} onDirections={directions} onOpen={openLocation} narrowed={searching || activeFilters > 0} expanded={nearestExpanded} onToggle={toggleNearest} /> : null}
-      {nav.notice}
-      <QuickActions actions={quickActions} />
-      <ProgressCard view={progress.view} onSignIn={() => router.push({ pathname: '/auth/sign-in', params: { next: '/account' } })} onOpenList={() => router.push('/account')} onRetry={progress.retry} />
-    </>
-  );
+  // The one secondary action that used to be a shortcut pill: it stays reachable, quietly, after the results (Favorites and Account are in the tab bar).
+  const addRestroom = <AddRestroomLink onPress={() => router.navigate('/contribute')} />;
 
   return (
     <Screen dense title="Open Stall" subtitle={origin ? undefined : 'Find the nearest usable restroom fast.'}>
       <LocationNotice state={state} onRetry={() => void request()} />
       {!wide ? searchBlock : null}
-      {/* Before a location is known the home shows the quick actions and progress only; with one, they follow the map/list switch below. */}
-      {!wide && !origin ? restBlock : null}
+      {nav.notice}
       {origin ? (
         wide ? (
           <View style={styles.wideRow}>
             <View style={styles.wideList}>
               {searchBlock}
-              {restBlock}
               {controls}
               {empty}
               {list}
+              {addRestroom}
             </View>
             <View style={[styles.wideMap, sticky]}>{map}</View>
           </View>
         ) : (
           <>
-            {/* The List/Map switch sits right under search and never moves; the map comes next so it is on the first screen, not below the fold. */}
+            {/* The List/Map switch sits right under search and never moves. */}
             <SegmentedControl label="Results view" options={VIEW_OPTIONS} value={view} onChange={setView} />
             {view === 'map' ? map : null}
-            {restBlock}
             {controls}
             {empty}
             {view === 'list' ? list : null}
+            {addRestroom}
           </>
         )
-      ) : null}
+      ) : (
+        addRestroom
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: { ...typography.label, fontSize: 15, lineHeight: 20, color: colors.text },
-  disclosure: { ...typography.label, fontWeight: '400', color: colors.textMuted },
+  summary: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: colors.text },
+  disclosure: { fontSize: 12.5, lineHeight: 17, fontWeight: '400', color: colors.textMuted },
+  addLink: { minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs + 2, paddingHorizontal: spacing.xs },
+  addLinkText: { fontSize: 14, lineHeight: 18, fontWeight: '600', color: colors.primaryStrong },
   hint: {
     minHeight: touchTarget.min,
     justifyContent: 'center',

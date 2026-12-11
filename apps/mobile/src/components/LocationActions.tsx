@@ -46,7 +46,7 @@ export function LocationActions({ location }: { location: PublicLocation }) {
  * A check-in is NOT a verification of the restroom or of any amenity, and it earns no points here. After a success a short optional
  * confirmation offers to add a detail (each opens the existing moderated single-field proposal) or just Skip/Done.
  */
-export function CheckInAction({ location, suggestions, onSuggest }: { location: PublicLocation; suggestions: Fact[]; onSuggest: (fact: Fact) => void }) {
+export function CheckInAction({ location, suggestions, onSuggest, compact = false }: { location: PublicLocation; suggestions: Fact[]; onSuggest: (fact: Fact) => void; compact?: boolean }) {
   const { rpc, status } = useAuth();
   const router = useRouter();
   const { state: access, request } = useUserLocation();
@@ -101,6 +101,7 @@ export function CheckInAction({ location, suggestions, onSuggest }: { location: 
     <View style={styles.stack}>
       <PrimaryButton
         label={busy ? 'Checking in…' : 'Check in'}
+        compact={compact}
         disabled={busy}
         onPress={() => void press()}
         accessibilityHint={status === 'signed-in' ? `Confirms you are within ${CHECKIN_RADIUS_METERS} meters of this restroom. Your position is not stored.` : 'Opens the sign-in screen, then returns you here.'}
