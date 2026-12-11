@@ -20,7 +20,7 @@ describe('tokens meet WCAG AA', () => {
     ['on-primary on primaryStrong', colors.onPrimaryStrong, colors.primaryStrong],
     ['primaryStrong on surface', colors.primaryStrong, colors.surface],
     ['accentStrong on surface', colors.accentStrong, colors.surface],
-    ['text on primary fill', colors.text, colors.primary],
+    ['on-primary on primary', colors.onPrimaryStrong, colors.primary],
     ['muted text on muted surface', colors.textMuted, colors.surfaceMuted],
     ['text on muted surface', colors.text, colors.surfaceMuted],
     ['status text on plain surface (verified)', colors.status.verified.fg, colors.surface],
@@ -41,6 +41,16 @@ describe('tokens meet WCAG AA', () => {
 
   it('touch targets are at least 48dp', () => {
     expect(touchTarget.min).toBeGreaterThanOrEqual(48);
+  });
+});
+
+describe('palette A (BR-11A)', () => {
+  it('uses the owner-approved colours', () => {
+    expect([colors.primaryStrong, colors.accent, colors.surfaceMuted === '#E8EDF0' ? 'muted' : 'x', colors.background, colors.text].map((c) => c.toUpperCase())).toEqual(['#123D49', '#168A8A', 'MUTED', '#F4F6F8', '#243238']);
+    expect(tiles.teal.bg.toUpperCase()).toBe('#E5F3F2');
+  });
+  it('the accent teal is a graphic/fill colour: at least 3:1 against the surface and the background (text uses accentStrong)', () => {
+    for (const bg of [colors.surface, colors.background]) expect(contrastRatio(colors.accent, bg)).toBeGreaterThanOrEqual(3);
   });
 });
 

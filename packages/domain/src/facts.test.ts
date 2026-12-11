@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, groupDetailFacts, homeCardDetails, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
+import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, compactFacts, groupDetailFacts, homeCardDetails, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
 import type { PublicLocation } from './publicLocation';
 
 const loc = { keyRequired: true, purchaseRequired: false, wheelchairAccessible: null, feeRequired: true } as PublicLocation;
@@ -160,5 +160,31 @@ describe('groupDetailFacts (compact detail screen)', () => {
     expect(keys(g.positives)).toEqual(['wheelchair', 'genderNeutral', 'coldWater']);
     expect(g.more.filter((f) => f.value === 'no').map((f) => f.key)).toEqual(['babyChanging', 'hotWater']);
     expect(g.more.find((f) => f.key === 'babyChanging')?.label).toBe('No baby changing');
+  });
+});
+
+
+describe('compactFacts (compact result rows)', () => {
+  const full = { keyRequired: true, purchaseRequired: false, feeRequired: null, wheelchairAccessible: true, genderNeutral: false, babyChanging: null, hasHotWater: true } as PublicLocation;
+  it('puts known restrictions first (required ones before not-required ones), keeps amenities available-first, and lists unknown ones apart', () => {
+    const c = compactFacts(full);
+    expect(c.restrictions.map((x) => [x.key, x.value])).toEqual([['key', 'yes'], ['purchase', 'no']]);
+    expect(c.amenities.map((x) => [x.key, x.value])).toEqual([['wheelchair', 'yes'], ['hotWater', 'yes'], ['genderNeutral', 'no']]);
+    expect(c.unknown.map((x) => x.key)).toEqual(['fee', 'babyChanging']);
+  });
+  it('never turns an unknown into a negative: an all-unknown record has no restrictions or amenities and says "Not reported"', () => {
+    const c = compactFacts({} as unknown as PublicLocation);
+    expect(c.restrictions).toEqual([]);
+    expect(c.amenities).toEqual([]);
+    expect(c.unknown).toHaveLength(7);
+    expect(c.spoken).toMatch(/^Not reported: /);
+    expect(c.spoken).not.toMatch(/No/);
+  });
+  it('uses short words for the row and the full phrase for screen readers', () => {
+    const c = compactFacts(full);
+    expect(c.restrictions[0]).toMatchObject({ short: 'Key needed', spoken: 'Key required', restriction: true });
+    expect(c.amenities[2]).toMatchObject({ short: 'Not gender-neutral', spoken: 'Not gender-neutral', restriction: false });
+    expect(c.spoken).toContain('Key required. No purchase required. Wheelchair accessible.');
+    expect(c.spoken).toContain('Not reported: fee, baby changing');
   });
 });

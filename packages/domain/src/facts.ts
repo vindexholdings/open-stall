@@ -157,3 +157,53 @@ export function groupDetailFacts(l: PublicLocation): DetailFactGroups {
   const more = all.filter((f) => !restrictions.includes(f) && !positives.includes(f));
   return { restrictions, positives, more };
 }
+
+/**
+ * One fact for the compact result row (BR-11A). `restriction` facts (key, purchase, fee) are the ones to read before walking over, so a REQUIRED
+ * one is shown prominently; the others are amenities. `short` is the word next to the icon; `spoken` is the full accessible phrase.
+ */
+export type CompactFact = { key: 'key' | 'purchase' | 'fee' | 'wheelchair' | 'genderNeutral' | 'babyChanging' | 'hotWater'; value: FactValue; short: string; spoken: string; restriction: boolean };
+
+export type CompactFacts = {
+  /** Known key/purchase/fee facts: required ones first (prominent), then the confirmed "not required" ones. */
+  restrictions: CompactFact[];
+  /** Known amenities: available first, then confirmed unavailable (the UI crosses these out and says so in words). */
+  amenities: CompactFact[];
+  /** Facts nobody has reported. Never listed as "No": shown as a distinct, quiet "not reported" group. */
+  unknown: CompactFact[];
+  /** Everything above as one sentence for screen readers. */
+  spoken: string;
+};
+
+const SHORT: Record<CompactFact['key'], readonly [string, string]> = {
+  key: ['Key needed', 'No key'],
+  purchase: ['Purchase needed', 'No purchase'],
+  fee: ['Fee', 'No fee'],
+  wheelchair: ['Wheelchair', 'Not wheelchair accessible'],
+  genderNeutral: ['Gender-neutral', 'Not gender-neutral'],
+  babyChanging: ['Baby changing', 'No baby changing'],
+  hotWater: ['Hot water', 'No hot water'],
+};
+const NAME: Record<CompactFact['key'], string> = { key: 'key', purchase: 'purchase', fee: 'fee', wheelchair: 'wheelchair access', genderNeutral: 'gender-neutral', babyChanging: 'baby changing', hotWater: 'hot water' };
+
+/** Compact, honest facts for a result row. The same underlying values as the detail page: nothing is invented, and unknown is never "No". */
+export function compactFacts(l: PublicLocation): CompactFacts {
+  const { access, amenities } = describeFacts(l);
+  const byKey = new Map([...access, ...amenities].map((f) => [f.key, f]));
+  const make = (key: CompactFact['key']): CompactFact | null => {
+    const f = byKey.get(key);
+    if (!f) return null;
+    return { key, value: f.value, short: f.value === 'yes' ? SHORT[key][0] : f.value === 'no' ? SHORT[key][1] : NAME[key], spoken: f.label, restriction: key === 'key' || key === 'purchase' || key === 'fee' };
+  };
+  const all = (['key', 'purchase', 'fee', 'wheelchair', 'genderNeutral', 'babyChanging', 'hotWater'] as const).map(make).filter((x): x is CompactFact => x !== null);
+  const known = (x: CompactFact) => x.value !== 'unknown';
+  const restrictions = all.filter((x) => x.restriction && known(x)).sort((a, b) => Number(b.value === 'yes') - Number(a.value === 'yes'));
+  const amens = all.filter((x) => !x.restriction && known(x)).sort((a, b) => Number(b.value === 'yes') - Number(a.value === 'yes'));
+  const unknown = all.filter((x) => x.value === 'unknown');
+  const spoken = [
+    ...restrictions.map((x) => x.spoken),
+    ...amens.map((x) => x.spoken),
+    unknown.length > 0 ? `Not reported: ${unknown.map((x) => NAME[x.key]).join(', ')}` : '',
+  ].filter(Boolean).join('. ');
+  return { restrictions, amenities: amens, unknown, spoken };
+}
