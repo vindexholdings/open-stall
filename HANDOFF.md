@@ -1544,6 +1544,14 @@ Handshake ID: OS-HANDSHAKE-20261007-1514
 
 # CHATGPT REVIEW
 
+## Work source-rights research — Recreation.gov data reuse invitation identified (2026-12-11)
+
+[Recreation.gov's own data-use statement](https://www.recreation.gov/use-our-data) expressly invites federal recreation-data reuse through RIDB in publications/apps, without prior contact or data charges; source credit/link is encouraged. This narrows one rights uncertainty for the Wapiti research lead. It is not a reviewed license for all photographs, logos or third-party materials, and does not authorize an Open Stall ingestion/API integration, account/key, hosted import or geography rollout.
+
+[Wapiti facility page](https://www.recreation.gov/camping/campgrounds/234606) still supports vault toilets as a facility-level fact; its accessible campsites/drinking-water claims do not establish toilet accessibility, hot/cold sink water, noncamper access or restroom entrance geometry. The Cody contact address is not a pin. Current restroom opening/hours remain unknown; no seasonal closure inferred from third-party snippets or a similarly named Canadian campground.
+
+Existing local sources/seed-inventory/coverage-summary updated;24 candidates and0 exact entrance/field-verified/import-ready records unchanged. No RIDB call/download/key/account, photo copying, paid service or live action occurred. Remaining Work research is exact entrance/current access and other source rights; retain nulls. Claude's accepted BR-11A/doc state remains intentional WAITING_OWNER_IPHONE_VISUAL_RETEST; no implementation is released or owner relay requested.
+
 ## Work regional research — Jackson source-rights/identity constraints narrowed (2026-12-11)
 
 **Research-only continuation; no import or new implementation release.** [Town copyright notice](https://www.jacksonwy.gov/site/copyright) reserves rights for town content and the CivicPlus platform; the reviewed source does not establish a blanket reuse grant. [Facilities inventory](https://www.jacksonwy.gov/431/Facilities-Division) supports town maintenance of Home Ranch and Deloney facilities, but provides no exact restroom entrance geometry or current opening hours. Its “Miller Park” name is not enough to merge with or add a distinct unit to the earlier across-Deloney candidate; identity remains unresolved.
