@@ -31,6 +31,8 @@
     "test:e2e:maps": "node scripts/e2e-maps.mjs",
     "test:e2e:corrections": "node scripts/e2e-corrections.mjs",
     "test:e2e:home-card": "node scripts/e2e-home-card.mjs",
+    "test:compact-ui-gate": "node scripts/compact-ui-gate-selftest.mjs",
+    "test:e2e:compact-ui": "node scripts/e2e-compact-ui.mjs",
     "test:e2e:ux-detail": "node scripts/e2e-ux-detail.mjs",
     "test:ux-detail-env": "node scripts/ux-detail-env-selftest.mjs",
     "test:e2e:beta-gate": "node scripts/e2e-beta-gate.mjs",

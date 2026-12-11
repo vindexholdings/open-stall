@@ -85,6 +85,10 @@ jobs:
         run: npm run test:ux-detail-env
       - name: Compact restroom detail (real browser, mock backend; first screen, inline ? corrections, disclosures, one Check In and its outcomes)
         run: npm run test:e2e:ux-detail
+      - name: BR-11A compact-UI acceptance gate fails closed (missing or invalid acceptance module cannot pass; temp files only)
+        run: npm run test:compact-ui-gate
+      - name: BR-11A compact Nearby and Detail acceptance (real browser, loopback mock backend; allowlist env, disposable HOME)
+        run: npm run test:e2e:compact-ui
       - name: Mobile QA mock backend self-test (no Metro; the Metro/bundle half is manual)
         run: npm run qa:selftest
       - name: Admin sign-in/MFA/queue UI test (real browser, mock backend)

@@ -2,7 +2,7 @@
 // The context carries the harness helpers; every check here is a rendered-browser assertion, not a source grep.
 
 export async function runAcceptance(ctx) {
-  const { base, newPage, check, record, ROWS, ID, requests, scaleText, openNearby } = ctx;
+  const { base, newPage, check, record, ROWS, ID, requests, scaleText, openNearby, shot } = ctx;
   const LIB = ROWS[0];
 
   // ---- Nearby 390x844: at least three usable places above the bottom navigation, no duplicated featured row
@@ -23,7 +23,6 @@ export async function runAcceptance(ctx) {
   check(!d.anyTargetBelow44, 'Detail: Check In and Directions are at least 44 px tall');
   check(d.map === null || d.map.top >= d.navTop || d.map.top > 700, `Detail: the map is deferred (disclosure closed; map top ${d.map?.top ?? 'not rendered'} px, was 697 px, below the fold)`);
   check(d.corrections.every((c) => c.height >= 44 && c.width >= 44) && d.corrections.length >= 1, `Detail: correction "?" controls keep 44 px hit areas (${d.corrections.length} measured)`, JSON.stringify(d.corrections));
-  check(record['detail-390-text200'].checkInAboveFold || record['detail-390-text200'].checkIn !== null, 'Detail at 200% text: Check In is present and reflows without hiding facts');
   check(!record['detail-320'].anyTargetBelow44, 'Detail 320: targets keep at least 44 px');
 
   // ---- Row open vs Directions isolation, targets, accessible names (390)
@@ -100,7 +99,56 @@ export async function runAcceptance(ctx) {
     await c.close();
   }
 
-  // ---- No horizontal scroll at 320 and 200% text on both screens
+  // ---- Detail reflow and reachability (Work C1): at 320 px default text and 390 px / 200% text, every text leaf of the REAL Detail content stays
+  // inside the viewport and inside any clipping ancestor, the rating headline is complete, nothing scrolls sideways, and each control can be scrolled
+  // to, focused and is then fully above the sticky bottom navigation and not covered by it. Text is scaled, never shrunk or hidden.
+  const RATING = 'Community rating 4.5 / 5 (12 ratings)';
+  for (const [w, h, k, label] of [[320, 640, 1, '320 default text'], [390, 844, 2, '390 at 200% text']]) {
+    const { ctx: c, page } = await newPage({ width: w, height: h });
+    await page.goto(`${base}/location/${LIB.id}`);
+    await page.getByRole('button', { name: 'Map and travel mode', exact: true }).waitFor({ state: 'visible' });
+    if (k !== 1) { await scaleText(page, k); await page.waitForTimeout(500); }
+    const bounds = await page.evaluate((rating) => {
+      const W = window.innerWidth;
+      const leaves = [...document.querySelectorAll('body *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.getBoundingClientRect().width > 0 && !e.closest('[aria-hidden="true"]'));
+      const clippedBy = (e) => { const r = e.getBoundingClientRect(); for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) { const s = getComputedStyle(a); if (/(hidden|clip)/.test(s.overflowX)) { const b = a.getBoundingClientRect(); if (r.right > b.right + 1 || r.left < b.left - 1) return a.tagName; } } return null; };
+      const bad = leaves.filter((e) => { const r = e.getBoundingClientRect(); return r.right > W + 1 || r.left < -1 || clippedBy(e) || (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1); }).map((e) => (e.textContent || '').trim().slice(0, 50));
+      const ratingEl = leaves.find((e) => (e.textContent || '').trim().replace(/\s+/g, ' ').endsWith(rating.replace('Community rating ', '')));
+      const rr = ratingEl ? ratingEl.getBoundingClientRect() : null;
+      return { bad, sideways: document.documentElement.scrollWidth > W + 1, rating: ratingEl ? { text: (ratingEl.textContent || '').trim(), right: Math.round(rr.right), left: Math.round(rr.left), W } : null };
+    }, RATING);
+    check(bounds.bad.length === 0 && !bounds.sideways, `Detail ${label}: every text leaf stays inside the viewport and its clipping ancestors, nothing scrolls sideways`, JSON.stringify(bounds));
+    check(!!bounds.rating && /4\.5 \/ 5 \(12 ratings\)/.test(bounds.rating.text) && bounds.rating.right <= bounds.rating.W + 1 && bounds.rating.left >= 0, `Detail ${label}: the full rating headline and count are present and inside the viewport`, JSON.stringify(bounds.rating));
+    const targets = [
+      ['Check in', page.getByRole('button', { name: 'Check in', exact: true })],
+      ['Navigate', page.getByRole('button', { name: /^Navigate in / })],
+      ['a "?" correction', page.getByRole('button', { name: /^(Correct|Add) / }).first()],
+      ['Map and travel mode', page.getByRole('button', { name: 'Map and travel mode', exact: true })],
+      ['More details', page.getByRole('button', { name: 'More details', exact: true })],
+      ['About these details', page.getByRole('button', { name: 'About these details', exact: true })],
+    ];
+    const unreachable = [];
+    for (const [name, loc] of targets) {
+      await loc.scrollIntoViewIfNeeded(); await loc.focus(); await page.waitForTimeout(80);
+      const r = await loc.evaluate((el) => {
+        const b = el.getBoundingClientRect(); const nav = document.querySelector('[role="navigation"][aria-label="Main"]');
+        const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight;
+        const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return { top: Math.round(b.top), bottom: Math.round(b.bottom), navTop: Math.round(navTop), height: Math.round(b.height), covered: !(hit && (el === hit || el.contains(hit) || hit.contains(el))) };
+      });
+      if (r.top < 0 || r.bottom > r.navTop + 1 || r.covered || r.height < 40) unreachable.push({ name, ...r });
+    }
+    check(unreachable.length === 0, `Detail ${label}: Check in, Navigate, a "?" correction and the disclosures can be scrolled to, focused and used above the sticky navigation (not covered)`, JSON.stringify(unreachable));
+    if (k !== 1) {
+      await shot(page, 'detail-390-text200-corrected-bottom');
+      await page.evaluate(() => { for (const d of document.querySelectorAll('div')) if (d.scrollTop > 0) d.scrollTop = 0; window.scrollTo(0, 0); });
+      await page.waitForTimeout(200);
+      await shot(page, 'detail-390-text200-corrected-top');
+    }
+    await c.close();
+  }
+
+  // ---- Nearby: no horizontal scroll at 320 and 200% text
   for (const [w, h, k, label] of [[320, 640, 1, '320'], [390, 844, 2, '390 @200%']]) {
     const { ctx: c, page } = await newPage({ width: w, height: h });
     await openNearby(page);

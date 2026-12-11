@@ -5,6 +5,7 @@
 // Builds the real Expo web export; every non-loopback request is aborted. Children run with an explicit allowlist environment and a disposable HOME
 // (ux-detail-env.mjs; environment hygiene, not an OS sandbox). Rendered pixel measurements are of the WEB export in headless Chromium at 390x844:
 // they approximate, and are NOT, an iPhone measurement; owner review on a physical iPhone is still required.
+import { loadAcceptance } from './compact-ui-gate.mjs';
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -207,9 +208,9 @@ try {
   console.log(`MEASURE ${PHASE} detail 390x844: nameBottom=${dm.name?.bottom} checkIn=${JSON.stringify(dm.checkIn)} apple=${JSON.stringify(dm.apple)} map=${JSON.stringify(dm.map)} scrollH=${dm.scrollHeight}`);
 
   if (PHASE === 'after') {
-    const { runAcceptance } = await import('./compact-ui-acceptance.mjs').catch(() => ({ runAcceptance: null }));
-    if (runAcceptance) await runAcceptance({ base, newPage, check, record, NAMES, ROWS, ID, mock: { set: (v) => { mode = v; } }, requests, scaleText, openNearby, measureNearby, measureDetail, shot });
-    else console.log('NOTE: compact-ui-acceptance.mjs not present yet');
+    // FAIL CLOSED (Work C2): a missing/invalid acceptance module throws here and fails the run; only the explicit BEFORE capture skips acceptance.
+    const runAcceptance = await loadAcceptance(new URL('./compact-ui-acceptance.mjs', import.meta.url).href);
+    await runAcceptance({ base, newPage, check, record, NAMES, ROWS, ID, mock: { set: (v) => { mode = v; } }, requests, scaleText, openNearby, measureNearby, measureDetail, shot });
   }
   // The only non-local URL allowed is the external maps link the harness itself opened by pressing Directions (blocked at the network edge, never fetched).
   const stray = external.filter((u) => !u.startsWith('https://www.google.com/maps/dir/?api=1&destination='));

@@ -63,6 +63,15 @@ check(!/\.\.\.process\.env/.test(src) && !/spawnSync/.test(src) && !/process\.en
   check(!/\.\.\.process\.env/.test(ms), 'maps harness: no inherited-env spread anywhere');
 }
 
+// ---- BR-11A: the compact-UI harness launches its children only with the allowlisted environment and a disposable HOME
+{
+  const cs = readFileSync(new URL('./e2e-compact-ui.mjs', import.meta.url), 'utf8');
+  check(/execFileSync\('npx'[\s\S]{0,260}env: buildCleanEnv\(process\.env, HOME_DIR, buildQaEnv\(\{\}/.test(cs), 'compact-ui harness: the Expo export call site passes buildCleanEnv(process.env, HOME_DIR, buildQaEnv({}, ...))');
+  check(/chromium\.launch\([\s\S]{0,300}env: browserEnv\(process\.env, HOME_DIR\)/.test(cs), 'compact-ui harness: the chromium.launch call site passes browserEnv(...)');
+  check(!/\.\.\.process\.env/.test(cs) && !/spawnSync/.test(cs) && !/process\.env\.HOME/.test(cs), 'compact-ui harness: no inherited-env spread, no discovery spawn, no caller-HOME read');
+  check(/createServer/.test(cs) && /127\.0\.0\.1/.test(cs) && !/0\.0\.0\.0/.test(cs), 'compact-ui harness: backend and app servers are loopback-only');
+}
+
 // ---- OS-BETA-LEGAL-PREP-01: the legal-pages harness launches its children only with the allowlisted environment and a disposable HOME
 {
   const ls = readFileSync(new URL('./e2e-legal.mjs', import.meta.url), 'utf8');

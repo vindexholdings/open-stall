@@ -214,9 +214,9 @@ export default function LocationDetail() {
       ) : null}
       <View style={styles.badges}>
         <VerificationBadge badge={verificationBadge(l)} />
-        <View style={styles.iconLine}>
+        <View style={[styles.iconLine, styles.ratingGroup]}>
           {rating.hasRatings ? <Icon name="star" size={16} color={colors.text} /> : null}
-          <Text style={rating.hasRatings ? styles.rating : styles.ratingNone}>{rating.headline}</Text>
+          <Text style={[rating.hasRatings ? styles.rating : styles.ratingNone, styles.ratingText]}>{rating.headline}</Text>
         </View>
       </View>
       <FactGroup label="Access" facts={groups.restrictions} onCorrect={onCorrectFact} />
@@ -342,6 +342,9 @@ const styles = StyleSheet.create({
   strongSmall: { ...typography.label, fontSize: 15, color: colors.text },
   badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
   rating: { ...typography.label, fontWeight: '400', color: colors.text },
+  // the rating group and its text may shrink and wrap, so large text never pushes the count past the right edge
+  ratingGroup: { flexShrink: 1, minWidth: 0, maxWidth: '100%', flexWrap: 'nowrap' },
+  ratingText: { flexShrink: 1, minWidth: 0 },
   ratingNone: { ...typography.label, fontWeight: '400', color: colors.textMuted },
   iconLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' },
   factGroup: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: 0 },
