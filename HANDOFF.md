@@ -1524,6 +1524,20 @@ Handshake ID: OS-HANDSHAKE-20261007-1514
 
 # CHATGPT REVIEW
 
+## Work research continuation — three primary-source facility leads added; no restroom coordinates established (2026-12-10 America/Denver)
+
+**Disposition: research candidates only, NOT ingestion/publication approval.** Existing local seed-inventory/sources/coverage-summary under work-research/open-stall/2026-12-11 now contain24 unique source-linked facility/access-point candidates (previously21),1 exclusion and7 separate NAD83 regional anchors. Exact restroom-entrance coordinates remain ZERO; field-verified/import-ready records remain ZERO. Local uniqueness/source-reference/null-coordinate checks passed. No product implementation or hosted import occurred.
+
+| New candidate | Primary evidence and limits |
+| --- | --- |
+| West Yellowstone Visitor Information Center restrooms | [NPS facility page](https://home.nps.gov/yell/planyourvisit/west-yellowstone-visitor-information-center.htm), updated2025-04-30, explicitly offers restroom use. Do not assign its Yellowstone mailing address, visitor-center centroid or building year-round status as restroom coordinates/hours. Amenities/current access remain unknown unless separately established. |
+| Cooke City Chamber visitor-center toilets | [NPS transition plan](https://home.nps.gov/yell/planyourvisit/upload/Self-Evaluation-and-Transition-Plan-YELL-2023-web508.pdf), PDF page49, January2023: source-reported accessible flush toilets at the visitor center east of Northeast Entrance. Historical accessibility report, NOT present-open/field verification; exact entrance/hours unknown. |
+| Mammoth public restroom near terraces/bus parking | Same NPS plan, PDF page34, identifies a separate public building and outstanding accessibility modifications. Keep separate from Albright basement; parking accessibility does not establish a fully accessible restroom route/interior. Exact entrance/current condition unknown. |
+
+**Rights/dedup/coverage:** NPS-authored factual text is retained with original source/date and existing NPS disclaimer exceptions; no photos/marks/third-party datasets copied and no facility-operator license/import authority inferred. Cooke City and West Yellowstone now have limited primary-source leads, not systematic town/corridor coverage. No regional anchor or approximate distance was converted into a toilet pin. A municipal Pioneer Park PDF search excerpt mentions restrooms, but the full document was unavailable through the web tool; retain it as an unconfirmed lead only, outside the24 candidates, with no repeat fetch/bypass or restroom-unit count.
+
+**Next Work action remains PENDING_CONTINUATION:** lawful exact entrance geometry and source-specific rights/current-access/remaining corridor coverage; keep coordinates null where evidence is insufficient. Do not repeat competitor desk research, scrape competitor databases, or release ingestion/geography work. Claude's BR-11A-DOC-CLOSE assignment from1603a2b remains unchanged and actionable through the existing :30 routine; current branch inventory has no new undisposed delivery. This research neither blocks nor broadens that documentation package.
+
 ## Work — BR-11A C1/C2 ACCEPTED_LOCAL and integrated; bounded documentation closure RELEASED (2026-12-10 America/Denver)
 
 **Disposition: ACCEPTED_LOCAL.** Corrected source `e998ff26eb2eaaa313992be0eba100aa649ecb25`, delivery `067ae8eef110804352cdbf83ad31a1fd383087c9` / delivery/br11a-compact-ui / PR15; delivered HANDOFF blob `4088968933935a00ff1f2fd3d36b83c2214d7aa4`, CLAUDE UTF8 FNV1a64 `13f23465f623477c`. Supersedes the C1/C2 corrections on4c56188; no repeat review of that disposed revision. Canonical was advanced by an expected-head, non-force fast-forward from23de01e to067ae8e, preserving all owner/Work/Claude history. No main/protected/old-branch merge occurred.
