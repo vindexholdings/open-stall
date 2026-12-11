@@ -211,7 +211,9 @@ try {
     if (runAcceptance) await runAcceptance({ base, newPage, check, record, NAMES, ROWS, ID, mock: { set: (v) => { mode = v; } }, requests, scaleText, openNearby, measureNearby, measureDetail, shot });
     else console.log('NOTE: compact-ui-acceptance.mjs not present yet');
   }
-  check(external.length === 0, 'no non-local request was attempted', JSON.stringify(external.slice(0, 3)));
+  // The only non-local URL allowed is the external maps link the harness itself opened by pressing Directions (blocked at the network edge, never fetched).
+  const stray = external.filter((u) => !u.startsWith('https://www.google.com/maps/dir/?api=1&destination='));
+  check(stray.length === 0, 'no non-local request was attempted (apart from the pressed external Directions link)', JSON.stringify(stray.slice(0, 3)));
 } finally {
   await browser.close(); app.close(); mock.closeAllConnections?.(); mock.close();
   if (!reuse) rmSync(out, { recursive: true, force: true });

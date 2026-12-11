@@ -162,10 +162,11 @@ export function LocationList({ items, onSelect, onDirections, emptyMessage }: Pr
 const styles = StyleSheet.create({
   // one light container, rows divided by hairlines (not a stack of bordered cards)
   list: { backgroundColor: colors.surface, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'stretch', backgroundColor: colors.surface },
+  // wraps: when text is enlarged (or the screen is very narrow) the Directions target drops under the details instead of squeezing the text
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', backgroundColor: colors.surface },
   featured: { backgroundColor: tiles.teal.bg, borderLeftWidth: 4, borderLeftColor: colors.accent },
   separator: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  body: { flex: 1, minWidth: 0, gap: 3, paddingVertical: 9, paddingLeft: 12, paddingRight: 4, minHeight: touchTarget.min },
+  body: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, gap: 3, paddingVertical: 9, paddingLeft: 12, paddingRight: 4, minHeight: touchTarget.min },
   pressed: { backgroundColor: colors.surfaceMuted },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   titleBlock: { flex: 1, minWidth: 0 },
