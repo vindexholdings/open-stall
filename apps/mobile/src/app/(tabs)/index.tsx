@@ -43,7 +43,7 @@ function AddRestroomLink({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel="Add restroom"
+      accessibilityLabel="Don’t see one? Add a restroom"
       onPress={onPress}
       {...enterActivates(onPress)}
       {...focus.handlers}
