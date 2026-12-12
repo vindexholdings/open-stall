@@ -169,7 +169,7 @@ export async function runAcceptance(ctx) {
     check(items.map((i) => i.label.split(':')[0]).join('|') === 'Key required|Purchase required|Fee required|Wheelchair accessible|Gender-neutral|Baby changing|Hot water|Cold water', `Inventory ${label}: all eight items appear in the fixed order`, JSON.stringify(items));
     check(items.every((i) => /: (Yes|No|Not reported)/.test(i.label)), `Inventory ${label}: every state is in words`);
     if (k === 1) check(items[1].x > items[0].x + 100 && items[1].y === items[0].y, `Inventory ${label}: two columns at normal text`, JSON.stringify(items.slice(0, 2)));
-    else check(items.every((i) => i.x === items[0].x) , `Inventory ${label}: one column when text is large (nothing clipped)`, JSON.stringify(items.slice(0, 3)));
+    else check(new Set(items.map((i) => i.y)).size >= 5 && items.every((i) => i.x >= 0 && i.x + i.w <= 391), `Inventory ${label}: at large text the cells reflow onto more rows (a cell never gets narrower than its longest word, so long items take a full row) and every cell stays inside the screen`, JSON.stringify(items));
     if (k === 1) {
       const marks = await list.evaluate((el) => ({ emoji: [...el.querySelectorAll('[aria-hidden="true"]')].filter((e) => /\p{Extended_Pictographic}/u.test(e.textContent || '')).length }));
       check(marks.emoji === 8, 'Inventory: each item has a colourful emoji icon that is hidden from assistive technology (the words carry the meaning)', JSON.stringify(marks));
