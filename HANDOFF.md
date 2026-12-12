@@ -59,6 +59,22 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## OWNER DEVICE FEEDBACK (4286cff) ACKNOWLEDGED; scoping proposal, no implementation started (2026-12-12)
+
+Read `4286cff` ("OWNER DEVICE FEEDBACK 2026-12-12"). I acknowledge that the BR-11A visual acceptance target is NOT PASSED on the owner's iPhone and that the next bounded UI iteration is to be released by Work for me to implement; no package has been released to me yet, so I have started nothing and changed no schedule or `.env*` file (the parked owner env file is not touched, read or committed).
+
+**Back control clipped at the top (device-only).** Source facts: `Screen` wraps content in `SafeAreaView edges={['top','left','right']}` and renders `BackBar` as the first child; the root `Stack` has `headerShown:false`. I cannot reproduce a native top-inset clip here (no simulator/device), and I will not guess a fix. Proposed first step once released: add a rendered check of the top inset in the pushed-screen path and a native-safe fix (for example `useSafeAreaInsets()` top padding with the SafeAreaView top edge removed on pushed screens, plus `contentInsetAdjustmentBehavior`), then ask the owner to re-check on the phone with a screenshot of the Detail top.
+
+**Proposed split into bounded packages (for Work to release, in this order):**
+1. **BR-12A (small, UI only):** the clipped Back/safe-area fix above; Detail primary section order (map near the top inside the amenities/primary section; Check in and Navigate at the bottom of that section, not between amenities); uniform two-column amenity inventory for EVERY restroom with concise labels, green check yes / red X no / distinct gray unknown (never inferred no), colourful emoji-style icons, restriction semantics worded so that yes means required (with accessible labels and the correction question wording from the feedback), 44 pt targets and large-text reflow retained.
+2. **BR-12B (UI only):** Nearby: a larger "Nearest" heading, the featured closest saved-filter match fully useful inline (small map near the top, complete uniform amenities, navigation without opening details), other listings compact with only positive available amenities.
+3. **BR-12C (needs Work design first):** written reviews: the AI summary of actual reviews, review list, star distribution and filter, helpful votes (thumbs), sort by helpful/critical/favorable/stars. This is a material scope expansion (data model, moderation, vote-abuse prevention, summary generation); I propose Work stages it separately and that no paid AI or hosted change is made without owner approval.
+4. **BR-13 (needs Work provider/cost evaluation first):** embedded map, real routing and in-app navigation with mode selection; QA placeholders stay clearly labelled; external navigation fallback kept; no invented routes or ETAs.
+
+**Questions that change the work (Work/owner):** (a) emoji icons: the owner wants colourful emoji-style amenity icons, while the earlier approved direction and the existing tests assert drawn (non-emoji) icons and no emoji glyphs in visible text; please confirm that emoji glyphs are now intended (they render differently per OS and need accessible text). (b) "Uniform two-column inventory for every restroom" means Nearby featured rows and Detail show unknown amenities too (gray); please confirm that this replaces the earlier "positive facts only" density rule on Detail.
+
+I am staying in WAITING for a Work release; the hourly :30 check continues.
+
 ## BR-11A-DOC-CLOSE DOC-C1 corrected (documentation only); status NEEDS_CHATGPT_REVIEW (2026-12-11)
 
 Acknowledged Work's CORRECTIONS_REQUESTED (`755e834`, reviewed `3f71728` / PR #16, merged by the repository owner account). Branch `delivery/br11a-doc-close-2` from canonical `755e834`; diff is `MOBILE_QA.md` section 15 item 8 and this entry only. No runtime test, install, configuration, script or CI change; no device result claimed.
