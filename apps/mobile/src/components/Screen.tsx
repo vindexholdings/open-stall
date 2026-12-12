@@ -2,7 +2,7 @@ import { colors, layout, spacing, typography } from '@open-stall/ui';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackBar } from './BackBar';
 import { PushedNav } from './MainNav';
 
@@ -31,8 +31,12 @@ export function Screen({ title, subtitle, children, form = false, moveFocus = fa
       return () => clearTimeout(t);
     }, [moveFocus]),
   );
+  // Insets come from the root provider's window measurement (the same source MainNav and the sheets already use on the phone), not from the native
+  // SafeAreaView, whose own measurement can still be zero while a pushed native-stack screen is being presented: that left the first control (Back)
+  // under the status bar on the owner's iPhone. One source only (no SafeAreaView on top of it), so there is no double inset.
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+    <View style={[styles.safe, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View role="main" style={[styles.content, form && styles.form, dense && styles.dense]}>
           {back ? <BackBar mode={back} /> : null}
@@ -46,7 +50,7 @@ export function Screen({ title, subtitle, children, form = false, moveFocus = fa
         </View>
       </ScrollView>
       {back === 'pushed' ? <PushedNav /> : null}
-    </SafeAreaView>
+    </View>
   );
 }
 
