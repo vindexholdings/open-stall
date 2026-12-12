@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, compactFacts, groupDetailFacts, homeCardDetails, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
+import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, compactFacts, amenityInventory, groupDetailFacts, homeCardDetails, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
 import type { PublicLocation } from './publicLocation';
 
 const loc = { keyRequired: true, purchaseRequired: false, wheelchairAccessible: null, feeRequired: true } as PublicLocation;
@@ -186,5 +186,35 @@ describe('compactFacts (compact result rows)', () => {
     expect(c.amenities[2]).toMatchObject({ short: 'Not gender-neutral', spoken: 'Not gender-neutral', restriction: false });
     expect(c.spoken).toContain('Key required. No purchase required. Wheelchair accessible.');
     expect(c.spoken).toContain('Not reported: fee, baby changing');
+  });
+});
+
+describe('amenityInventory (BR-12A)', () => {
+  const base = { keyRequired: null, purchaseRequired: null, feeRequired: null, wheelchairAccessible: null, genderNeutral: null, babyChanging: null, hasHotWater: null, hasColdWater: null } as never;
+  it('always lists the same eight items in the same order, even when nothing is reported', () => {
+    const keys = ['key', 'purchase', 'fee', 'wheelchair', 'genderNeutral', 'babyChanging', 'hotWater', 'coldWater'];
+    expect(amenityInventory(base).map((i) => i.key)).toEqual(keys);
+    expect(amenityInventory({ ...(base as object), keyRequired: true, hasColdWater: false } as never).map((i) => i.key)).toEqual(keys);
+  });
+  it('unknown is its own question-mark state and is never read as no', () => {
+    for (const i of amenityInventory(base)) {
+      expect(i).toMatchObject({ value: 'unknown', mark: 'question', stateText: 'Not reported' });
+      expect(i.spoken).toMatch(/Not reported/);
+      expect(i.spoken).not.toMatch(/\bNo\b/);
+    }
+  });
+  it('for key, purchase and fee yes means REQUIRED; for the rest yes means available', () => {
+    const inv = amenityInventory({ ...(base as object), keyRequired: true, purchaseRequired: false, feeRequired: true, wheelchairAccessible: true, babyChanging: false } as never);
+    const by = Object.fromEntries(inv.map((i) => [i.key, i]));
+    expect(by.key).toMatchObject({ mark: 'check', restriction: true });
+    expect(by.key!.stateText).toMatch(/required/);
+    expect(by.purchase).toMatchObject({ mark: 'cross' });
+    expect(by.purchase!.stateText).toBe('No, not required');
+    expect(by.fee!.label).toBe('Fee required');
+    expect(by.wheelchair).toMatchObject({ mark: 'check', stateText: 'Yes', restriction: false });
+    expect(by.babyChanging).toMatchObject({ mark: 'cross', stateText: 'No' });
+  });
+  it('every item has an emoji icon and a label, and the key question is unambiguous', () => {
+    for (const i of amenityInventory(base)) { expect(i.emoji.length).toBeGreaterThan(0); expect(i.label.length).toBeGreaterThan(2); }
   });
 });

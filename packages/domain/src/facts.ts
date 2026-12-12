@@ -207,3 +207,48 @@ export function compactFacts(l: PublicLocation): CompactFacts {
   ].filter(Boolean).join('. ');
   return { restrictions, amenities: amens, unknown, spoken };
 }
+
+/**
+ * The COMPLETE, identically ordered amenity inventory shown on every restroom profile (BR-12A), unknowns included. `required` facts (key, purchase, fee)
+ * mean REQUIRED when yes; the others mean PRESENT when yes. `mark` is what is drawn: a green check for yes, a red X for no, a gray question mark for
+ * "not reported" (never an inferred no). `stateText` always says it in words, and `spoken` is the full accessible phrase.
+ */
+export type InventoryItem = {
+  key: 'key' | 'purchase' | 'fee' | 'wheelchair' | 'genderNeutral' | 'babyChanging' | 'hotWater' | 'coldWater';
+  /** Short, unambiguous label ("Key required", "Wheelchair accessible"). */
+  label: string;
+  /** Decorative emoji-style icon (the label and state are always in words too). */
+  emoji: string;
+  value: FactValue;
+  mark: 'check' | 'cross' | 'question';
+  /** "Yes", "No" or "Not reported" (restrictions: "Yes, required", "No, not required"). */
+  stateText: string;
+  restriction: boolean;
+  spoken: string;
+};
+
+const INVENTORY: readonly { key: InventoryItem['key']; label: string; emoji: string; restriction: boolean; yes: string; no: string; unknown: string }[] = [
+  { key: 'key', label: 'Key required', emoji: '\u{1F511}', restriction: true, yes: 'Yes, required', no: 'No, not required', unknown: 'Not reported' },
+  { key: 'purchase', label: 'Purchase required', emoji: '\u{1F6CD}\uFE0F', restriction: true, yes: 'Yes, required', no: 'No, not required', unknown: 'Not reported' },
+  { key: 'fee', label: 'Fee required', emoji: '\u{1F4B2}', restriction: true, yes: 'Yes, required', no: 'No, not required', unknown: 'Not reported' },
+  { key: 'wheelchair', label: 'Wheelchair accessible', emoji: '\u267F', restriction: false, yes: 'Yes', no: 'No', unknown: 'Not reported' },
+  { key: 'genderNeutral', label: 'Gender-neutral', emoji: '\u{1F6BB}', restriction: false, yes: 'Yes', no: 'No', unknown: 'Not reported' },
+  { key: 'babyChanging', label: 'Baby changing', emoji: '\u{1F37C}', restriction: false, yes: 'Yes', no: 'No', unknown: 'Not reported' },
+  { key: 'hotWater', label: 'Hot water', emoji: '\u2668\uFE0F', restriction: false, yes: 'Yes', no: 'No', unknown: 'Not reported' },
+  { key: 'coldWater', label: 'Cold water', emoji: '\u{1F4A7}', restriction: false, yes: 'Yes', no: 'No', unknown: 'Not reported' },
+];
+
+/** Always the same eight items in the same order, whatever is known, so profiles can be compared at a glance. */
+export function amenityInventory(l: PublicLocation): InventoryItem[] {
+  const { access, amenities, secondary } = describeFacts(l);
+  const byKey = new Map([...access, ...amenities, ...secondary].map((f) => [f.key, f]));
+  return INVENTORY.map((d) => {
+    const value = byKey.get(d.key)?.value ?? 'unknown';
+    const stateText = value === 'yes' ? d.yes : value === 'no' ? d.no : d.unknown;
+    return {
+      key: d.key, label: d.label, emoji: d.emoji, value, restriction: d.restriction, stateText,
+      mark: value === 'yes' ? 'check' : value === 'no' ? 'cross' : 'question',
+      spoken: `${d.label}: ${stateText}`,
+    };
+  });
+}

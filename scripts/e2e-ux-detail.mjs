@@ -191,7 +191,8 @@ const measure = (page, h) => page.evaluate((vh) => {
     scrollHeight: scrollH,
     screens: Math.round((scrollH / vh) * 10) / 10,
     interactiveOnFirstScreen: interactive,
-    facts: { hours: onFirstScreen(/Mo-Su 06:00-22:00/), wheelchair: onFirstScreen(/Wheelchair accessible/), babyChanging: onFirstScreen(/Baby changing available/), noKey: onFirstScreen(/No key needed/), fee: onFirstScreen(/Fee to use/), distance: onFirstScreen(/straight-line/), verification: onFirstScreen(/Verified/) },
+    facts: { hours: onFirstScreen(/Mo-Su 06:00-22:00/), keyRequired: onFirstScreen(/^Key required$/), purchase: onFirstScreen(/^Purchase required$/), wheelchair: onFirstScreen(/^Wheelchair accessible$/), distance: onFirstScreen(/straight-line/), verification: onFirstScreen(/Verified/) },
+    order: (() => { const top = (el) => (el ? el.getBoundingClientRect().top : null); const lst = document.querySelector('[role="list"][aria-label="Amenities and access"]'); const map = document.querySelector('[role="region"][aria-label^="Map showing where"]'); const ci = find(/^(Check in|I.m here: check in)$/i)[0]; const nv = [...document.querySelectorAll('[role="button"]')].find((e) => /Navigate in/.test(e.getAttribute('aria-label') || e.textContent || '')); return { mapAboveInventory: top(map) !== null && top(lst) !== null && top(map) < top(lst), inventoryAboveActions: !!lst && !!ci && !!nv && lst.getBoundingClientRect().bottom <= top(ci) + 1 && lst.getBoundingClientRect().bottom <= top(nv) + 1, actionsTogether: !!ci && !!nv && Math.abs(top(ci) - top(nv)) < 140 }; })(),
     actions: { checkIn: onFirstScreen(/^(Check in|I.m here: check in)$/i), navigate: onFirstScreen(/Navigate in/) },
   };
 }, h);
@@ -220,13 +221,12 @@ try {
   const expanded = (page, name) => button(page, name).getAttribute('aria-expanded');
   const group = (page, name) => page.getByRole('group', { name });
 
-  { // 1. the first screen: what you need to decide, and Check In, without scrolling (compared with the same content before)
-    check(metrics['390'].scrollHeight < before['390'].scrollHeight && metrics['390'].screens < before['390'].screens, `390x844: the page is shorter than before (${metrics['390'].screens} vs ${before['390'].screens} screens)`, JSON.stringify([metrics['390'], before['390']]));
-    const f = metrics['390'].facts; const a = metrics['390'].actions;
-    check(f.hours && f.wheelchair && f.babyChanging && f.noKey && f.fee && f.verification && a.checkIn, '390x844: hours, access restrictions, positive amenities, verification and Check In are all on the first screen', JSON.stringify(metrics['390']));
-    check(!before['390'].facts.hours && !before['390'].facts.wheelchair && !before['390'].actions.checkIn, 'before the change none of hours, amenities or Check In was on the first screen (same content)');
-    check(metrics['320'].actions.checkIn && metrics['320'].facts.hours && metrics['320'].facts.noKey, '320x568: Check In, hours and access restrictions are still on the first screen');
-    check(metrics['390-text200'].actions.checkIn && metrics['390-text200'].facts.hours, '390x844 at 200% text: Check In and hours are still on the first screen');
+  { // 1. BR-12A: the first screen is identity, hours, the map and the start of the inventory; Check In and Navigate come AFTER the complete inventory (not above the fold)
+    const f = metrics['390'].facts; const o = metrics['390'].order;
+    check(f.hours && f.verification && f.keyRequired && f.purchase, '390x844: hours, verification and the first inventory items (key, purchase) are on the first screen', JSON.stringify(metrics['390']));
+    check(o.mapAboveInventory && o.inventoryAboveActions && o.actionsTogether, '390x844: the map is above the inventory, and Check In and Navigate sit together AFTER the complete inventory', JSON.stringify(o));
+    check(metrics['320'].facts.hours && metrics['320'].order.mapAboveInventory && metrics['320'].order.inventoryAboveActions, '320x568: hours are on the first screen (the map and inventory begin below it at this short height), and the actions still follow the inventory');
+    check(metrics['390-text200'].facts.hours && metrics['390-text200'].order.inventoryAboveActions, '390x844 at 200% text: hours are on the first screen and the actions still follow the complete inventory (reached by scrolling)');
   }
   { // 2. inline "?" corrections: after each label, 44 px, specific names, the existing moderated sheet, nothing verified automatically
     const { ctx, page } = await newPage();
@@ -237,7 +237,7 @@ try {
       return { label: e.getAttribute('aria-label'), q: q?.getAttribute('aria-label') ?? null, after: !!qr && qr.left >= lr.right - 8, w: qr ? Math.round(qr.width) : 0, h: qr ? Math.round(qr.height) : 0 };
     }));
     const byLabel = Object.fromEntries(items.map((i) => [i.label, i]));
-    check(byLabel['Wheelchair accessible']?.q === 'Correct wheelchair access' && byLabel['Baby changing available']?.q === 'Correct baby changing' && byLabel['No key needed']?.q === 'Correct key or code' && byLabel['Fee to use']?.q === 'Correct fee', 'every shown fact has its own specifically named correction control inside the same item (Correct wheelchair access, Correct baby changing, ...)', JSON.stringify(items));
+    check(byLabel['Wheelchair accessible: Yes']?.q === 'Correct wheelchair access' && byLabel['Baby changing: Yes']?.q === 'Correct baby changing' && byLabel['Key required: No, not required']?.q === 'Correct key or code' && byLabel['Fee required: Yes, required']?.q === 'Correct fee', 'every shown fact has its own specifically named correction control inside the same item (Correct wheelchair access, Correct baby changing, ...)', JSON.stringify(items));
     check(items.every((i) => i.after), 'the control sits immediately AFTER its label in the same group (not in a distant column)', JSON.stringify(items.filter((i) => !i.after)));
     check(items.every((i) => i.w >= 44 && i.h >= 44), 'every correction control keeps at least a 44 px hit area', JSON.stringify(items.map((i) => [i.q, i.w, i.h])));
     check(await button(page, 'Correct hours').count() === 1 && (await button(page, 'Correct hours').boundingBox()).width >= 44, 'hours has its own named control: Correct hours (44 px)');
@@ -269,7 +269,7 @@ try {
     for (const name of ['More details', 'About these details', 'Save, rate or report']) check(await expanded(page, name) === 'false', `${name}: collapsed by default and announced as such`);
     check(await page.getByText('Cold water not reported').count() === 0 && await page.getByText('Where: Behind the pavilion').count() === 0, 'collapsed content is not rendered (so it is never read or tabbed into)');
     await button(page, 'More details').click();
-    check(await expanded(page, 'More details') === 'true' && await text(page, 'No hot water') && await text(page, 'Cold water not reported') && await text(page, 'Where: Behind the pavilion'), 'opening More details shows the other facts and the Where note, and says expanded');
+    check(await expanded(page, 'More details') === 'true' && await text(page, 'Where: Behind the pavilion'), 'opening More details shows the Where note, and says expanded');
     check(await button(page, 'More details').getAttribute('aria-controls') === await group(page, 'More details').getAttribute('id'), 'the header controls the panel that follows it');
     const order = await page.evaluate(() => { const hdr = document.querySelector('[role="button"][aria-label="More details"]'); const panel = document.querySelector('[role="group"][aria-label="More details"]'); return !!hdr && !!panel && (hdr.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && hdr.parentElement === panel.parentElement; });
     check(order, 'reading order: the panel comes right after its header');
@@ -287,8 +287,8 @@ try {
   { // 5. map, external navigation and the pin correction remain; wide layout; no sideways scroll at narrow widths and large text
     const { ctx, page } = await newPage();
     await detail(page);
-    check(await button(page, 'Map and travel mode').count() === 1 && await page.getByRole('button', { name: /^Navigate in / }).count() === 1, 'the map disclosure and exactly one Navigate button remain (outside the disclosure)');
-    await button(page, 'Map and travel mode').click();
+    check(await button(page, 'Travel mode and pin').count() === 1 && await page.getByRole('button', { name: /^Navigate in / }).count() === 1, 'the map disclosure and exactly one Navigate button remain (outside the disclosure)');
+    await button(page, 'Travel mode and pin').click();
     check(await page.getByLabel('Map showing where Mock Park Restroom is').count() >= 1 && await page.getByRole('radiogroup', { name: 'Travel mode' }).count() + await page.getByRole('group', { name: 'Travel mode' }).count() >= 1, 'opening the disclosure shows the map preview and the travel-mode choice');
     await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     check(await text(page, 'Current pin') || await dialog(page).count() === 1, 'the pin correction path still opens its sheet');
@@ -305,8 +305,8 @@ try {
     }
     const wide = await newPage({ width: 1100, height: 800 });
     await detail(wide.page);
-    const cb = await button(wide.page, 'Check in').boundingBox(); const gt = await button(wide.page, 'Map and travel mode').boundingBox(); const md = await button(wide.page, 'More details').boundingBox();
-    check(cb && gt && md && gt.x > md.x + 250 && cb.y < 400, 'wide: Check In stays near the summary and the Get there column sits beside the facts', JSON.stringify({ cb, gt, md }));
+    const cb = await button(wide.page, 'Check in').boundingBox(); const invb = await wide.page.getByRole('list', { name: 'Amenities and access' }).boundingBox(); const mapb = await wide.page.getByRole('region', { name: /^Map showing where/ }).boundingBox();
+    check(cb && invb && mapb && mapb.x > invb.x + 250 && cb.y >= invb.y + invb.height - 2, 'wide: the map column sits beside the inventory, and Check In follows the complete inventory', JSON.stringify({ cb, invb, mapb }));
     await wide.page.screenshot({ path: join(SHOTS, 'after-wide.png') });
     await wide.ctx.close();
   }

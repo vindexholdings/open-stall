@@ -22,18 +22,20 @@ export type AmenityField = {
   question: string;
   /** Short name used in confirmations. */
   name: string;
+  /** What Yes means, in one sentence (BR-12A). Shown with the question so a person knows exactly what they are answering. */
+  definition: string;
 };
 
 /** Every boolean the server already accepts in an edit, each with its own wording. Fee, purchase and key stay separate facts. */
 export const AMENITY_FIELDS: readonly AmenityField[] = [
-  { factKey: 'key', field: 'key_required', question: 'Do you need a key or code to get in?', name: 'key or code' },
-  { factKey: 'purchase', field: 'purchase_required', question: 'Do you have to buy something to use it?', name: 'purchase' },
-  { factKey: 'fee', field: 'fee_required', question: 'Is there a fee to use it?', name: 'fee' },
-  { factKey: 'wheelchair', field: 'wheelchair_accessible', question: 'Is it wheelchair accessible?', name: 'wheelchair access' },
-  { factKey: 'genderNeutral', field: 'gender_neutral', question: 'Is it gender-neutral?', name: 'gender-neutral' },
-  { factKey: 'babyChanging', field: 'baby_changing', question: 'Is there a baby changing table?', name: 'baby changing' },
-  { factKey: 'hotWater', field: 'has_hot_water', question: 'Is there hot water?', name: 'hot water' },
-  { factKey: 'coldWater', field: 'has_cold_water', question: 'Is there cold water?', name: 'cold water' },
+  { factKey: 'key', field: 'key_required', question: 'Is a key or access code required to enter the restroom?', name: 'key or code', definition: 'Yes means you need a key, a code or staff help to get in. No means the door is open to the public.' },
+  { factKey: 'purchase', field: 'purchase_required', question: 'Do you have to buy something to use the restroom?', name: 'purchase', definition: 'Yes means a purchase is required. No means you can use it without buying anything.' },
+  { factKey: 'fee', field: 'fee_required', question: 'Is a fee required to use the restroom?', name: 'fee', definition: 'Yes means you must pay to use it. No means it is free to use.' },
+  { factKey: 'wheelchair', field: 'wheelchair_accessible', question: 'Is it wheelchair accessible?', name: 'wheelchair access', definition: 'Yes means a person using a wheelchair can reach and use it.' },
+  { factKey: 'genderNeutral', field: 'gender_neutral', question: 'Is it gender-neutral?', name: 'gender-neutral', definition: 'Yes means anyone can use it, regardless of gender.' },
+  { factKey: 'babyChanging', field: 'baby_changing', question: 'Is there a baby changing table?', name: 'baby changing', definition: 'Yes means there is a changing table or surface for babies.' },
+  { factKey: 'hotWater', field: 'has_hot_water', question: 'Is there hot water?', name: 'hot water', definition: 'Yes means the sink has hot running water.' },
+  { factKey: 'coldWater', field: 'has_cold_water', question: 'Is there cold water?', name: 'cold water', definition: 'Yes means the sink has cold running water.' },
 ];
 
 export const amenityField = (factKey: string): AmenityField | null => AMENITY_FIELDS.find((a) => a.factKey === factKey) ?? null;

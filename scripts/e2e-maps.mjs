@@ -145,8 +145,8 @@ const newPage = async ({ width = 390, height = 844, geolocation = true, at = HER
 };
 const text = (page, t) => page.getByText(t, { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible' }).then(() => true, () => false);
 const button = (page, name) => page.getByRole('button', { name, exact: true });
-/** BR-11A: the detail map sits in a closed "Map and travel mode" disclosure; open it before looking at the map. */
-const openMap = async (page) => { const b = button(page, 'Map and travel mode'); await b.waitFor({ state: 'visible' }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
+/** BR-11A: the detail map sits in a closed "Travel mode and pin" disclosure; open it before looking at the map. */
+const openMap = async (page) => { const b = button(page, 'Travel mode and pin'); await b.waitFor({ state: 'visible' }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
 const cardNames = (page) => page.locator('[role="listitem"] [role="heading"]').allInnerTexts();
 /** Tab until the focused element's accessible name includes `needle`. Returns whether it got there. */
 async function tabTo(page, needle, max = 60) {

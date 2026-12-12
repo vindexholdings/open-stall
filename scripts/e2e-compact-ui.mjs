@@ -19,7 +19,7 @@ import { approvedChromePath, browserEnv, buildCleanEnv, makeTempHome } from './u
 
 const PHASE = process.env.UI_PHASE === 'before' ? 'before' : 'after';
 const root = new URL('..', import.meta.url).pathname;
-const SHOTS = join(root, 'docs/evidence/br11a');
+const SHOTS = join(root, 'docs/evidence', process.env.UI_EVIDENCE_DIR ?? 'br11a'); // BR-12A writes to docs/evidence/br12a (UI_EVIDENCE_DIR=br12a)
 const MOCK_PORT = 54823;
 const HOME_DIR = makeTempHome();
 const HERE = { latitude: 44.5263, longitude: -109.0565, accuracy: 10 };

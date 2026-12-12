@@ -155,6 +155,7 @@ function Body({ location, target, onDismiss }: { location: PublicLocation; targe
               </Pressable>
             </View>
             <Text style={styles.subject}>{location.name}</Text>
+            {target.kind === 'amenity' && !done ? <Text style={styles.definition}>{amenityField(target.factKey)?.definition}</Text> : null}
             {done ? (
               <StatusBanner tone="success" title="Sent for review" message={done}>
                 <PrimaryButton label="Done" onPress={onDismiss} />
@@ -214,6 +215,7 @@ function Body({ location, target, onDismiss }: { location: PublicLocation; targe
 }
 
 const styles = StyleSheet.create({
+  definition: { ...typography.body, fontWeight: '600', color: colors.text },
   backdropWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15, 23, 42, 0.45)' },
   backdropWide: { justifyContent: 'center', alignItems: 'center' },
   kav: { width: '100%' },

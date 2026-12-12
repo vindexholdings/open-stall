@@ -139,7 +139,7 @@ try {
     // keyboard: the row link opens details with Enter
     await featured(page).focus();
     await page.keyboard.press('Enter');
-    await button(page, 'Map and travel mode').waitFor({ state: 'visible' });
+    await button(page, 'Travel mode and pin').waitFor({ state: 'visible' });
     check(page.url().includes(`/location/${LIB}`), 'actions: Enter on the row opens the restroom page');
     await page.goBack();
     await featured(page).first().waitFor({ state: 'visible' });

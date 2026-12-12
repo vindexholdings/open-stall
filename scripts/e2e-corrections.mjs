@@ -180,7 +180,7 @@ try {
     const { ctx, page } = await newPage();
     await detail(page);
     check(await button(page, 'Add cold water').count() === 1 && await button(page, 'Correct baby changing').count() === 1, 'detail: an unknown fact offers Add, a known one offers Correct');
-    check(await text(page, 'Cold water not reported') && await text(page, 'No baby changing'), 'detail: the listed facts read exactly as before (unknown is not "No")');
+    check(await page.getByRole('listitem', { name: 'Cold water: Not reported', exact: true }).count() === 1 && await page.getByRole('listitem', { name: 'Baby changing: No', exact: true }).count() === 1, 'detail: the inventory reads as listed (an unknown is "Not reported", never "No")');
     await button(page, 'Add cold water').click();
     await dialog(page).waitFor({ state: 'visible' });
     check(await text(page, 'Is there cold water?') && await text(page, 'Sign in to continue'), 'signed out: the sheet asks to sign in and shows nothing to send');
@@ -223,7 +223,7 @@ try {
     check(await text(page, 'won’t change until a person has checked it'), 'success says it is pending review');
     await button(page, 'Done').click();
     await dialog(page).waitFor({ state: 'detached' });
-    check(await text(page, 'Cold water not reported') && await text(page, 'Verified Sep 2026') && await page.getByText('Cold water available').count() === 0, 'the listing is NOT changed by a proposal (no optimistic update, still the same verification)');
+    check(await page.getByRole('listitem', { name: 'Cold water: Not reported', exact: true }).count() === 1 && await text(page, 'Verified Sep 2026') && await page.getByRole('listitem', { name: 'Cold water: Yes', exact: true }).count() === 0, 'the listing is NOT changed by a proposal (no optimistic update, still the same verification)');
     // No on hot water
     await button(page, 'Add hot water').click(); await dialog(page).waitFor({ state: 'visible' });
     await page.getByRole('radio', { name: 'No', exact: true }).click(); await acceptAttestation(page); await sendBtn(page).click(); await text(page, 'Sent for review');
@@ -243,10 +243,10 @@ try {
     check(JSON.stringify(lastEdit().p_proposed) === '{"wheelchair_accessible":false}', 'correcting a known fact sends only that field');
     await button(page, 'Done').click();
     // fee, purchase and key are their own questions
-    for (const [name, q, choice, want] of [['fee', 'Is there a fee to use it?', 'Yes', '{"fee_required":true}'], ['purchase', 'Do you have to buy something to use it?', 'No', '{"purchase_required":false}'], ['key', 'Do you need a key or code to get in?', 'Yes', '{"key_required":true}']]) {
+    for (const [name, q, choice, want] of [['fee', 'Is a fee required to use the restroom?', 'Yes', '{"fee_required":true}'], ['purchase', 'Do you have to buy something to use the restroom?', 'No', '{"purchase_required":false}'], ['key', 'Is a key or access code required to enter the restroom?', 'Yes', '{"key_required":true}']]) {
       const b = page.getByRole('button', { name: new RegExp(`^(Add|Correct) ${name === 'key' ? 'key or code' : name}$`) });
       await b.click(); await dialog(page).waitFor({ state: 'visible' });
-      check(await text(page, q), `${name}: its own question (${q})`);
+      check(await text(page, q) && await text(page, 'Yes means'), `${name}: its own precise question (${q}) with what Yes means`);
       await page.getByRole('radio', { name: choice, exact: true }).click(); await acceptAttestation(page); await sendBtn(page).click(); await text(page, 'Sent for review');
       check(JSON.stringify(lastEdit().p_proposed) === want, `${name}: sends ${want}`, JSON.stringify(lastEdit()));
       await button(page, 'Done').click();
@@ -301,7 +301,7 @@ try {
     await page.addInitScript(() => { window.__geo = 0; const g = navigator.geolocation; const orig = g.getCurrentPosition.bind(g); g.getCurrentPosition = (...a) => { window.__geo++; return orig(...a); }; });
     await signedIn(page);
     acct.edits.length = 0;
-    { const mb = button(page, 'Map and travel mode'); if ((await mb.getAttribute('aria-expanded')) !== 'true') await mb.click(); } await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
+    { const mb = button(page, 'Travel mode and pin'); if ((await mb.getAttribute('aria-expanded')) !== 'true') await mb.click(); } await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     await dialog(page).getByRole('region', { name: /Map to correct the pin/ }).waitFor({ state: 'visible' });
     const mapState = async () => { const t0 = Date.now(); let st = null; while (Date.now() - t0 < 8000) { st = await dialog(page).locator('[data-map-status]').first().getAttribute('data-map-status'); if (st === 'placeholder' || st === 'ready') return st; await page.waitForTimeout(100); } return st; };
     const mapSt = await mapState();
@@ -324,7 +324,7 @@ try {
     check(await page.evaluate(() => window.__geo) === 0, 'pin: choosing a spot by moving it never asks for the device position');
     await button(page, 'Done').click();
     // current position, only when chosen
-    { const mb = button(page, 'Map and travel mode'); if ((await mb.getAttribute('aria-expanded')) !== 'true') await mb.click(); } await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
+    { const mb = button(page, 'Travel mode and pin'); if ((await mb.getAttribute('aria-expanded')) !== 'true') await mb.click(); } await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     await button(page, 'Use my current position').click();
     await dialog(page).getByText(/of the current pin\./).waitFor({ state: 'visible' }); // the move is described only once the position arrived
     const geoCalls = await page.evaluate(() => window.__geo);
@@ -334,7 +334,7 @@ try {
     check(Math.abs(q.latitude - HERE.latitude) < 1e-5 && Math.abs(q.longitude - HERE.longitude) < 1e-5, 'pin: the proposal is the chosen device position', JSON.stringify(q));
     await button(page, 'Done').click();
     // a large move is flagged but not blocked
-    { const mb = button(page, 'Map and travel mode'); if ((await mb.getAttribute('aria-expanded')) !== 'true') await mb.click(); } await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
+    { const mb = button(page, 'Travel mode and pin'); if ((await mb.getAttribute('aria-expanded')) !== 'true') await mb.click(); } await button(page, 'Pin in the wrong place?').click(); await dialog(page).waitFor({ state: 'visible' });
     await page.getByRole('radio', { name: '50 m', exact: true }).click();
     for (let i = 0; i < 11; i++) await button(page, 'Move north').click();
     check(await text(page, 'more than 500 m'), 'pin: a very large move shows a second-look warning');
