@@ -25,6 +25,8 @@ export type MapViewProps = {
   id?: string;
   /** Accessible name of the map region. */
   label?: string;
+  /** A small preview map (Home's featured card): no zoom buttons (pan and pinch/scroll still work), so no sub-44 px controls sit in the page flow. */
+  compact?: boolean;
 };
 
 /**

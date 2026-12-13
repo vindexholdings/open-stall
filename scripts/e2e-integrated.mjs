@@ -211,7 +211,7 @@ try {
     await page.getByRole('checkbox', { name: 'Verified only', exact: true }).click();
     await page.getByRole('button', { name: 'Apply filters' }).click();
     check(await text(page, '2 restrooms nearby, filtered'), 'journey: the Verified-only filter narrows the list');
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     check(await text(page, 'Community rating 4.5 / 5 (12 ratings)') && (await urlSettled(page)).includes('/location/'), 'journey: a result opens its detail page', `${(await urlSettled(page))} ${(await page.locator('body').innerText()).slice(0, 300).replace(/\n/g, ' | ')}`);
     await page.goBack();
     check(await text(page, '2 restrooms nearby, filtered') && (await page.getByRole('button', { name: 'Remove filter: Verified only' }).count()) === 1, 'journey: going back keeps the results and the active filter');
@@ -223,7 +223,7 @@ try {
     check(await text(page, 'No favorites yet.') && new URL((await urlSettled(page))).pathname === '/favorites', 'journey: signing in returns to Favorites, unlocked');
     await page.getByRole('link', { name: 'Nearby restrooms' }).click();
     check(await text(page, '2 restrooms nearby, filtered'), 'journey: the Nearby tab still has its results and filter after the detour');
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     await openDisclosure(page, 'Save, rate or report');
     await button(page, 'Save to favorites').click();
     check(await text(page, 'Saved to favorites.') && acct.favorites.length === 1, 'journey: a restroom is saved to favorites');
@@ -336,7 +336,7 @@ try {
     }
     // focus after navigation by keyboard: a result opened with Enter must not leave focus lost on <body>
     await findNearest(page);
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).focus();
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).focus();
     await page.keyboard.press('Enter');
     await page.waitForURL(/\/location\//, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(400);
@@ -409,7 +409,7 @@ try {
     await findNearest(page);
     const region = page.getByRole('region', { name: /Map of nearby restrooms/ });
     check(await region.isVisible(), 'map: a labeled map region is present');
-    check((await page.locator('.leaflet-control-attribution').innerText()).includes('OpenStreetMap'), 'map: the tile attribution is shown');
+    check((await page.locator('#nearby-map .leaflet-control-attribution, [aria-label^="Map of nearby"] .leaflet-control-attribution').first().innerText()).includes('OpenStreetMap'), 'map: the tile attribution is shown');
     const zoom = await page.locator('.leaflet-control-zoom a').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), label: e.getAttribute('aria-label') || e.getAttribute('title') }; }));
     check(zoom.length === 2 && zoom.every((z) => z.w >= 44 && z.h >= 44), 'map: zoom controls are at least 44 px touch targets', JSON.stringify(zoom));
     check(zoom.every((z) => !!z.label), 'map: zoom controls have accessible names', JSON.stringify(zoom));
@@ -419,7 +419,7 @@ try {
     check((ring.style !== 'none' && ring.w >= 2) || ring.shadow !== 'none', 'map: a focused zoom control shows a visible focus indicator', JSON.stringify(ring));
     await page.keyboard.press('Enter');
     await page.screenshot({ path: join(SHOTS, 'wide-home-map.png') });
-    check((await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).count()) === 1, 'map: the results list carries every restroom, so markers are not the only way in');
+    check((await page.getByRole('link', { name: /^Cody Library Restroom\./ }).count()) === 1, 'map: the results list carries every restroom, so markers are not the only way in');
     await ctx.close();
   }
 

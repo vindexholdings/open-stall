@@ -252,3 +252,20 @@ export function amenityInventory(l: PublicLocation): InventoryItem[] {
     };
   });
 }
+
+/**
+ * Facts for a SECONDARY Nearby listing (BR-12B): the available amenities and any REQUIRED restriction (a key, purchase or fee the visitor needs to know about),
+ * plus the one quiet "not reported" group. Confirmed-negative amenities and "not required" restrictions are left out of the row (the full profile and the
+ * featured card carry the whole inventory). Absence is never inferred: an unknown stays in the unknown group, it is never dropped into a "No".
+ */
+export function listingFacts(l: PublicLocation): CompactFacts {
+  const c = compactFacts(l);
+  const restrictions = c.restrictions.filter((x) => x.value === 'yes');
+  const amenities = c.amenities.filter((x) => x.value === 'yes');
+  const spoken = [
+    ...restrictions.map((x) => x.spoken),
+    ...amenities.map((x) => x.spoken),
+    c.unknown.length > 0 ? `Not reported: ${c.unknown.map((x) => NAME[x.key]).join(', ')}` : '',
+  ].filter(Boolean).join('. ');
+  return { restrictions, amenities, unknown: c.unknown, spoken };
+}

@@ -1,0 +1,87 @@
+import { amenityInventory, communityRatingText, formatDistance, verificationBadge, type NearbyLocation } from '@open-stall/domain';
+import { colors, radii, spacing, tiles, typography } from '@open-stall/ui';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AmenityInventory } from './AmenityInventory';
+import { Icon } from './Icon';
+import { SecondaryButton } from './SecondaryButton';
+import { VerificationBadge } from './VerificationBadge';
+import { enterActivates, useFocusStyle } from './focus';
+
+type Props = {
+  location: NearbyLocation;
+  /** "Nearest" / "Closest match" (featured card on Home). Absent on the card below the map. */
+  heading?: string;
+  /** A small functional map near the top (Home's featured card). The card below the map passes none. */
+  map?: ReactNode;
+  /** Opens the full profile. */
+  onOpen: (id: string) => void;
+  /** Destination-only navigation. A SIBLING of the profile link, so pressing it never opens the profile. */
+  onNavigate: (id: string) => void;
+  navigateLabel: string;
+  navigateHint: string;
+  /** Shown under the Navigate button (a destination-only handoff failure, for example). */
+  notice?: ReactNode;
+};
+
+/**
+ * One restroom, in full: heading, optional small map, identity (name, distance, verification, rating), the COMPLETE uniform amenity inventory
+ * (BR-12A: unknowns and restriction meanings included) and direct navigation. The identity and inventory are ONE link to the profile; the map
+ * and the Navigate button are siblings of it, never inside it, so a tap lands on exactly one target.
+ */
+export function PlaceCard({ location: l, heading, map, onOpen, onNavigate, navigateLabel, navigateHint, notice }: Props) {
+  const focus = useFocusStyle();
+  const badge = verificationBadge(l);
+  const rating = communityRatingText(l.averageRating, l.ratingCount);
+  const distance = formatDistance(l.distanceMeters);
+  const address = [l.addressLine, l.city].filter(Boolean).join(', ');
+  const spoken = [l.name, badge.label, distance ? `${distance} straight-line` : null, address || null, rating ?? 'Not rated yet'].filter(Boolean).join('. ');
+  const open = () => onOpen(l.id);
+  return (
+    <View style={styles.card} testID="place-card">
+      {heading ? <Text accessibilityRole="header" aria-level={2} style={styles.heading}>{heading}</Text> : null}
+      {map ? <View style={styles.map}>{map}</View> : null}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={spoken}
+        accessibilityHint="Opens restroom details."
+        onPress={open}
+        {...enterActivates(open)}
+        {...focus.handlers}
+        style={({ pressed }) => [styles.body, pressed && styles.pressed, focus.style]}
+      >
+        <View style={styles.head}>
+          <Text accessibilityRole="header" aria-level={3} style={styles.name}>{l.name}</Text>
+          {distance ? <Text style={styles.distance}>{distance}</Text> : null}
+        </View>
+        <View style={styles.meta}>
+          <VerificationBadge badge={badge} compact />
+          <View style={styles.ratingLine}>
+            {rating ? <Icon name="star" size={12} color={colors.text} /> : null}
+            <Text style={[styles.rating, !rating && styles.unrated]}>{rating ? rating.replace('Community rating ', '') : 'Not rated yet'}</Text>
+          </View>
+        </View>
+        {address ? <Text style={styles.address}>{address}</Text> : null}
+        <AmenityInventory items={amenityInventory(l)} />
+      </Pressable>
+      <SecondaryButton label={navigateLabel} onPress={() => onNavigate(l.id)} accessibilityHint={navigateHint} />
+      {notice}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { gap: spacing.sm, padding: spacing.sm + 2, borderRadius: radii.md, backgroundColor: tiles.teal.bg, borderWidth: 1, borderColor: colors.accent },
+  heading: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: colors.primaryStrong },
+  map: { borderRadius: radii.md, overflow: 'hidden' },
+  body: { gap: 4, borderRadius: radii.sm },
+  pressed: { opacity: 0.85 },
+  head: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  name: { flex: 1, minWidth: 0, fontSize: 19, lineHeight: 24, fontWeight: '700', color: colors.text },
+  distance: { fontSize: 16, lineHeight: 21, fontWeight: '700', color: colors.primaryStrong },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: 2 },
+  ratingLine: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  rating: { fontSize: 13, lineHeight: 17, fontWeight: '500', color: colors.text },
+  unrated: { fontWeight: '400', color: colors.textMuted },
+  address: { ...typography.label, fontWeight: '400', color: colors.textMuted },
+});

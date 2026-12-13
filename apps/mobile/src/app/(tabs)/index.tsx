@@ -3,7 +3,7 @@ import {
   communityRatingText,
   countActiveFilters,
   DEFAULT_FILTERS,
-  compactFacts,
+  listingFacts,
   formatDistance,
   nearestVerifiedContext,
   nextWiderRadius,
@@ -24,17 +24,19 @@ import { SearchBar } from '../../components/Dashboard';
 import { Icon } from '../../components/Icon';
 import { enterActivates, useFocusStyle } from '../../components/focus';
 import { FilterPanel } from '../../components/FilterPanel';
+import { PlaceCard } from '../../components/PlaceCard';
+import { ViewControls } from '../../components/ViewControls';
 import { LocationList, type LocationListItem } from '../../components/LocationList';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { Screen } from '../../components/Screen';
 import { SecondaryButton } from '../../components/SecondaryButton';
-import { SegmentedControl } from '../../components/SegmentedControl';
 import { StatusBanner } from '../../components/StatusBanner';
 import { locationSource } from '../../data';
 import { LocationNotice } from '../../location/LocationNotice';
 import { useNearbyLocations } from '../../location/useNearbyLocations';
 import { useUserLocation } from '../../location/useUserLocation';
 import { MapView, type MapMarker } from '../../map';
+import { providerFor, providerName } from '../../navigation/directions';
 import { useDirections } from '../../navigation/useDirections';
 
 /** "Add a restroom": a quiet 44 px link (it replaced the shortcut pill; adding still needs sign-in and the same attestation flow). */
@@ -55,10 +57,6 @@ function AddRestroomLink({ onPress }: { onPress: () => void }) {
   );
 }
 
-const VIEW_OPTIONS = [
-  { value: 'list', label: 'List' },
-  { value: 'map', label: 'Map' },
-] as const;
 
 function VerifiedHint({ id, name, distance, onOpen }: { id: string; name: string; distance: string; onOpen: (id: string) => void }) {
   const focus = useFocusStyle();
@@ -155,27 +153,34 @@ export default function NearbyScreen() {
     return ctx.kind === 'lookup' ? nearby.state.nearestVerified : null;
   }, [results, nearby.state.nearestVerified]);
 
+  // The pin the compact card below the map describes. A pin that is no longer in the results (search or filters changed) falls back to the closest
+  // match, which is always a valid state; with no results there is no card.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const closest = results[0] ?? null;
+  const selected = results.find((l) => l.id === selectedId) ?? closest;
   const markers = useMemo<MapMarker[]>(
     () => results.map((l) => ({ id: l.id, coordinates: l.coordinates, label: l.verification === 'unverified' ? `${l.name} (unverified)` : l.name,
-        variant: l.verification,
+        variant: l.verification, selected: view === 'map' && l.id === selected?.id,
       })),
-    [results],
+    [results, view, selected?.id],
   );
-  const items = useMemo<LocationListItem[]>(
+  const allItems = useMemo<LocationListItem[]>(
     () =>
-      results.map((l, i) => ({
+      results.map((l) => ({
         id: l.id,
         name: l.name,
         badge: verificationBadge(l),
         subtitle: [l.addressLine, l.city].filter(Boolean).join(', ') || undefined,
         distance: formatDistance(l.distanceMeters),
-        compact: compactFacts(l),
+        // BR-12B: secondary rows list only available amenities and required restrictions (never an inferred absence); the cards carry the whole inventory.
+        compact: listingFacts(l),
         ratingText: communityRatingText(l.averageRating, l.ratingCount) ?? undefined,
-        // The closest match is the FIRST row, subtly featured (never repeated elsewhere), so every place counts once.
-        tag: i === 0 ? (searching || activeFilters > 0 ? 'Closest match' : 'Nearest') : undefined,
       })),
-    [results, searching, activeFilters],
+    [results],
   );
+  // The place shown in the card (the closest match, or the selected pin in Map view) is never repeated as a row.
+  const shownId = view === 'map' ? selected?.id : closest?.id;
+  const items = useMemo(() => allItems.filter((i) => i.id !== shownId), [allItems, shownId]);
 
   // Destination only: the maps app uses the device's own position as the origin, so the user's coordinates are never sent.
   const nav = useDirections();
@@ -221,20 +226,40 @@ export default function NearbyScreen() {
       )
     ) : null;
 
-  const list = results.length > 0 ? <LocationList items={items} emptyMessage="" onSelect={openLocation} onDirections={directionsTo} /> : null;
+  const list = items.length > 0 ? <LocationList items={items} emptyMessage="" onSelect={openLocation} onDirections={directionsTo} /> : null;
   const map = origin ? (
     <MapView
       center={origin}
       userLocation={origin}
       markers={markers}
-      onSelectMarker={openLocation}
+      onSelectMarker={view === 'map' ? setSelectedId : openLocation}
       onShowList={wide ? undefined : () => setView('list')}
       id="nearby-map"
-      height={wide ? layout.mapWideHeight : 360}
+      height={wide ? layout.mapWideHeight : 320}
     />
   ) : null;
   const sticky: ViewStyle | null =
     Platform.OS === 'web' ? ({ position: 'sticky', top: spacing.md } as unknown as ViewStyle) : null;
+
+  // One place, in full: the closest match (Home list view) and the selected pin (below the map) share this card and its navigation.
+  const provider = providerFor({ os: Platform.OS, userAgent: Platform.OS === 'web' && typeof navigator !== 'undefined' ? navigator.userAgent : null });
+  const placeCard = (l: (typeof results)[number], opts: { heading?: string; withMap?: boolean }) => (
+    <PlaceCard
+      location={l}
+      heading={opts.heading}
+      map={
+        opts.withMap && origin ? (
+          <MapView center={l.coordinates} userLocation={origin} markers={[{ id: l.id, coordinates: l.coordinates, label: l.name, variant: l.verification, selected: true }]} id="featured-map" height={120} compact label={`Preview map: ${l.name}`} />
+        ) : undefined
+      }
+      onOpen={openLocation}
+      onNavigate={directionsTo}
+      navigateLabel={`Navigate in ${providerName(provider)}`}
+      navigateHint={`Opens ${prefs.transport} directions to ${l.name} in ${providerName(provider)}. Straight-line distance only; the route comes from that app. Does not open the restroom details.`}
+    />
+  );
+  const featured = closest ? placeCard(closest, { heading: searching || activeFilters > 0 ? 'Closest match' : 'Nearest', withMap: true }) : null;
+  const selectedCard = selected ? placeCard(selected, {}) : null;
 
   const controls = origin ? (
     <>
@@ -254,46 +279,45 @@ export default function NearbyScreen() {
     </>
   ) : null;
 
-  // Search and filters come first, then the List/Map switch and the results (the closest match is the first row, featured). Phones: stacked
-  // at the top. Wide: the top of the left column, beside the map.
-  const searchBlock = (
+  // Top row: List | Map | Filters (equal controls). The filter dialog hangs off the Filters button; search floats at the bottom (Screen overlay).
+  const topRow = origin ? (
     <>
-      {origin ? (
-        <>
-          <SearchBar value={query} onChange={setQuery} activeFilters={activeFilters} onOpenFilters={() => setFiltersOpen(true)} buttonRef={filterButton} />
-          <FilterPanel filters={filters} onChange={setFilters} open={filtersOpen} onOpenChange={setFiltersOpen} />
-        </>
-      ) : null}
+      <ViewControls view={view} onView={setView} activeFilters={activeFilters} onOpenFilters={() => setFiltersOpen(true)} buttonRef={filterButton} />
+      <FilterPanel filters={filters} onChange={setFilters} open={filtersOpen} onOpenChange={setFiltersOpen} />
     </>
-  );
+  ) : null;
+  const floatingSearch = origin ? <SearchBar showFilters={false} value={query} onChange={setQuery} /> : null;
   // The one secondary action that used to be a shortcut pill: it stays reachable, quietly, after the results (Favorites and Account are in the tab bar).
   const addRestroom = <AddRestroomLink onPress={() => router.navigate('/contribute')} />;
+  const listBody = (
+    <>
+      {featured}
+      {list}
+    </>
+  );
 
   return (
-    <Screen dense title="Open Stall" subtitle={origin ? undefined : 'Find the nearest usable restroom fast.'}>
+    <Screen dense title="Open Stall" subtitle={origin ? undefined : 'Find the nearest usable restroom fast.'} overlay={floatingSearch}>
       <LocationNotice state={state} onRetry={() => void request()} />
-      {!wide ? searchBlock : null}
+      {topRow}
       {nav.notice}
       {origin ? (
         wide ? (
           <View style={styles.wideRow}>
             <View style={styles.wideList}>
-              {searchBlock}
               {controls}
               {empty}
-              {list}
+              {view === 'map' ? <>{selectedCard}{list}</> : listBody}
               {addRestroom}
             </View>
             <View style={[styles.wideMap, sticky]}>{map}</View>
           </View>
         ) : (
           <>
-            {/* The List/Map switch sits right under search and never moves. */}
-            <SegmentedControl label="Results view" options={VIEW_OPTIONS} value={view} onChange={setView} />
             {view === 'map' ? map : null}
             {controls}
             {empty}
-            {view === 'list' ? list : null}
+            {view === 'map' ? selectedCard : listBody}
             {addRestroom}
           </>
         )

@@ -16,7 +16,7 @@ const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine ===
  * List/Map toggle never leaves it blank. Tile loading is observed so a flat QA placeholder, a loading map, a tile or
  * library failure and being offline are each stated truthfully, with a retry and the list as a fallback.
  */
-export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, id, label }: MapViewProps) {
+export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, id, label, compact = false }: MapViewProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const select = useRef(onSelectMarker);
   useEffect(() => {
@@ -61,7 +61,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     const failed = new WeakSet<Element>();
     let recheck: ReturnType<typeof setTimeout> | undefined;
     try {
-      map = L.map(el).setView([center.latitude, center.longitude], DEFAULT_ZOOM);
+      map = L.map(el, { zoomControl: !compact }).setView([center.latitude, center.longitude], DEFAULT_ZOOM);
       const m = map;
       // Re-measured after every tile event and move, and again when the oldest still-pending tile crosses the time limit, so a
       // hung visible tile is judged by its own age and nothing else finishing can hide it. Always replaces the counts, so a view
@@ -187,7 +187,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
   const copy = statusCopy(status);
   return (
     <div id={id} data-map-status={status} data-map-layer={layer.id} style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
-      {mapLayers.length > 1 ? (
+      {mapLayers.length > 1 && !compact ? (
         <div role="group" aria-label="Map layer" style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap' }}>
           {mapLayers.map((l) => (
             <button
@@ -241,7 +241,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
 const selectedButtonStyle = { background: colors.primaryStrong, color: '#ffffff', border: `2px solid ${colors.primaryStrong}`, fontWeight: 700 } as const;
 
 const buttonStyle = {
-  minHeight: 44,
+  minHeight: 48,
   minWidth: 44,
   padding: '0 16px',
   borderRadius: radii.md,

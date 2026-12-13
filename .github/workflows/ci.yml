@@ -71,6 +71,8 @@ jobs:
         run: npm run test:e2e:corrections
       - name: Home nearest-card expansion (real browser, mock backend; collapsed/expanded, honest unknowns, keyboard, 320/390/wide, 200% text)
         run: npm run test:e2e:home-card
+      - name: Home List Map interaction (BR-12B; real browser, mock backend; equal top controls, floating search, featured card, pin to card)
+        run: npm run test:e2e:home-map
       - name: Beta configuration guard (synthetic values; rejects mock, local, privileged, development-tile and unattributed configurations)
         run: npm run test:beta-config
       - name: Beta readiness probe (read-only allowlist, synthetic fakes only; no hosted request)
