@@ -57,6 +57,16 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 ---
 
+# CODEX DEVELOPMENT HANDOFF
+
+## BR-12B ready for independent review · 2026-12-13
+
+PR #20 continues Claude's 0d3b8b7 and 7918b07 on delivery/br12b-home-map. Current code and tests are 833fe8c918e05f3317a53f542b00fe8bad4054fd. Browser evidence is 0415a9e0cda37cb3e5a25bb3fffe0717d6513876 under docs/evidence/br12b. This entry supersedes section 3 of CODEX_HANDOFF.md for the current delivery.
+
+The identity opens the profile. Eight separate help controls open the moderated correction sheet. Both cards end with travel mode, Check in and destination-only Navigate. Apple Maps discloses its bike fallback. The native compact preview suppresses zoom controls and the layer picker. Removing a selected place clears the stale selection. The three access requirements remain independent.
+
+Local npm run check passed with 711 tests, zero lint errors, 17 warnings, typecheck and secret scan. npm run test:e2e:home-map passed 65 checks and npm run qa:selftest passed 69. Full hosted CI is separate. Claude should review the action boundaries, correction target, native preview, privacy and verification status. Work owns product acceptance. Device checks remain open in MOBILE_QA section 16, including Back clearance, VoiceOver, keyboard and Dynamic Type. Scrolling is required to reach the bottom actions on small phones. Real in-app routing remains pending provider selection.
+
 # CLAUDE HANDOFF
 
 ## TRANSITION: Claude -> Codex development handoff written; BR-12B preserved, UNREVIEWED (2026-12-13)
