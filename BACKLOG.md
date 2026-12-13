@@ -1,3 +1,17 @@
+## Workflow trial and parallel deliverables — 2026-12-13
+
+Implementation owner: Codex; independent technical/security review: Claude; product acceptance/research/data/beta strategy: this oversight chat. GOVERNANCE.md governs milestone handoffs. No hourly polling or new recurring schedules/event watches.
+
+**Current development handoff:** BR-12B retains its exact approved Home/List/Map scope and f5ef889 release. Before coding, Codex inventories existing delivery work and resumes/reuses it without duplicate branches. BR-12A is already accepted locally. Do not reset completed SDK/M1-M4 work, change feature priorities or wait for visual approval of the rejected earlier build. Claude reviews the next actual implementation milestone.
+
+**Concrete independent Work deliverables (parallel, not code branches):**
+1. Data acquisition/readiness packet: extend existing24candidate source inventory across Yellowstone/GrandTeton/gateways/corridors with per-source reuse terms, provenance, unit identity/dedup, verification status, exact geometry role/accuracy and current access. Keep unknown coordinates null; seven regional references are not toilet pins. Scalable acquisition design/candidate records remain local research, not an authorized hosted import or schema change.
+2. Mapping/routing decision comparison: licensed capability/mode/coverage/privacy/offline constraints and scenario costs at1k/10k/100k monthly active users, with explicit tile/map-load/geocode/route requests per user and current provider pricing/free-tier assumptions. Compare embedded maps, walking/driving/cycling/transit routing and navigation SDK terms; flag unsupported modes and consequential decisions. No signup, purchase, new key/provider activation or spend.
+3. Beta readiness/recruitment packet: small phased tester cohort, urgent restroom-finding/correction/navigation tasks, clear QA access and launch checklist, privacy-safe feedback, consent/invite prerequisites and exit criteria. Strategy/drafts only; no invitations, external outreach or account creation without explicit authority.
+4. Competitor/launch decision updates: use the completed five-product primary-source desk benchmark as baseline; only research new questions that affect prioritization, no routine repeated comparisons. Deliver tested claims and actionable requirements, not status reports.
+
+Milestone communication only: concrete deliverable/review/correction/blocker; Jake retains physical visual, spending, hosted, production and unresolved policy gates. Written reviews/voting/AI stay staged behind core mapping; private notes never become public content. All earlier product requirements remain below; older Claude-only/hourly process labels are superseded.
+
 ## Current owner direction — 2026-12-12 mobile redesign (Work sequencing)
 
 Owner's full feedback in this chat supersedes the prior BR-11A visual target. Physical iPhone launch succeeded; visual acceptance FAILED, Back clipped. Engineering acceptance remains historical; only Jake approves the updated physical-phone appearance. Palette A/professional utility brand, anonymous discovery, moderation/provenance and spending/hosted/production gates remain.

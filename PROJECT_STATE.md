@@ -1,3 +1,9 @@
+# Current workflow — owner trial, 2026-12-13
+
+Codex is primary developer; Claude Code independently reviews technical/security risks; this oversight chat owns product strategy, data/research/provider/beta deliverables, milestone coordination and product acceptance. GOVERNANCE.md is authoritative. Hourly development coordination is discontinued; no replacement recurring schedule/subscriptions authorized. GitHub records do not trigger execution by themselves.
+
+Current product milestone: BR-12A accepted locally in f5ef8890dba3eb1872b4c89a8da89d7055cda8b6; BR-12B Home/List/Map interaction remains the next approved implementation package, now owned by Codex. Preserve any existing unmerged work; inspect delivery branches before continuing, do not duplicate or rebuild Claude's work. No fresh technical/product/device acceptance implied. Owner's full mobile requirements remain unchanged, and physical-iPhone visual acceptance is still pending. The earlier state text below is retained as history where superseded.
+
 # Project State
 Last updated: 2026-12-10 (local beta candidate COMPLETE and accepted locally by Work: M1-M4, SDK 58, OS-UX-DETAIL-01 (`48a3d1e`); real-beta preparation packages also accepted locally: OS-BETA-READINESS-01 audit (`070d1f7`), OS-BETA-FOUNDATION-01 (`4eb221b`), OS-BETA-AUTH-01 (`8111367`), OS-BETA-MAP-LAYERS-01 (`a638726`). OS-BETA-LEGAL-PREP-01 is in review with corrections applied. Local development/QA only, not a device, hosted or production claim.)
 Authority and single decision register: GOVERNANCE.md; latest CHATGPT REVIEW supplies the bounded current assignment. Older completed/historical entries below preserve provenance and do not reopen superseded owner gates.
