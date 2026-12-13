@@ -59,6 +59,10 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 # CLAUDE HANDOFF
 
+## TRANSITION: Claude -> Codex development handoff written; BR-12B preserved, UNREVIEWED (2026-12-13)
+
+Per Jake's direction, Claude stopped implementation and wrote `CODEX_HANDOFF.md` (canonical commit `f5ef889`; unintegrated: `delivery/br12b-home-map`, source `0d3b8b7`, tests and limits listed there). Claude moves to independent review/security audit when assigned. The hourly :30 development routine is stopped (disabled, not deleted). No merges, no history rewrite, no hosted change; all branches and PRs #1/#2 untouched. Start from CODEX_HANDOFF.md.
+
 ## BR-12A C1 CORRECTED (independent access-restriction definitions); status NEEDS_CHATGPT_REVIEW (2026-12-13)
 
 Acknowledged Work's CORRECTIONS_REQUESTED (\`17df9d0\`, reviewed \`9c81066\` / PR #19). Same branch \`delivery/br12a-profile-amenities\` (canonical merged normally; no force push). Corrected source: the commit that follows this entry's parent (named in the PR comment). Wording, tests and nothing else changed.
