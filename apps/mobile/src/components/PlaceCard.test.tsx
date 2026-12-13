@@ -39,8 +39,8 @@ describe('PlaceCard (BR-12B featured / selected card)', () => {
     const inLink = walk(link.props.children);
     expect(inLink.some((e) => e.type === 'SecondaryButton')).toBe(false);
     expect(all.some((e) => e.type === 'SecondaryButton' && e.props.label === 'Navigate in Google Maps')).toBe(true);
-    // the inventory is inside the link (tapping the card body opens the profile)
-    expect(inLink.some((e) => e.type === 'AmenityInventory')).toBe(true);
+    // Inventory correction targets must be independent of the profile link.
+    expect(inLink.some((e) => e.type === 'AmenityInventory')).toBe(false);
   });
   it('passes the whole eight-item inventory, with unknowns present as not reported', () => {
     const inv = walk(render()).find((e) => e.type === 'AmenityInventory')!.props.items as { value: string }[];

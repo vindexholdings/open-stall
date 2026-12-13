@@ -24,13 +24,13 @@ export function buildLeafletHtml(
   colors: { marker: string; selected: string; unverified: string; user: string },
   assets: LeafletAssets,
   /** Optional second layer and which layer (and switch counter `seq`) the page starts on; omitted means the street layer only, as before. */
-  extra?: { satellite?: MapLayer | null; layer?: MapLayerId; seq?: number; page?: number },
+  extra?: { compact?: boolean; satellite?: MapLayer | null; layer?: MapLayerId; seq?: number; page?: number },
 ): string {
   const street = { id: 'street', urlTemplate: tiles.urlTemplate, attribution: safeAttributionHtml(tiles.attribution), maxZoom: tiles.maxZoom };
   const layers = [street, ...(extra?.satellite ? [{ id: 'satellite', urlTemplate: extra.satellite.urlTemplate, attribution: safeAttributionHtml(extra.satellite.attribution), maxZoom: extra.satellite.maxZoom }] : [])];
   const start = layers.some((l) => l.id === extra?.layer) ? extra?.layer : 'street';
   const attr = (u: string, sri?: string) => (sri ? ` integrity="${sri}" crossorigin="anonymous"` : '');
-  const data = safeJson({ ...props, layers, layer: start, seq: extra?.seq ?? 0, page: extra?.page ?? 0, zoom, colors, stallMs: TILE_TIMEOUT_MS });
+  const data = safeJson({ ...props, compact: !!extra?.compact, layers, layer: start, seq: extra?.seq ?? 0, page: extra?.page ?? 0, zoom, colors, stallMs: TILE_TIMEOUT_MS });
   return `<!doctype html>
 <html><head>
 <meta charset="utf-8">
@@ -45,7 +45,7 @@ export function buildLeafletHtml(
   // Every report names the page it came from, so the app can drop anything from a page that has since been replaced (retry, new content).
   function post(msg) { msg.page = d.page; if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
   if (typeof L === 'undefined') { post({ type: 'library-error' }); return; }
-  var map = L.map('map').setView([d.center.latitude, d.center.longitude], d.zoom);
+  var map = L.map('map', { zoomControl: !d.compact }).setView([d.center.latitude, d.center.longitude], d.zoom);
   var seq = d.seq, gen = 0, activeId = null, layer = null, handlers = null;
   // Status describes the tiles of the CURRENT viewport and zoom, measured after every tile event and move (never lifetime totals),
   // so earlier or cached tiles cannot hide a failure now on screen and a failure ends with its view.

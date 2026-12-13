@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.min,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.xs,
     borderWidth: 1,
     borderColor: colors.primaryStrong,
     backgroundColor: colors.surface,
@@ -64,6 +64,6 @@ const styles = StyleSheet.create({
   first: { borderTopLeftRadius: radii.pill, borderBottomLeftRadius: radii.pill },
   last: { borderTopRightRadius: radii.pill, borderBottomRightRadius: radii.pill, marginLeft: -1 },
   selected: { backgroundColor: colors.primaryStrong },
-  label: { ...typography.label, color: colors.primaryStrong },
+  label: { flexShrink: 1, textAlign: 'center', ...typography.label, color: colors.primaryStrong },
   selectedLabel: { color: colors.onPrimaryStrong },
 });

@@ -1,4 +1,4 @@
-import { amenityInventory, communityRatingText, formatDistance, verificationBadge, type NearbyLocation } from '@open-stall/domain';
+import { amenityInventory, communityRatingText, formatDistance, verificationBadge, type InventoryItem, type NearbyLocation } from '@open-stall/domain';
 import { colors, radii, spacing, tiles, typography } from '@open-stall/ui';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -18,6 +18,9 @@ type Props = {
   onOpen: (id: string) => void;
   /** Destination-only navigation. A SIBLING of the profile link, so pressing it never opens the profile. */
   onNavigate: (id: string) => void;
+  checkIn?: ReactNode;
+  travel?: ReactNode;
+  onHelp?: (item: InventoryItem) => void;
   navigateLabel: string;
   navigateHint: string;
   /** Shown under the Navigate button (a destination-only handoff failure, for example). */
@@ -26,10 +29,10 @@ type Props = {
 
 /**
  * One restroom, in full: heading, optional small map, identity (name, distance, verification, rating), the COMPLETE uniform amenity inventory
- * (BR-12A: unknowns and restriction meanings included) and direct navigation. The identity and inventory are ONE link to the profile; the map
+ * (BR-12A: unknowns and restriction meanings included) and direct navigation. The identity links to the profile. The map, inventory
  * and the Navigate button are siblings of it, never inside it, so a tap lands on exactly one target.
  */
-export function PlaceCard({ location: l, heading, map, onOpen, onNavigate, navigateLabel, navigateHint, notice }: Props) {
+export function PlaceCard({ location: l, heading, map, onOpen, onNavigate, navigateLabel, navigateHint, notice, travel, checkIn, onHelp }: Props) {
   const focus = useFocusStyle();
   const badge = verificationBadge(l);
   const rating = communityRatingText(l.averageRating, l.ratingCount);
@@ -62,15 +65,23 @@ export function PlaceCard({ location: l, heading, map, onOpen, onNavigate, navig
           </View>
         </View>
         {address ? <Text style={styles.address}>{address}</Text> : null}
-        <AmenityInventory items={amenityInventory(l)} />
       </Pressable>
-      <SecondaryButton label={navigateLabel} onPress={() => onNavigate(l.id)} accessibilityHint={navigateHint} />
+      <AmenityInventory items={amenityInventory(l)} onHelp={onHelp} />
+      {travel}
+      <View style={styles.actions}>
+        {checkIn ? <View style={styles.cell}>{checkIn}</View> : null}
+        <View style={styles.cell}>
+          <SecondaryButton label={navigateLabel} onPress={() => onNavigate(l.id)} accessibilityHint={navigateHint} />
+        </View>
+      </View>
       {notice}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  cell: { flexGrow: 1, flexBasis: 150 },
   card: { gap: spacing.sm, padding: spacing.sm + 2, borderRadius: radii.md, backgroundColor: tiles.teal.bg, borderWidth: 1, borderColor: colors.accent },
   heading: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: colors.primaryStrong },
   map: { borderRadius: radii.md, overflow: 'hidden' },

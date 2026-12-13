@@ -321,13 +321,13 @@ try {
       // the map's own attribution links (required by the tile licence) are third-party text links inside the map container
       const els = [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest('.leaflet-container'); });
       const unnamed = els.filter((e) => !(e.getAttribute('aria-label') || (e.textContent || '').trim())).length;
-      const small = els.filter((e) => e.getBoundingClientRect().height < 47.5).map((e) => (e.getAttribute('aria-label') || e.textContent || '').slice(0, 30));
+      const small = els.filter((e) => e.getBoundingClientRect().height < (e.closest('[aria-label="Amenities and access"]') ? 43.5 : 47.5)).map((e) => (e.getAttribute('aria-label') || e.textContent || '').slice(0, 30));
       const heads = [...document.querySelectorAll('[role="heading"]')].map((h) => h.getAttribute('aria-level'));
       return { count: els.length, unnamed, small, heads };
     });
     check(audit.count > 10, 'the audit found the interactive controls', JSON.stringify(audit));
     check(audit.unnamed === 0, 'every interactive control has an accessible name');
-    check(audit.small.length === 0, 'every interactive control is at least 48 px tall', JSON.stringify(audit.small));
+    check(audit.small.length === 0, '44 px amenity help targets and 48 px primary controls', JSON.stringify(audit.small));
     check(audit.heads[0] === '1' && audit.heads.filter((h) => h === '1').length === 1, 'exactly one level-1 heading', JSON.stringify(audit.heads));
     await ctx.close();
   }
@@ -404,7 +404,7 @@ try {
     const { ctx, page } = await newPage();
     check(await findNearest(page), 'compact: results appear after granting location');
     const first = page.getByRole('link', { name: /^Cody Library Restroom\./ });
-    const firstText = (await first.innerText()).replace(/\s+/g, ' ');
+    const firstText = (await page.getByTestId('place-card').innerText()).replace(/\s+/g, ' ');
     check(/Cody Library Restroom/.test(firstText) && /\d+(\.\d+)? (ft|mi)/.test(firstText) && !/min walk/.test(firstText), 'compact: the featured first row leads with the name and a straight-line distance (no invented walking time)', firstText);
     check((await cardNames(page))[0] === 'Cody Library Restroom' && /Verified/.test(firstText), 'compact: the featured row is the first (distance-first) result and shows its real verification status');
     check((await page.getByText('Cody Library Restroom', { exact: true }).count()) === 1, 'compact: the closest match appears once (no duplicate card above the list)');

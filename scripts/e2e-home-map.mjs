@@ -81,7 +81,7 @@ const out = reuse && existsSync(join(reuse, 'index.html')) ? reuse : reuse ?? mk
 if (!existsSync(join(out, 'index.html'))) {
   execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
-    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png` },
+    env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles', EXPO_PUBLIC_MAP_TILE_PLACEHOLDER: '1', EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png` },
   });
 }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.ttf': 'font/ttf' };
@@ -233,6 +233,18 @@ try {
     const navBtn = card.getByRole('button', { name: /^Navigate in / });
     const nb = await navBtn.boundingBox(); const lb = await card.getByRole('link', { name: /^Cody Library Restroom\./ }).boundingBox();
     check(nb.height >= 47.5 && nb.y >= lb.y + lb.height - 1, 'Navigate is a separate 48 px target below the profile link (no overlap)');
+    const checkIn = card.getByRole('button', { name: 'Check in', exact: true });
+    const cb = await checkIn.boundingBox();
+    const last = await inv.last().boundingBox();
+    check(cb.height >= 44 && Math.min(cb.y, nb.y) >= last.y + last.height - 1, 'Check in and Navigate follow the full inventory');
+    await card.getByRole('button', { name: 'Correct key or code' }).click();
+    await page.getByRole('dialog').waitFor();
+    check(await page.getByText(/^Yes means a key or an access code is required/).count() === 1 && (await state(page)).path === '/', 'key explanation and moderated correction open without opening the profile');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await card.getByRole('radio', { name: 'Bike' }).click();
+    await navBtn.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: join(SHOTS, 'after-390-actions.png') });
     // Navigate opens a destination-only maps link and does NOT open the profile
     const before = requests.filter((r) => r.path.startsWith('/rest/')).length;
     const popupP = page.context().waitForEvent('page');
@@ -240,6 +252,7 @@ try {
     const popup = await popupP; await popup.waitForLoadState('domcontentloaded').catch(() => {});
     const dir = external.filter((u) => u.includes('google.com/maps/dir')).pop() ?? popup.url();
     check(/destination=-?\d+\.\d+,-?\d+\.\d+/.test(dir) && !/origin=/.test(dir) && !dir.includes('44.5263'), 'Navigate hands only the destination to the maps app (no origin, not the user position)', dir);
+    check(dir.includes('travelmode=bicycling'), 'Bike is passed to external directions');
     await popup.close().catch(() => {});
     check((await state(page)).path === '/' && requests.filter((r) => r.path.startsWith('/rest/')).length === before, 'pressing Navigate did not open the profile and made no service request');
     // tapping the card opens the profile

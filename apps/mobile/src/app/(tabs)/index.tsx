@@ -1,10 +1,12 @@
 import {
   applyFilters,
+  groupDetailFacts,
   communityRatingText,
   countActiveFilters,
   DEFAULT_FILTERS,
   listingFacts,
   formatDistance,
+  navigationNote,
   nearestVerifiedContext,
   nextWiderRadius,
   radiusLabel,
@@ -24,6 +26,9 @@ import { SearchBar } from '../../components/Dashboard';
 import { Icon } from '../../components/Icon';
 import { enterActivates, useFocusStyle } from '../../components/focus';
 import { FilterPanel } from '../../components/FilterPanel';
+import { CorrectionSheet, type CorrectionTarget } from '../../components/CorrectionSheet';
+import { CheckInAction } from '../../components/LocationActions';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { PlaceCard } from '../../components/PlaceCard';
 import { ViewControls } from '../../components/ViewControls';
 import { LocationList, type LocationListItem } from '../../components/LocationList';
@@ -109,11 +114,13 @@ export default function NearbyScreen() {
     saveDiscoverySession({ query: next });
     setQueryState(next);
   }, []);
+  const [chosenMode, setMode] = useState<TravelMode | null>(null);
+  const [sheet, setSheet] = useState<{ id: string; target: CorrectionTarget } | null>(null);
   const [filtersOpen, setFiltersOpenState] = useState(false);
   const filterButton = useRef<HostInstance>(null);
   // Leaving this screen (a link, the browser or system Back) closes the filter dialog and discards its draft, so it can never be left
   // open over another screen.
-  useFocusEffect(useCallback(() => () => setFiltersOpenState(false), []));
+  useFocusEffect(useCallback(() => () => { setFiltersOpenState(false); setSheet(null); }, []));
   const setFiltersOpen = useCallback((next: boolean) => {
     setFiltersOpenState(next);
     // Native screen readers do not restore focus after a modal closes; put it back on the Filters button. (The web dialog does this itself.)
@@ -158,6 +165,7 @@ export default function NearbyScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const closest = results[0] ?? null;
   const selected = results.find((l) => l.id === selectedId) ?? closest;
+  if (selectedId && selected?.id !== selectedId) setSelectedId(null);
   const markers = useMemo<MapMarker[]>(
     () => results.map((l) => ({ id: l.id, coordinates: l.coordinates, label: l.verification === 'unverified' ? `${l.name} (unverified)` : l.name,
         variant: l.verification, selected: view === 'map' && l.id === selected?.id,
@@ -179,15 +187,16 @@ export default function NearbyScreen() {
     [results],
   );
   // The place shown in the card (the closest match, or the selected pin in Map view) is never repeated as a row.
-  const shownId = view === 'map' ? selected?.id : closest?.id;
+  const shown = view === 'map' ? selected : closest;
+  const shownId = shown?.id;
   const items = useMemo(() => allItems.filter((i) => i.id !== shownId), [allItems, shownId]);
 
   // Destination only: the maps app uses the device's own position as the origin, so the user's coordinates are never sent.
+  const mode = chosenMode ?? prefs.transport;
   const nav = useDirections();
   const directionsTo = (id: string) => {
     const target = results.find((l) => l.id === id);
     if (!target) return;
-    const mode: TravelMode = prefs.transport;
     void nav.go(target.coordinates, mode);
   };
   const loading = nearby.state.status === 'loading';
@@ -243,9 +252,21 @@ export default function NearbyScreen() {
 
   // One place, in full: the closest match (Home list view) and the selected pin (below the map) share this card and its navigation.
   const provider = providerFor({ os: Platform.OS, userAgent: Platform.OS === 'web' && typeof navigator !== 'undefined' ? navigator.userAgent : null });
+  const modeNote = navigationNote(provider, mode);
   const placeCard = (l: (typeof results)[number], opts: { heading?: string; withMap?: boolean }) => (
     <PlaceCard
+      key={l.id}
       location={l}
+      onHelp={item => setSheet({ id: l.id, target: { kind: 'amenity', factKey: item.key, current: item.value === 'unknown' ? null : item.value === 'yes' } })}
+      travel={
+        <>
+          <SegmentedControl<TravelMode> label="Travel mode" value={mode} onChange={setMode}
+            options={[{ value: 'walk', label: 'Walk' }, { value: 'bike', label: 'Bike' }, { value: 'drive', label: 'Drive' }]} />
+          {modeNote ? <Text style={styles.summary}>{modeNote}</Text> : null}
+        </>
+      }
+      checkIn={<CheckInAction compact location={l} suggestions={groupDetailFacts(l).more.filter(f => f.value === 'unknown')}
+        onSuggest={f => setSheet({ id: l.id, target: { kind: 'amenity', factKey: f.key, current: null } })} />}
       heading={opts.heading}
       map={
         opts.withMap && origin ? (
@@ -255,7 +276,7 @@ export default function NearbyScreen() {
       onOpen={openLocation}
       onNavigate={directionsTo}
       navigateLabel={`Navigate in ${providerName(provider)}`}
-      navigateHint={`Opens ${prefs.transport} directions to ${l.name} in ${providerName(provider)}. Straight-line distance only; the route comes from that app. Does not open the restroom details.`}
+      navigateHint={modeNote ?? `Opens ${mode} directions to ${l.name} in ${providerName(provider)}. Straight-line distance only; the route comes from that app. Does not open the restroom details.`}
     />
   );
   const featured = closest ? placeCard(closest, { heading: searching || activeFilters > 0 ? 'Closest match' : 'Nearest', withMap: true }) : null;
@@ -301,6 +322,7 @@ export default function NearbyScreen() {
       <LocationNotice state={state} onRetry={() => void request()} />
       {topRow}
       {nav.notice}
+      {shown && sheet?.id === shown.id ? <CorrectionSheet key={shown.id} location={shown} target={sheet.target} onDismiss={() => setSheet(null)} /> : null}
       {origin ? (
         wide ? (
           <View style={styles.wideRow}>
