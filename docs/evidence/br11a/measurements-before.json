@@ -1,0 +1,620 @@
+{
+  "nearby-390": {
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "navTop": 781,
+    "title": {
+      "top": 12,
+      "bottom": 46,
+      "height": 34,
+      "left": 12,
+      "width": 366
+    },
+    "search": {
+      "top": 58,
+      "bottom": 102,
+      "height": 44,
+      "left": 57,
+      "width": 191
+    },
+    "filters": {
+      "top": 56,
+      "bottom": 104,
+      "height": 48,
+      "left": 273,
+      "width": 105
+    },
+    "switch": {
+      "top": 114,
+      "bottom": 162,
+      "height": 48,
+      "left": 12,
+      "width": 366
+    },
+    "firstRowTop": 204,
+    "rows": [
+      {
+        "name": "Cody Library Restroom",
+        "top": 204,
+        "boxHeight": 208,
+        "dirW": 120,
+        "dirH": 48,
+        "dirBottom": 366
+      },
+      {
+        "name": "Park Pavilion Restroom",
+        "top": 866,
+        "boxHeight": 158,
+        "dirW": 359,
+        "dirH": 48,
+        "dirBottom": 1010
+      },
+      {
+        "name": "Corner Gas Station",
+        "top": 1032,
+        "boxHeight": 208,
+        "dirW": 359,
+        "dirH": 48,
+        "dirBottom": 1226
+      },
+      {
+        "name": "Far Trailhead Restroom",
+        "top": 1248,
+        "boxHeight": 186,
+        "dirW": 359,
+        "dirH": 48,
+        "dirBottom": 1420
+      },
+      {
+        "name": "Visitor Center Restroom",
+        "top": 1442,
+        "boxHeight": 208,
+        "dirW": 359,
+        "dirH": 48,
+        "dirBottom": 1636
+      }
+    ],
+    "usableAboveNav": [
+      "Cody Library Restroom"
+    ],
+    "scrollHeight": 1649,
+    "bodyFontPx": 20
+  },
+  "detail-390": {
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "navTop": 781,
+    "name": {
+      "top": 80,
+      "bottom": 114,
+      "height": 34,
+      "left": 16,
+      "width": 358
+    },
+    "checkIn": {
+      "top": 210,
+      "bottom": 266,
+      "height": 56,
+      "left": 16,
+      "width": 358
+    },
+    "apple": null,
+    "google": {
+      "top": 1145,
+      "bottom": 1201,
+      "height": 56,
+      "left": 27,
+      "width": 336
+    },
+    "corrections": [
+      {
+        "top": 272,
+        "bottom": 316,
+        "height": 44,
+        "left": 139,
+        "width": 44
+      },
+      {
+        "top": 316,
+        "bottom": 360,
+        "height": 44,
+        "left": 186,
+        "width": 44
+      },
+      {
+        "top": 360,
+        "bottom": 404,
+        "height": 44,
+        "left": 127,
+        "width": 44
+      },
+      {
+        "top": 410,
+        "bottom": 454,
+        "height": 44,
+        "left": 336,
+        "width": 44
+      },
+      {
+        "top": 460,
+        "bottom": 504,
+        "height": 44,
+        "left": 191,
+        "width": 44
+      },
+      {
+        "top": 504,
+        "bottom": 548,
+        "height": 44,
+        "left": 140,
+        "width": 44
+      },
+      {
+        "top": 548,
+        "bottom": 592,
+        "height": 44,
+        "left": 204,
+        "width": 44
+      }
+    ],
+    "map": {
+      "top": 697,
+      "bottom": 867,
+      "height": 170,
+      "left": 27,
+      "width": 336
+    },
+    "scrollHeight": 1477,
+    "nameAboveFold": true,
+    "checkInAboveFold": true,
+    "directionsAboveFold": false,
+    "anyTargetBelow44": false,
+    "targets": [
+      {
+        "top": 80,
+        "bottom": 114,
+        "height": 34,
+        "left": 16,
+        "width": 358
+      },
+      {
+        "top": 210,
+        "bottom": 266,
+        "height": 56,
+        "left": 16,
+        "width": 358
+      },
+      null,
+      {
+        "top": 1145,
+        "bottom": 1201,
+        "height": 56,
+        "left": 27,
+        "width": 336
+      }
+    ]
+  },
+  "nearby-320": {
+    "viewport": {
+      "w": 320,
+      "h": 640
+    },
+    "navTop": 577,
+    "title": {
+      "top": 12,
+      "bottom": 46,
+      "height": 34,
+      "left": 12,
+      "width": 296
+    },
+    "search": {
+      "top": 58,
+      "bottom": 102,
+      "height": 44,
+      "left": 57,
+      "width": 234
+    },
+    "filters": {
+      "top": 112,
+      "bottom": 160,
+      "height": 48,
+      "left": 12,
+      "width": 105
+    },
+    "switch": {
+      "top": 170,
+      "bottom": 218,
+      "height": 48,
+      "left": 12,
+      "width": 296
+    },
+    "firstRowTop": 260,
+    "rows": [
+      {
+        "name": "Cody Library Restroom",
+        "top": 260,
+        "boxHeight": 284,
+        "dirW": 130,
+        "dirH": 48,
+        "dirBottom": 442
+      },
+      {
+        "name": "Park Pavilion Restroom",
+        "top": 1121,
+        "boxHeight": 178,
+        "dirW": 289,
+        "dirH": 48,
+        "dirBottom": 1285
+      },
+      {
+        "name": "Corner Gas Station",
+        "top": 1307,
+        "boxHeight": 208,
+        "dirW": 289,
+        "dirH": 48,
+        "dirBottom": 1501
+      },
+      {
+        "name": "Far Trailhead Restroom",
+        "top": 1523,
+        "boxHeight": 206,
+        "dirW": 289,
+        "dirH": 48,
+        "dirBottom": 1715
+      },
+      {
+        "name": "Visitor Center Restroom",
+        "top": 1737,
+        "boxHeight": 228,
+        "dirW": 289,
+        "dirH": 48,
+        "dirBottom": 1951
+      }
+    ],
+    "usableAboveNav": [
+      "Cody Library Restroom"
+    ],
+    "scrollHeight": 1964,
+    "bodyFontPx": 20
+  },
+  "detail-320": {
+    "viewport": {
+      "w": 320,
+      "h": 640
+    },
+    "navTop": 577,
+    "name": {
+      "top": 80,
+      "bottom": 148,
+      "height": 68,
+      "left": 16,
+      "width": 288
+    },
+    "checkIn": {
+      "top": 244,
+      "bottom": 300,
+      "height": 56,
+      "left": 16,
+      "width": 288
+    },
+    "apple": null,
+    "google": {
+      "top": 1199,
+      "bottom": 1255,
+      "height": 56,
+      "left": 27,
+      "width": 266
+    },
+    "corrections": [
+      {
+        "top": 306,
+        "bottom": 350,
+        "height": 44,
+        "left": 139,
+        "width": 44
+      },
+      {
+        "top": 350,
+        "bottom": 394,
+        "height": 44,
+        "left": 186,
+        "width": 44
+      },
+      {
+        "top": 394,
+        "bottom": 438,
+        "height": 44,
+        "left": 127,
+        "width": 44
+      },
+      {
+        "top": 444,
+        "bottom": 488,
+        "height": 44,
+        "left": 266,
+        "width": 44
+      },
+      {
+        "top": 494,
+        "bottom": 538,
+        "height": 44,
+        "left": 191,
+        "width": 44
+      },
+      {
+        "top": 538,
+        "bottom": 582,
+        "height": 44,
+        "left": 140,
+        "width": 44
+      },
+      {
+        "top": 582,
+        "bottom": 626,
+        "height": 44,
+        "left": 204,
+        "width": 44
+      }
+    ],
+    "map": {
+      "top": 731,
+      "bottom": 901,
+      "height": 170,
+      "left": 27,
+      "width": 266
+    },
+    "scrollHeight": 1531,
+    "nameAboveFold": true,
+    "checkInAboveFold": true,
+    "directionsAboveFold": false,
+    "anyTargetBelow44": false,
+    "targets": [
+      {
+        "top": 80,
+        "bottom": 148,
+        "height": 68,
+        "left": 16,
+        "width": 288
+      },
+      {
+        "top": 244,
+        "bottom": 300,
+        "height": 56,
+        "left": 16,
+        "width": 288
+      },
+      null,
+      {
+        "top": 1199,
+        "bottom": 1255,
+        "height": 56,
+        "left": 27,
+        "width": 266
+      }
+    ]
+  },
+  "nearby-390-text200": {
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "navTop": 683,
+    "title": {
+      "top": 12,
+      "bottom": 80,
+      "height": 68,
+      "left": 12,
+      "width": 366
+    },
+    "search": {
+      "top": 92,
+      "bottom": 136,
+      "height": 44,
+      "left": 57,
+      "width": 146
+    },
+    "filters": {
+      "top": 90,
+      "bottom": 138,
+      "height": 48,
+      "left": 228,
+      "width": 150
+    },
+    "switch": {
+      "top": 148,
+      "bottom": 196,
+      "height": 48,
+      "left": 12,
+      "width": 366
+    },
+    "firstRowTop": 286,
+    "rows": [
+      {
+        "name": "Cody Library Restroom",
+        "top": 286,
+        "boxHeight": 572,
+        "dirW": 165,
+        "dirH": 48,
+        "dirBottom": 708
+      },
+      {
+        "name": "Park Pavilion Restroom",
+        "top": 1861,
+        "boxHeight": 346,
+        "dirW": 359,
+        "dirH": 48,
+        "dirBottom": 2193
+      },
+      {
+        "name": "Corner Gas Station",
+        "top": 2215,
+        "boxHeight": 438,
+        "dirW": 359,
+        "dirH": 48,
+        "dirBottom": 2639
+      },
+      {
+        "name": "Far Trailhead Restroom",
+        "top": 2661,
+        "boxHeight": 392,
+        "dirW": 359,
+        "dirH": 48,
+        "dirBottom": 3039
+      },
+      {
+        "name": "Visitor Center Restroom",
+        "top": 3061,
+        "boxHeight": 392,
+        "dirW": 359,
+        "dirH": 48,
+        "dirBottom": 3439
+      }
+    ],
+    "usableAboveNav": [],
+    "scrollHeight": 3452,
+    "bodyFontPx": 40
+  },
+  "detail-390-text200": {
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "navTop": 683,
+    "name": {
+      "top": 80,
+      "bottom": 216,
+      "height": 136,
+      "left": 16,
+      "width": 358
+    },
+    "checkIn": {
+      "top": 366,
+      "bottom": 422,
+      "height": 56,
+      "left": 16,
+      "width": 358
+    },
+    "apple": null,
+    "google": {
+      "top": 1913,
+      "bottom": 2017,
+      "height": 104,
+      "left": 27,
+      "width": 336
+    },
+    "corrections": [
+      {
+        "top": 428,
+        "bottom": 472,
+        "height": 44,
+        "left": 246,
+        "width": 44
+      },
+      {
+        "top": 486,
+        "bottom": 530,
+        "height": 44,
+        "left": 336,
+        "width": 44
+      },
+      {
+        "top": 544,
+        "bottom": 588,
+        "height": 44,
+        "left": 222,
+        "width": 44
+      },
+      {
+        "top": 626,
+        "bottom": 670,
+        "height": 44,
+        "left": 336,
+        "width": 44
+      },
+      {
+        "top": 722,
+        "bottom": 766,
+        "height": 44,
+        "left": 336,
+        "width": 44
+      },
+      {
+        "top": 780,
+        "bottom": 824,
+        "height": 44,
+        "left": 248,
+        "width": 44
+      },
+      {
+        "top": 838,
+        "bottom": 882,
+        "height": 44,
+        "left": 336,
+        "width": 44
+      }
+    ],
+    "map": {
+      "top": 1021,
+      "bottom": 1191,
+      "height": 170,
+      "left": 27,
+      "width": 336
+    },
+    "scrollHeight": 2351,
+    "nameAboveFold": true,
+    "checkInAboveFold": true,
+    "directionsAboveFold": false,
+    "anyTargetBelow44": false,
+    "targets": [
+      {
+        "top": 80,
+        "bottom": 216,
+        "height": 136,
+        "left": 16,
+        "width": 358
+      },
+      {
+        "top": 366,
+        "bottom": 422,
+        "height": 56,
+        "left": 16,
+        "width": 358
+      },
+      null,
+      {
+        "top": 1913,
+        "bottom": 2017,
+        "height": 104,
+        "left": 27,
+        "width": 336
+      }
+    ]
+  },
+  "nearby-390-offline": {
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "navTop": 781,
+    "title": {
+      "top": 12,
+      "bottom": 46,
+      "height": 34,
+      "left": 12,
+      "width": 366
+    },
+    "search": null,
+    "filters": null,
+    "switch": null,
+    "firstRowTop": null,
+    "rows": [],
+    "usableAboveNav": [],
+    "scrollHeight": 0,
+    "bodyFontPx": 22,
+    "note": "state after the backend failed on reload (saved list with offline notice, or the load-failure notice)"
+  }
+}

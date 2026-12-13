@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check:secrets
+      - name: Prove the preinstalled PostgreSQL 16 (fail if absent or not 16)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "runner: $(. /etc/os-release; echo "$PRETTY_NAME") $(uname -m)"
+          echo "user: $(id -un) uid=$(id -u)"
+          PGBIN=/usr/lib/postgresql/16/bin
+          test -x "$PGBIN/postgres" || { echo "PostgreSQL 16 server binaries are absent"; exit 1; }
+          "$PGBIN/postgres" --version
+          "$PGBIN/postgres" --version | grep -Eq ' 16\.[0-9]+'
+      - name: Database migrations + RLS tests (throwaway local Postgres 16, constructed environment)
+        shell: bash
+        env:
+          WORK_TMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          # Explicit allowlist environment and a fresh temporary HOME; nothing else is inherited (no libpq, cloud or service variable,
+          # no credential, no remote database). The server is the preinstalled PostgreSQL 16 only.
+          DB_HOME="$WORK_TMP/db-home"
+          mkdir -p "$DB_HOME"
+          NODE_DIR="$(dirname "$(command -v node)")"
+          env -i PATH="$NODE_DIR:/usr/lib/postgresql/16/bin:/usr/local/bin:/usr/bin:/bin" \
+            HOME="$DB_HOME" LANG=C.UTF-8 LC_ALL=C.UTF-8 TZ=UTC \
+            OPEN_STALL_PGBIN=/usr/lib/postgresql/16/bin npm run test:db
+      - name: Web smoke test (headless Chrome)
+        run: npm run test:e2e
+      - name: Auth UI test (real browser, mock auth backend)
+        run: npm run test:e2e:auth
+      - name: Discovery UI test (real browser, mock backend; list/map, filters, states, a11y audit)
+        run: npm run test:e2e:discovery
+      - name: Restroom detail + reporting UI test (real browser, mock backend; facts, ratings, reports, failures, double taps)
+        run: npm run test:e2e:detail
+      - name: Account + contribution UI test (real browser, mock backend; sign-in, favorites, settings, submissions, deletion, double taps)
+        run: npm run test:e2e:accounts
+      - name: Integrated journey + accessibility audit + zoom/sticky-nav/keyboard/map checks (real browser, mock backend)
+        run: npm run test:e2e:integrated
+      - name: Navigation at 2x text (real browser, mock backend; 320/390/1024 px, every tab root and pushed screen)
+        run: npm run test:e2e:nav
+      - name: Maps and navigation (real browser, mock backend; map sizing, tile states, detail preview, directions dispatch)
+        run: npm run test:e2e:maps
+      - name: One-tap corrections (real browser, mock backend; amenity Yes/No/Not sure, hours, pin; no hosted service)
+        run: npm run test:e2e:corrections
+      - name: Home nearest-card expansion (real browser, mock backend; collapsed/expanded, honest unknowns, keyboard, 320/390/wide, 200% text)
+        run: npm run test:e2e:home-card
+      - name: Beta configuration guard (synthetic values; rejects mock, local, privileged, development-tile and unattributed configurations)
+        run: npm run test:beta-config
+      - name: Beta readiness probe (read-only allowlist, synthetic fakes only; no hosted request)
+        run: npm run test:beta-readiness
+      - name: App feedback gated off by default (real browser; Settings and direct routes show no feedback and make no feedback request)
+        run: npm run test:e2e:beta-gate
+      - name: Legal pages (real browser, read-only drafts)
+        run: npm run test:e2e:legal
+      - name: App feedback enabled path (real browser, mock backend; flag on)
+        run: npm run test:e2e:feedback
+      - name: Compact detail harness environment isolation (constructed synthetic parent)
+        run: npm run test:ux-detail-env
+      - name: Compact restroom detail (real browser, mock backend; first screen, inline ? corrections, disclosures, one Check In and its outcomes)
+        run: npm run test:e2e:ux-detail
+      - name: BR-11A compact-UI acceptance gate fails closed (missing or invalid acceptance module cannot pass; temp files only)
+        run: npm run test:compact-ui-gate
+      - name: BR-11A compact Nearby and Detail acceptance (real browser, loopback mock backend; allowlist env, disposable HOME)
+        run: npm run test:e2e:compact-ui
+      - name: Mobile QA mock backend self-test (no Metro; the Metro/bundle half is manual)
+        run: npm run qa:selftest
+      - name: Admin sign-in/MFA/queue UI test (real browser, mock backend)
+        run: npm run test:e2e:admin
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+      - name: Admin build
+        run: npm run build -w @open-stall/admin
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+      - name: Web export (build smoke)
+        working-directory: apps/mobile
+        run: npx expo export --platform web --output-dir dist

@@ -1,0 +1,74 @@
+{
+  "320": {
+    "scrollHeight": 1449,
+    "screens": 2.6,
+    "interactiveOnFirstScreen": 12,
+    "facts": {
+      "hours": true,
+      "wheelchair": true,
+      "babyChanging": false,
+      "noKey": true,
+      "fee": true,
+      "distance": false,
+      "verification": true
+    },
+    "actions": {
+      "checkIn": true,
+      "navigate": false
+    }
+  },
+  "390": {
+    "scrollHeight": 1363,
+    "screens": 1.6,
+    "interactiveOnFirstScreen": 16,
+    "facts": {
+      "hours": true,
+      "wheelchair": true,
+      "babyChanging": true,
+      "noKey": true,
+      "fee": true,
+      "distance": false,
+      "verification": true
+    },
+    "actions": {
+      "checkIn": true,
+      "navigate": false
+    }
+  },
+  "390-text200": {
+    "scrollHeight": 2263,
+    "screens": 2.7,
+    "interactiveOnFirstScreen": 12,
+    "facts": {
+      "hours": true,
+      "wheelchair": true,
+      "babyChanging": false,
+      "noKey": true,
+      "fee": true,
+      "distance": false,
+      "verification": true
+    },
+    "actions": {
+      "checkIn": true,
+      "navigate": false
+    }
+  },
+  "320-text200": {
+    "scrollHeight": 2816,
+    "screens": 5,
+    "interactiveOnFirstScreen": 6,
+    "facts": {
+      "hours": false,
+      "wheelchair": false,
+      "babyChanging": false,
+      "noKey": false,
+      "fee": false,
+      "distance": false,
+      "verification": true
+    },
+    "actions": {
+      "checkIn": true,
+      "navigate": false
+    }
+  }
+}
