@@ -125,9 +125,11 @@ describe('access-restriction definitions stay independent (BR-12A C1)', () => {
     expect(def('fee').definition).toMatch(/No means there is no separate charge\./);
     expect(def('fee').definition).toMatch(/a purchase or a key may still be required/);
     expect(def('purchase').definition).toMatch(/a key or a separate fee may still apply/);
-    for (const combo of [{ key_required: false, purchase_required: true }, { key_required: false, fee_required: true }, { fee_required: false, purchase_required: true }]) {
+    const combos: Record<string, boolean>[] = [{ key_required: false, purchase_required: true }, { key_required: false, fee_required: true }, { fee_required: false, purchase_required: true }];
+    for (const combo of combos) {
       for (const [factKey, field] of [['key', 'key_required'], ['purchase', 'purchase_required'], ['fee', 'fee_required']] as const) {
-        if (field in combo) expect(buildAmenityCorrection(factKey, (combo as Record<string, boolean>)[field] ? 'yes' : 'no', true)).toMatchObject({ ok: true, proposed: { [field]: (combo as Record<string, boolean>)[field] } });
+        const value = combo[field];
+        if (value !== undefined) expect(buildAmenityCorrection(factKey, value ? 'yes' : 'no', true)).toMatchObject({ ok: true, proposed: { [field]: value } });
       }
     }
   });
