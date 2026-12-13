@@ -104,3 +104,31 @@ describe('pin correction', () => {
     expect(r).toMatchObject({ ok: true, far: true });
   });
 });
+
+describe('access-restriction definitions stay independent (BR-12A C1)', () => {
+  const def = (k: string) => AMENITY_FIELDS.find((a) => a.factKey === k)!;
+  it('key, purchase and fee are three separate questions, each saying it is only about itself', () => {
+    expect(def('key').definition).toMatch(/only about a key or code/);
+    expect(def('purchase').definition).toMatch(/only about buying something/);
+    expect(def('fee').definition).toMatch(/only about that charge/);
+    expect(def('fee').question).toMatch(/separate fee/i);
+  });
+  it('no definition or question infers public, open, free or unrestricted access, and the key definition does not mention staff help', () => {
+    for (const a of AMENITY_FIELDS.filter((x) => ['key', 'purchase', 'fee'].includes(x.factKey))) {
+      expect(`${a.question} ${a.definition}`).not.toMatch(/open to the public|free to use|is free|for free|unrestricted|anyone can/i);
+    }
+    expect(def('key').definition).not.toMatch(/staff/i);
+  });
+  it('each negative answer names only its own field, so conflicting valid combinations are not contradicted', () => {
+    // no key + purchase required, no key + fee required, no separate fee + purchase required are all valid combinations of the three booleans
+    expect(def('key').definition).toMatch(/No means no key or code is required\./);
+    expect(def('fee').definition).toMatch(/No means there is no separate charge\./);
+    expect(def('fee').definition).toMatch(/a purchase or a key may still be required/);
+    expect(def('purchase').definition).toMatch(/a key or a separate fee may still apply/);
+    for (const combo of [{ key_required: false, purchase_required: true }, { key_required: false, fee_required: true }, { fee_required: false, purchase_required: true }]) {
+      for (const [factKey, field] of [['key', 'key_required'], ['purchase', 'purchase_required'], ['fee', 'fee_required']] as const) {
+        if (field in combo) expect(buildAmenityCorrection(factKey, (combo as Record<string, boolean>)[field] ? 'yes' : 'no', true)).toMatchObject({ ok: true, proposed: { [field]: (combo as Record<string, boolean>)[field] } });
+      }
+    }
+  });
+});

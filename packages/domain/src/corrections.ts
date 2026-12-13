@@ -28,9 +28,9 @@ export type AmenityField = {
 
 /** Every boolean the server already accepts in an edit, each with its own wording. Fee, purchase and key stay separate facts. */
 export const AMENITY_FIELDS: readonly AmenityField[] = [
-  { factKey: 'key', field: 'key_required', question: 'Is a key or access code required to enter the restroom?', name: 'key or code', definition: 'Yes means you need a key, a code or staff help to get in. No means the door is open to the public.' },
-  { factKey: 'purchase', field: 'purchase_required', question: 'Do you have to buy something to use the restroom?', name: 'purchase', definition: 'Yes means a purchase is required. No means you can use it without buying anything.' },
-  { factKey: 'fee', field: 'fee_required', question: 'Is a fee required to use the restroom?', name: 'fee', definition: 'Yes means you must pay to use it. No means it is free to use.' },
+  { factKey: 'key', field: 'key_required', question: 'Is a key or access code required to enter the restroom?', name: 'key or code', definition: 'Yes means a key or an access code is required to open the door. No means no key or code is required. This question is only about a key or code; it says nothing about purchases, fees, hours or who may use the restroom.' },
+  { factKey: 'purchase', field: 'purchase_required', question: 'Do you have to buy something to use the restroom?', name: 'purchase', definition: 'Yes means a purchase is required to use it. No means no purchase is required. This question is only about buying something; a key or a separate fee may still apply.' },
+  { factKey: 'fee', field: 'fee_required', question: 'Is a separate fee charged to use the restroom?', name: 'fee', definition: 'Yes means there is a separate charge to use the restroom itself, apart from buying something. No means there is no separate charge. This question is only about that charge; a purchase or a key may still be required.' },
   { factKey: 'wheelchair', field: 'wheelchair_accessible', question: 'Is it wheelchair accessible?', name: 'wheelchair access', definition: 'Yes means a person using a wheelchair can reach and use it.' },
   { factKey: 'genderNeutral', field: 'gender_neutral', question: 'Is it gender-neutral?', name: 'gender-neutral', definition: 'Yes means anyone can use it, regardless of gender.' },
   { factKey: 'babyChanging', field: 'baby_changing', question: 'Is there a baby changing table?', name: 'baby changing', definition: 'Yes means there is a changing table or surface for babies.' },

@@ -177,7 +177,7 @@ export async function runAcceptance(ctx) {
       check(helps.length === 8 && helps.every((x) => x.w >= 44 && x.h >= 44), 'Inventory: eight help controls, each at least 44x44', JSON.stringify(helps));
       await list.getByRole('button', { name: /^(Correct|Add) key or code$/ }).click();
       await page.getByRole('dialog').waitFor({ state: 'visible' });
-      check((await page.getByText('Is a key or access code required to enter the restroom?').count()) >= 1 && (await page.getByText(/^Yes means you need a key/).count()) === 1, 'Inventory: the help control opens the precise question and what Yes means, then the existing correction flow');
+      check((await page.getByText('Is a key or access code required to enter the restroom?').count()) >= 1 && (await page.getByText(/^Yes means a key or an access code is required/).count()) === 1, 'Inventory: the help control opens the precise question and what Yes means, then the existing correction flow');
       await page.keyboard.press('Escape');
     }
     await c.close();

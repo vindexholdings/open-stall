@@ -243,10 +243,10 @@ try {
     check(JSON.stringify(lastEdit().p_proposed) === '{"wheelchair_accessible":false}', 'correcting a known fact sends only that field');
     await button(page, 'Done').click();
     // fee, purchase and key are their own questions
-    for (const [name, q, choice, want] of [['fee', 'Is a fee required to use the restroom?', 'Yes', '{"fee_required":true}'], ['purchase', 'Do you have to buy something to use the restroom?', 'No', '{"purchase_required":false}'], ['key', 'Is a key or access code required to enter the restroom?', 'Yes', '{"key_required":true}']]) {
+    for (const [name, q, choice, want] of [['fee', 'Is a separate fee charged to use the restroom?', 'Yes', '{"fee_required":true}'], ['purchase', 'Do you have to buy something to use the restroom?', 'No', '{"purchase_required":false}'], ['key', 'Is a key or access code required to enter the restroom?', 'Yes', '{"key_required":true}']]) {
       const b = page.getByRole('button', { name: new RegExp(`^(Add|Correct) ${name === 'key' ? 'key or code' : name}$`) });
       await b.click(); await dialog(page).waitFor({ state: 'visible' });
-      check(await text(page, q) && await text(page, 'Yes means'), `${name}: its own precise question (${q}) with what Yes means`);
+      check(await text(page, q) && await text(page, 'Yes means') && await text(page, 'This question is only about') && !/open to the public|free to use|is free|unrestricted/i.test(await dialog(page).innerText()), `${name}: its own precise question (${q}), what Yes means, and no inference about public, open or free access`);
       await page.getByRole('radio', { name: choice, exact: true }).click(); await acceptAttestation(page); await sendBtn(page).click(); await text(page, 'Sent for review');
       check(JSON.stringify(lastEdit().p_proposed) === want, `${name}: sends ${want}`, JSON.stringify(lastEdit()));
       await button(page, 'Done').click();
