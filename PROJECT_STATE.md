@@ -1,4 +1,14 @@
 # Project State
+
+## Approved interface implementation · PR #20
+
+Source commit `b9993ac`. Review on `delivery/br12b-home-map` against `claude-local`. [Rendered browser captures](docs/evidence/approved-ui/) use local QA data and placeholder tiles. Physical iPhone safe-area, VoiceOver and real map/navigation handoff still require device review.
+
+- Nearby ranks by straight-line distance after filtering. Remember filters on this device is opt-in, applies across accounts on that device and excludes queries and coordinates. Uncheck it and apply to forget. No fee requires an explicit free report.
+- Map numbers correspond to the accessible selection list. Open the selected card for the full inventory, corrections and Ratings & reviews.
+- The public rating is the existing average and count. The signed-in editor uses the existing personal rating and observation RPCs. Written reviews, votes, summaries and star distributions need a reviewed data contract and moderation safeguards. See PUBLIC_REVIEWS_FEASIBILITY.md. No hosted schema changes or routing provider added.
+- Run the [device checklist](MOBILE_QA.md) before accepting the native layout. Keep the branch unmerged pending owner review.
+
 Last updated: 2026-12-10 (local beta candidate COMPLETE and accepted locally by Work: M1-M4, SDK 58, OS-UX-DETAIL-01 (`48a3d1e`); real-beta preparation packages also accepted locally: OS-BETA-READINESS-01 audit (`070d1f7`), OS-BETA-FOUNDATION-01 (`4eb221b`), OS-BETA-AUTH-01 (`8111367`), OS-BETA-MAP-LAYERS-01 (`a638726`). OS-BETA-LEGAL-PREP-01 is in review with corrections applied. Local development/QA only, not a device, hosted or production claim.)
 Authority and single decision register: GOVERNANCE.md; latest CHATGPT REVIEW supplies the bounded current assignment. Older completed/historical entries below preserve provenance and do not reopen superseded owner gates.
 Handoff (2026-12-13): development transitions from Claude to Codex (trial). Entry point: CODEX_HANDOFF.md. Canonical `claude-local` = f5ef889; BR-12B (Home/List/Map) is on delivery/br12b-home-map awaiting review, not merged. Claude's hourly routine is stopped.

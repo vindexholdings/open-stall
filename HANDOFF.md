@@ -1,3 +1,12 @@
+## Approved interface implementation · PR #20
+
+Review on `delivery/br12b-home-map` against `claude-local`. [Rendered browser captures](docs/evidence/approved-ui/) use local QA data and placeholder tiles. Physical iPhone safe-area, VoiceOver and real map/navigation handoff still require device review.
+
+- Nearby ranks by straight-line distance after filtering. Remember filters on this device is opt-in, applies across accounts on that device and excludes queries and coordinates. Uncheck it and apply to forget. No fee requires an explicit free report.
+- Map numbers correspond to the accessible selection list. Open the selected card for the full inventory, corrections and Ratings & reviews.
+- The public rating is the existing average and count. The signed-in editor uses the existing personal rating and observation RPCs. Written reviews, votes, summaries and star distributions need a reviewed data contract and moderation safeguards. See PUBLIC_REVIEWS_FEASIBILITY.md. No hosted schema changes or routing provider added.
+- Run the [device checklist](MOBILE_QA.md) before accepting the native layout. Keep the branch unmerged pending owner review.
+
 ## OWNER DEVICE FEEDBACK — 2026-12-12 — supersedes BR-11A visual acceptance target
 
 Physical iPhone launched and detail screenshot supplied; visual approval NOT PASSED. Back control clipped at top; fix native safe area. Other device checklist items not established. Release next bounded UI iteration; do not wait for visual approval of rejected design. Work review independently; Claude implement. Preserve approved palette and professional brand.

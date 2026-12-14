@@ -1,5 +1,30 @@
 # Mobile QA kit and device checklist (free, local, mock-only)
 
+## Approved interface · iPhone check
+
+Use a fresh directory. In Terminal 1 run the following and wait for the mock to listen on port 54800.
+
+```sh
+git clone --branch delivery/br12b-home-map https://github.com/vindexholdings/open-stall.git ~/open-stall-approved-ui &&
+cd ~/open-stall-approved-ui &&
+npm ci &&
+npm run qa:mock
+```
+
+In Terminal 2 run the following.
+
+```sh
+cd ~/open-stall-approved-ui && npm run qa:app -- --target lan
+```
+
+Use the same Wi-Fi, scan the QR code with Camera and open Expo Go. Allow local network access. Use only the displayed QA credentials. Synthetic test places and flat map tiles are expected.
+
+1. Check equal top controls, floating search, nearest match, compact alternatives and both primary actions. Apply Wheelchair accessible with Remember enabled, type a search, reload and confirm only the filter persists. Disable Remember, apply and reload.
+2. Compare numbered pins with the accessible list. Change selection and open the compact card. Check Back clears the notch at default and larger text sizes. Inspect yes, no and unknown explanations and correction controls.
+3. Open Ratings & reviews. Check public count and sign-in gate. Sign in, save a rating, reopen, edit and remove it. Verify a different account cannot see your personal observations.
+4. Check the external map destination without starting a journey to a synthetic location. Record native screenshots and any VoiceOver issues.
+
+
 Status: kit built, self-tested here and independently verified on a Mac (section 2b; accepted by Work at `d9f8e8a`); **Claude and Work have run no native runtime, physical device or screen reader; the only device evidence is the owner's iPhone/VoiceOver observation in section 2c (older build).** Everything in "Results" below is NOT RUN until a person fills it in. Nothing here touches the live Supabase project, a real tile server, a paid service or any account.
 
 > **Current build checklist and launch steps: section 15 (consolidated after BR-11A, 2026-12-11).** Sections 11-14 describe earlier builds; their home-card, Get-there and quick-action wording is superseded by the compact Nearby/Detail UI. Nothing in this file is a device result unless a person records one in the section 8 template.
