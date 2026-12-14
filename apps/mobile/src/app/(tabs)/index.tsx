@@ -14,13 +14,14 @@ import {
   searchLocations,
   type TravelMode,
   verificationBadge,
-  type LocationFilters,
+
 } from '@open-stall/domain';
 import { colors, layout, layoutFor, radii, spacing, touchTarget, typography } from '@open-stall/ui';
 import { getDiscoverySession, saveDiscoverySession, type ResultsView } from '../../state/discoverySession';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AccessibilityInfo, findNodeHandle, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance, type ViewStyle } from 'react-native';
+import { useSavedFilters } from '../../state/useSavedFilters';
 import { usePreferences } from '../../account/preferences';
 import { SearchBar } from '../../components/Dashboard';
 import { Icon } from '../../components/Icon';
@@ -132,12 +133,8 @@ export default function NearbyScreen() {
     }
   }, []);
   const { prefs } = usePreferences();
-  const [filters, setFiltersState] = useState<LocationFilters>(() => getDiscoverySession().filters);
-  const setFilters = useCallback((next: LocationFilters) => {
-    saveDiscoverySession({ filters: next });
-    setFiltersState(next);
-  }, []);
-  const nearby = useNearbyLocations(locationSource, origin, {
+  const { filters, setFilters, remember, ready, storageError } = useSavedFilters();
+  const nearby = useNearbyLocations(locationSource, ready ? origin : null, {
     radiusMeters: filters.radiusMeters,
     verifiedOnly: filters.verifiedOnly,
   });
@@ -221,7 +218,7 @@ export default function NearbyScreen() {
   ) : null;
 
   const empty =
-    origin && locationSource && !loading && !failed && results.length === 0 ? (
+    origin && ready && locationSource && !loading && !failed && results.length === 0 ? (
       filtered.length > 0 && searching ? (
         <StatusBanner tone="info" title={`No restrooms match “${query.trim()}”`} message="Check the spelling, or search for part of the name or street.">
           <SecondaryButton label="Clear search" onPress={() => setQuery('')} />
@@ -267,6 +264,7 @@ export default function NearbyScreen() {
       }
       checkIn={<CheckInAction compact location={l} suggestions={groupDetailFacts(l).more.filter(f => f.value === 'unknown')}
         onSuggest={f => setSheet({ id: l.id, target: { kind: 'amenity', factKey: f.key, current: null } })} />}
+      compact={!opts.withMap}
       heading={opts.heading}
       map={
         opts.withMap && origin ? (
@@ -280,7 +278,22 @@ export default function NearbyScreen() {
     />
   );
   const featured = closest ? placeCard(closest, { heading: searching || activeFilters > 0 ? 'Closest match' : 'Nearest', withMap: true }) : null;
-  const selectedCard = selected ? placeCard(selected, {}) : null;
+  const selectedCard = selected ? (
+    <View style={styles.selection}>
+      <Text accessibilityLiveRegion="polite" style={styles.other}>Selected restroom · {results.indexOf(selected) + 1}</Text>
+      {placeCard(selected, {})}
+      {!wide ? <View style={styles.pinList}>
+        {results.map((place, i) => (
+          <Pressable key={place.id} accessibilityRole="button" accessibilityLabel={`Select pin ${i + 1}, ${place.name}`}
+            accessibilityState={{ selected: place.id === selected.id }} onPress={() => setSelectedId(place.id)}
+            style={[styles.pinRow, place.id === selected.id && styles.chosen]}>
+            <Text style={styles.pinName}>{i + 1}　{place.name}</Text>
+            <Text style={styles.summary}>{formatDistance(place.distanceMeters)}</Text>
+          </Pressable>
+        ))}
+      </View> : null}
+    </View>
+  ) : null;
 
   const controls = origin ? (
     <>
@@ -304,7 +317,7 @@ export default function NearbyScreen() {
   const topRow = origin ? (
     <>
       <ViewControls view={view} onView={setView} activeFilters={activeFilters} onOpenFilters={() => setFiltersOpen(true)} buttonRef={filterButton} />
-      <FilterPanel filters={filters} onChange={setFilters} open={filtersOpen} onOpenChange={setFiltersOpen} />
+      <FilterPanel remember={remember} filters={filters} onChange={setFilters} open={filtersOpen} onOpenChange={setFiltersOpen} />
     </>
   ) : null;
   const floatingSearch = origin ? <SearchBar showFilters={false} value={query} onChange={setQuery} /> : null;
@@ -313,6 +326,7 @@ export default function NearbyScreen() {
   const listBody = (
     <>
       {featured}
+      {list ? <Text accessibilityRole="header" aria-level={2} style={styles.other}>Also nearby</Text> : null}
       {list}
     </>
   );
@@ -320,10 +334,11 @@ export default function NearbyScreen() {
   return (
     <Screen dense title="Open Stall" subtitle={origin ? undefined : 'Find the nearest usable restroom fast.'} overlay={floatingSearch}>
       <LocationNotice state={state} onRetry={() => void request()} />
-      {topRow}
+      {ready ? topRow : null}
+      {storageError ? <StatusBanner tone="warning" title="Device storage unavailable" message="Filters work for this session. Check saved choices next time." /> : null}
       {nav.notice}
       {shown && sheet?.id === shown.id ? <CorrectionSheet key={shown.id} location={shown} target={sheet.target} onDismiss={() => setSheet(null)} /> : null}
-      {origin ? (
+      {origin && ready ? (
         wide ? (
           <View style={styles.wideRow}>
             <View style={styles.wideList}>
@@ -351,6 +366,12 @@ export default function NearbyScreen() {
 }
 
 const styles = StyleSheet.create({
+  selection: { gap: spacing.sm },
+  pinList: { backgroundColor: colors.surface, borderRadius: radii.md, overflow: 'hidden' },
+  pinRow: { minHeight: 48, padding: spacing.sm, alignItems: 'center', flexDirection: 'row', gap: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  pinName: { ...typography.label, flex: 1, color: colors.primaryStrong },
+  chosen: { backgroundColor: '#E5F3F2' },
+  other: { color: colors.primaryStrong, fontWeight: '700', fontSize: 19 },
   summary: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: colors.text },
   disclosure: { fontSize: 12.5, lineHeight: 17, fontWeight: '400', color: colors.textMuted },
   addLink: { minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs + 2, paddingHorizontal: spacing.xs },

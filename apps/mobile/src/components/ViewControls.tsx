@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   filtersCell: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   filters: {
     flexGrow: 1, minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs + 2,
-    paddingHorizontal: spacing.sm, borderRadius: radii.pill, backgroundColor: tiles.teal.bg, borderWidth: 1, borderColor: tiles.teal.fg,
+    paddingHorizontal: spacing.sm, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: tiles.teal.fg,
   },
   filtersOn: { backgroundColor: colors.primaryStrong, borderColor: colors.primaryStrong },
   filterText: { ...typography.label, color: tiles.teal.fg, flexShrink: 1 },

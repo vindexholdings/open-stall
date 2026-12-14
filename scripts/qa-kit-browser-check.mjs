@@ -4,7 +4,7 @@
 // state (Baby changing; no fixture has it), and the expired-session control (/__qa/expire). Browser evidence only; native
 // runtime is not exercised. Contacts nothing but the local mock.   npm run qa:browsercheck
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
@@ -76,6 +76,54 @@ try {
   check(await seen(page, 'QA Library Restroom', 12000) && await gone(page, 'Looking for restrooms', 5000), 'loading: results replace the loading banner when the read completes');
   await ctx.close();
 
+  // Real browser, device-only storage and server fixture. Never use a live project for evidence.
+  await post('/__qa/reset');
+  ({ ctx, page } = await open());
+  const dir = join(root, 'docs/evidence/approved-ui');
+  const capture = async name => {
+    if (process.env.QA_CAPTURE_UI !== '1') return;
+    mkdirSync(dir, { recursive: true });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: join(dir, name + '.png') });
+  };
+  const action = name => page.getByRole('button', { name, exact: true });
+  const nearest = () => page.getByTestId('place-card').getByRole('link', {name: /^QA /});
+  await locate(page);
+  await nearest().waitFor();
+  await capture('home');
+  await action('Show filters').click();
+  await page.getByRole('checkbox', { name: 'Remember filters on this device' }).click();
+  await page.getByRole('checkbox', { name: 'Wheelchair accessible' }).click();
+  await action('Apply filters').click();
+  await page.getByLabel('Search these restrooms').fill('trail');
+  await page.reload();
+  await locate(page);
+  await nearest().waitFor();
+  check(await action('Show filters, 1 active').count() === 1 && await page.getByLabel('Search these restrooms').inputValue() === '', 'applied filter survives reload without search text');
+  await action('Show filters, 1 active').click();
+  await page.getByRole('checkbox', { name: 'Remember filters on this device' }).click();
+  await action('Clear').click();
+  await action('Apply filters').click();
+  await page.reload();
+  await locate(page);
+  await nearest().waitFor();
+  check(await action('Show filters').count() === 1 && await page.evaluate(() => !localStorage.getItem('open-stall:device-filters:v1')), 'forgetting preferences removes the saved key');
+  await page.getByRole('radio', { name: 'Map', exact: true }).click();
+  await action('Select pin 2, QA Park Pavilion (unverified, all facts unknown)').click();
+  check(/QA Park/.test(await nearest().innerText()), 'numbered selector changes pin card');
+  await page.getByRole('button', { name: /Select pin 1,/ }).click();
+  await page.evaluate(() => document.querySelector('[role="main"]').parentElement.parentElement.scrollTop = 0);
+  await capture('map');
+  await nearest().click();
+  await action('Ratings & reviews').waitFor();
+  const profileUrl = page.url();
+  await capture('profile');
+  await action('Ratings & reviews').click();
+  await action('Sign in or create account').waitFor();
+  check(await seen(page,'12 community ratings') && await action('Save rating').count() === 0, 'public ratings read without account, write requires sign-in');
+  await capture('reviews');
+  await ctx.close();
+
   // 2. filtered-empty (data exists, a filter excludes all of it): Baby changing, no fixture has it
   await post('/__qa/mode', {});
   ({ ctx, page } = await open());
@@ -116,6 +164,22 @@ try {
   await page.waitForTimeout(1500);
   const before = (await (await fetch(`${U}/__qa/state`)).json()).logins;
   check(before >= 1, 'the QA account signs in through the app against the mock', `logins ${before}`);
+  await page.goto(profileUrl);
+  await action('Ratings & reviews').click();
+  const rating = page.getByRole('radiogroup', { name: 'Rating', exact: true }).getByRole('radio');
+  await rating.nth(3).click();
+  await capture('rate');
+  await action('Save rating').click();
+  await action('Update my rating').waitFor();
+  await page.reload();
+  await action('Update my rating').waitFor();
+  check(await rating.nth(3).isChecked(), 'saved rating reloaded from the account RPC');
+  await rating.nth(4).click();
+  await action('Update my rating').click();
+  check(await seen(page,'Your rating was saved'), 'rating update succeeds');
+  await action('Remove my rating').click();
+  await action('Save rating').waitFor();
+  check(await seen(page,'Your rating was removed'), 'rating removed');
   await post('/__qa/expire');
   await page.goto(`${base}/favorites`);
   await page.waitForTimeout(2500);

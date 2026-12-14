@@ -1,5 +1,6 @@
 import { colors, radii, spacing, touchTarget, typography } from '@open-stall/ui';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon } from './Icon';
 import { type Roving, spaceActivates, useFocusStyle, useRovingRadios } from './focus';
 
 type Option<T extends string> = { value: T; label: string };
@@ -32,6 +33,7 @@ function Segment({ label, selected, onPress, first, last, rove }: { label: strin
       {...keyProps}
       style={[styles.segment, first && styles.first, last && styles.last, selected && styles.selected, focus.style]}
     >
+      {label === 'List' || label === 'Map' ? <Icon name={label === 'List' ? 'list' : 'map'} size={16} color={selected ? colors.onPrimaryStrong : colors.primaryStrong} /> : null}
       <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
     </Pressable>
   );
@@ -52,7 +54,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignSelf: 'stretch' },
   segment: {
-    flex: 1,
+    flex: 1, flexDirection: 'row', gap: 4,
     minHeight: touchTarget.min,
     alignItems: 'center',
     justifyContent: 'center',
@@ -61,8 +63,8 @@ const styles = StyleSheet.create({
     borderColor: colors.primaryStrong,
     backgroundColor: colors.surface,
   },
-  first: { borderTopLeftRadius: radii.pill, borderBottomLeftRadius: radii.pill },
-  last: { borderTopRightRadius: radii.pill, borderBottomRightRadius: radii.pill, marginLeft: -1 },
+  first: { borderTopLeftRadius: radii.md, borderBottomLeftRadius: radii.md },
+  last: { borderTopRightRadius: radii.md, borderBottomRightRadius: radii.md, marginLeft: -1 },
   selected: { backgroundColor: colors.primaryStrong },
   label: { flexShrink: 1, textAlign: 'center', ...typography.label, color: colors.primaryStrong },
   selectedLabel: { color: colors.onPrimaryStrong },

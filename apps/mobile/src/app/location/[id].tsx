@@ -27,6 +27,7 @@ import { Icon } from '../../components/Icon';
 import { CheckInAction, LocationActions } from '../../components/LocationActions';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { RadioGroup } from '../../components/RadioGroup';
+import { Ratings } from '../../components/Ratings';
 import { Screen } from '../../components/Screen';
 import { SecondaryButton } from '../../components/SecondaryButton';
 import { StatusBanner } from '../../components/StatusBanner';
@@ -61,7 +62,7 @@ function QuestionButton({ name, hint, onPress, prominent = false }: { name: stri
 }
 
 export default function LocationDetail() {
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; view?: string }>();
   const id = parseLocationId(params.id);
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -150,6 +151,9 @@ export default function LocationDetail() {
 
   if (current.status !== 'ready') return null;
   const l = current.location;
+  if (params.view === 'reviews') {
+    return <Ratings location={l} cached={current.fromCache} refresh={() => setAttempt(n => n + 1)} />;
+  }
   const origin = access.kind === 'ready' ? access.coordinates : null;
   const meters = origin ? distanceMeters(origin, l.coordinates) : null;
   const groups = groupDetailFacts(l);
@@ -228,6 +232,7 @@ export default function LocationDetail() {
 
   const secondary = (
     <>
+      <SecondaryButton label="Ratings & reviews" onPress={() => router.push({ pathname: '/location/[id]', params: { id: l.id, view: 'reviews' } })} />
       <Disclosure id="map-travel" title="Travel mode and pin">
         <Text style={styles.body}>
           {meters !== null
@@ -280,10 +285,12 @@ export default function LocationDetail() {
         </View>
       ) : (
         <>
-          {identity}
-          {map}
-          <AmenityInventory items={inventory} onHelp={onHelp} />
-          {actions}
+          <View style={styles.primaryCard}>
+            {identity}
+            {map}
+            <AmenityInventory items={inventory} onHelp={onHelp} />
+            {actions}
+          </View>
           {secondary}
           <LocationActions location={l} />
         </>
@@ -297,6 +304,7 @@ export default function LocationDetail() {
 const HIT = 44;
 
 const styles = StyleSheet.create({
+  primaryCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, gap: spacing.sm, padding: spacing.sm },
   body: { ...typography.body, color: colors.textMuted },
   addr: { ...typography.label, fontWeight: '400', color: colors.textMuted },
   summary: { gap: spacing.xs + 2 },

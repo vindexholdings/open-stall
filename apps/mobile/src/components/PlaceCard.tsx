@@ -1,10 +1,11 @@
-import { amenityInventory, communityRatingText, formatDistance, verificationBadge, type InventoryItem, type NearbyLocation } from '@open-stall/domain';
-import { colors, radii, spacing, tiles, typography } from '@open-stall/ui';
+import { amenityInventory, listingFacts, communityRatingText, formatDistance, verificationBadge, type InventoryItem, type NearbyLocation } from '@open-stall/domain';
+import { colors, radii, spacing, typography } from '@open-stall/ui';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AmenityInventory } from './AmenityInventory';
 import { Icon } from './Icon';
-import { SecondaryButton } from './SecondaryButton';
+import { PrimaryButton } from './PrimaryButton';
+import { FactChips } from './LocationList';
 import { VerificationBadge } from './VerificationBadge';
 import { enterActivates, useFocusStyle } from './focus';
 
@@ -12,6 +13,7 @@ type Props = {
   location: NearbyLocation;
   /** "Nearest" / "Closest match" (featured card on Home). Absent on the card below the map. */
   heading?: string;
+  compact?: boolean;
   /** A small functional map near the top (Home's featured card). The card below the map passes none. */
   map?: ReactNode;
   /** Opens the full profile. */
@@ -32,7 +34,7 @@ type Props = {
  * (BR-12A: unknowns and restriction meanings included) and direct navigation. The identity links to the profile. The map, inventory
  * and the Navigate button are siblings of it, never inside it, so a tap lands on exactly one target.
  */
-export function PlaceCard({ location: l, heading, map, onOpen, onNavigate, navigateLabel, navigateHint, notice, travel, checkIn, onHelp }: Props) {
+export function PlaceCard({ location: l, heading, compact, map, onOpen, onNavigate, navigateLabel, navigateHint, notice, travel, checkIn, onHelp }: Props) {
   const focus = useFocusStyle();
   const badge = verificationBadge(l);
   const rating = communityRatingText(l.averageRating, l.ratingCount);
@@ -43,7 +45,6 @@ export function PlaceCard({ location: l, heading, map, onOpen, onNavigate, navig
   return (
     <View style={styles.card} testID="place-card">
       {heading ? <Text accessibilityRole="header" aria-level={2} style={styles.heading}>{heading}</Text> : null}
-      {map ? <View style={styles.map}>{map}</View> : null}
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={spoken}
@@ -66,12 +67,15 @@ export function PlaceCard({ location: l, heading, map, onOpen, onNavigate, navig
         </View>
         {address ? <Text style={styles.address}>{address}</Text> : null}
       </Pressable>
-      <AmenityInventory items={amenityInventory(l)} onHelp={onHelp} />
+      {map ? <View style={styles.map}>{map}</View> : null}
+      {compact ? <View testID="pin-facts"><FactChips compact={listingFacts(l)} /></View> : (
+        <AmenityInventory items={amenityInventory(l)} onHelp={onHelp} />
+      )}
       {travel}
       <View style={styles.actions}>
         {checkIn ? <View style={styles.cell}>{checkIn}</View> : null}
         <View style={styles.cell}>
-          <SecondaryButton label={navigateLabel} onPress={() => onNavigate(l.id)} accessibilityHint={navigateHint} />
+          <PrimaryButton compact label={navigateLabel} onPress={() => onNavigate(l.id)} accessibilityHint={navigateHint} />
         </View>
       </View>
       {notice}
@@ -82,10 +86,10 @@ export function PlaceCard({ location: l, heading, map, onOpen, onNavigate, navig
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   cell: { flexGrow: 1, flexBasis: 150 },
-  card: { gap: spacing.sm, padding: spacing.sm + 2, borderRadius: radii.md, backgroundColor: tiles.teal.bg, borderWidth: 1, borderColor: colors.accent },
-  heading: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: colors.primaryStrong },
+  card: { gap: spacing.sm, padding: spacing.sm + 2, borderRadius: radii.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  heading: { fontSize: 25, lineHeight: 30, fontWeight: '800', color: colors.primaryStrong },
   map: { borderRadius: radii.md, overflow: 'hidden' },
-  body: { gap: 4, borderRadius: radii.sm },
+  body: { minHeight: 48, gap: 4, borderRadius: radii.sm },
   pressed: { opacity: 0.85 },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   name: { flex: 1, minWidth: 0, fontSize: 19, lineHeight: 24, fontWeight: '700', color: colors.text },

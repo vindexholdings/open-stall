@@ -11,7 +11,8 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('./Icon', () => ({ Icon: 'Icon' }));
 vi.mock('./VerificationBadge', () => ({ VerificationBadge: 'VerificationBadge' }));
-vi.mock('./SecondaryButton', () => ({ SecondaryButton: 'SecondaryButton' }));
+vi.mock('./LocationList', () => ({ FactChips: 'FactChips' }));
+vi.mock('./PrimaryButton', () => ({ PrimaryButton: 'PrimaryButton' }));
 vi.mock('./AmenityInventory', () => ({ AmenityInventory: 'AmenityInventory' }));
 vi.mock('./focus', () => ({ useFocusStyle: () => ({ handlers: {}, style: null }), enterActivates: () => ({}) }));
 
@@ -37,10 +38,16 @@ describe('PlaceCard (BR-12B featured / selected card)', () => {
     const all = walk(tree);
     const link = all.find((e) => e.type === 'Pressable' && e.props.accessibilityRole === 'link')!;
     const inLink = walk(link.props.children);
-    expect(inLink.some((e) => e.type === 'SecondaryButton')).toBe(false);
-    expect(all.some((e) => e.type === 'SecondaryButton' && e.props.label === 'Navigate in Google Maps')).toBe(true);
+    expect(inLink.some((e) => e.type === 'PrimaryButton')).toBe(false);
+    expect(all.some((e) => e.type === 'PrimaryButton' && e.props.label === 'Navigate in Google Maps')).toBe(true);
     // Inventory correction targets must be independent of the profile link.
     expect(inLink.some((e) => e.type === 'AmenityInventory')).toBe(false);
+  });
+  it('keeps the selected pin compact with a separate navigation action', () => {
+    const nodes = walk(render({ compact: true }));
+    expect(nodes.some(e => e.type === 'FactChips')).toBe(true);
+    expect(nodes.some(e => e.type === 'AmenityInventory')).toBe(false);
+    expect(nodes.some(e => e.type === 'PrimaryButton')).toBe(true);
   });
   it('passes the whole eight-item inventory, with unknowns present as not reported', () => {
     const inv = walk(render()).find((e) => e.type === 'AmenityInventory')!.props.items as { value: string }[];
@@ -57,7 +64,7 @@ describe('PlaceCard (BR-12B featured / selected card)', () => {
     const onOpen = vi.fn(); const onNavigate = vi.fn();
     const all = walk(render({ onOpen, onNavigate }));
     (all.find((e) => e.props.accessibilityRole === 'link')!.props.onPress as () => void)();
-    (all.find((e) => e.type === 'SecondaryButton')!.props.onPress as () => void)();
+    (all.find((e) => e.type === 'PrimaryButton')!.props.onPress as () => void)();
     expect(onOpen).toHaveBeenCalledWith('a');
     expect(onNavigate).toHaveBeenCalledWith('a');
   });

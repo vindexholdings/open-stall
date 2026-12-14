@@ -524,14 +524,14 @@ try {
     // enlarged text (text-only emulation): the featured row grows instead of clipping, and nothing overflows sideways
     const big = await newPage();
     await findNearest(big.page);
-    const rowH = () => big.page.evaluate(() => document.querySelector('[role="list"] [role="listitem"]').getBoundingClientRect().height);
+    const rowH = () => big.page.evaluate(() => document.querySelector('[data-testid="place-card"]').getBoundingClientRect().height);
     const before = await rowH();
     await big.page.evaluate((k) => {
       for (const el of document.querySelectorAll('body *')) { const c = getComputedStyle(el); if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) { el.style.fontSize = `${parseFloat(c.fontSize) * k}px`; if (c.lineHeight !== 'normal') el.style.lineHeight = `${parseFloat(c.lineHeight) * k}px`; } }
     }, 1.6);
     await big.page.waitForTimeout(400);
     const grown = await big.page.evaluate(() => {
-      const h = document.querySelector('[role="list"] [role="listitem"]'); const r = h.getBoundingClientRect();
+      const h = document.querySelector('[data-testid="place-card"]'); const r = h.getBoundingClientRect();
       return { h: r.height, overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
     });
     check(grown.h > before * 1.2 && !grown.overflowX, `compact: at 1.6x text (emulated) the featured row grows (${Math.round(before)} -> ${Math.round(grown.h)} px) and nothing scrolls sideways`, JSON.stringify(grown));

@@ -24,13 +24,13 @@ export function buildLeafletHtml(
   colors: { marker: string; selected: string; unverified: string; user: string },
   assets: LeafletAssets,
   /** Optional second layer and which layer (and switch counter `seq`) the page starts on; omitted means the street layer only, as before. */
-  extra?: { compact?: boolean; satellite?: MapLayer | null; layer?: MapLayerId; seq?: number; page?: number },
+  extra?: { numbered?: boolean; compact?: boolean; satellite?: MapLayer | null; layer?: MapLayerId; seq?: number; page?: number },
 ): string {
   const street = { id: 'street', urlTemplate: tiles.urlTemplate, attribution: safeAttributionHtml(tiles.attribution), maxZoom: tiles.maxZoom };
   const layers = [street, ...(extra?.satellite ? [{ id: 'satellite', urlTemplate: extra.satellite.urlTemplate, attribution: safeAttributionHtml(extra.satellite.attribution), maxZoom: extra.satellite.maxZoom }] : [])];
   const start = layers.some((l) => l.id === extra?.layer) ? extra?.layer : 'street';
   const attr = (u: string, sri?: string) => (sri ? ` integrity="${sri}" crossorigin="anonymous"` : '');
-  const data = safeJson({ ...props, compact: !!extra?.compact, layers, layer: start, seq: extra?.seq ?? 0, page: extra?.page ?? 0, zoom, colors, stallMs: TILE_TIMEOUT_MS });
+  const data = safeJson({ ...props, numbered: !!extra?.numbered, compact: !!extra?.compact, layers, layer: start, seq: extra?.seq ?? 0, page: extra?.page ?? 0, zoom, colors, stallMs: TILE_TIMEOUT_MS });
   return `<!doctype html>
 <html><head>
 <meta charset="utf-8">
@@ -112,20 +112,27 @@ export function buildLeafletHtml(
   window.addEventListener('online', report);
   window.addEventListener('offline', report);
   window.addEventListener('resize', function () { map.invalidateSize(); });
-  d.markers.forEach(function (m) {
+  d.markers.forEach(function (m, index) {
     var c = m.selected ? d.colors.selected : (m.variant === 'unverified' ? d.colors.unverified : d.colors.marker);
     var marker = L.circleMarker([m.coordinates.latitude, m.coordinates.longitude],
-      { radius: m.selected ? 11 : 9, color: '#ffffff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
+      { radius: m.selected ? 15 : 12, color: '#ffffff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
     var el = document.createElement('span');
     el.textContent = m.label;
     marker.bindTooltip(el);
+    if (d.numbered) {
+      var digit = document.createElement('span');
+      digit.textContent = String(index + 1);
+      digit.style.cssText = 'display:block;text-align:center;color:white;font:bold 12px/24px system-ui;pointer-events:none';
+      L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
+        icon: L.divIcon({ className: 'stall-number', html: digit, iconSize: [24,24] }) }).addTo(map);
+    }
     marker.on('click', function () {
       post({ type: 'select', id: m.id });
     });
   });
   if (d.userLocation) {
     L.circleMarker([d.userLocation.latitude, d.userLocation.longitude],
-      { radius: 7, color: '#ffffff', weight: 2, fillColor: d.colors.user, fillOpacity: 1 }).addTo(map);
+      { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: d.colors.user, fillOpacity: 1 }).addTo(map);
   }
   // Ready handshake: the app may have chosen another layer while this page was still loading (a script injected before the page exists is lost),
   // so the page says which layer and switch it is on and the app answers with __setLayer if that is no longer what it wants.

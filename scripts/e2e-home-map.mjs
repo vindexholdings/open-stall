@@ -228,7 +228,7 @@ try {
     check(spoken.join('|') === ['Key required: No, not required', 'Purchase required: No, not required', 'Fee required: Not reported', 'Wheelchair accessible: Yes', 'Gender-neutral: Not reported', 'Baby changing: Not reported', 'Hot water: Not reported', 'Cold water: Not reported'].join('|'), 'the inventory states every item in words, unknowns as Not reported (no inferred No)', spoken.join(' | '));
     const m = await card.locator('.leaflet-container').first().boundingBox();
     const nm = await card.locator('[aria-level="3"]').boundingBox();
-    check(m && nm && m.height >= 100 && m.height <= 200 && m.y < nm.y, `a small functional map sits near the top of the card, above the name (${Math.round(m?.height ?? 0)} px)`);
+    check(m && nm && m.height >= 100 && m.height <= 200 && m.y > nm.y, `a small functional map sits near the top of the card, below the name (${Math.round(m?.height ?? 0)} px)`);
     check((await card.locator('path.leaflet-interactive, .leaflet-marker-icon').count()) >= 1, 'the small map shows the restroom pin');
     const navBtn = card.getByRole('button', { name: /^Navigate in / });
     const nb = await navBtn.boundingBox(); const lb = await card.getByRole('link', { name: /^Cody Library Restroom\./ }).boundingBox();
@@ -304,7 +304,7 @@ try {
     check((await card.count()) === 1 && (await card.locator('[aria-level="3"]').innerText()) === 'Cody Library Restroom', 'with nothing selected the card below the map describes the closest match (a valid state)');
     const mb = await page.locator(REGION).first().boundingBox(); const cb = await card.boundingBox();
     check(cb.y >= mb.y + mb.height - 1, `the card sits BELOW the map (map bottom ${Math.round(mb.y + mb.height)}, card top ${Math.round(cb.y)})`);
-    check((await card.getByRole('list', { name: 'Amenities and access' }).getByRole('listitem').count()) === 8 && (await card.getByRole('button', { name: /^Navigate in / }).count()) === 1, 'the map card shares the featured content: full inventory and Navigate');
+    check(await card.getByTestId('pin-facts').count() === 1 && await card.getByRole('button', { name: /^Navigate in / }).count() === 1 && await card.getByRole('button',{name:'Check in'}).count() === 1, 'selected card keeps compact facts, Check in and Navigate');
     check((await card.locator('#featured-map').count()) === 0 && (await card.getByRole('heading', { level: 2 }).count()) === 0, 'the map card has no second small map or "Nearest" heading');
     const reqs = requests.filter((r) => r.path.startsWith('/rest/')).length;
     for (const [i, name] of [[1, 'Park Pavilion Restroom'], [2, 'Corner Gas Station'], [3, 'Far Trailhead Restroom']]) {

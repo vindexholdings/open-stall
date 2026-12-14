@@ -15,7 +15,7 @@ import { applyTileEvent, initialFacts, statusCopy, TILE_TIMEOUT_MS, tileStatusOf
 import type { MapViewProps } from './types';
 
 
-export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, compact, label }: MapViewProps) {
+export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, compact, id, label }: MapViewProps) {
   // Callers pass fresh arrays every render; rebuild the page only when the content really changes.
   const key = useMemo(
     () => JSON.stringify([center, userLocation ?? null, markers.map((m) => [m.id, m.coordinates, m.label, !!m.selected, m.variant ?? ''])]),
@@ -39,11 +39,11 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         selected: colors.accentStrong,
         unverified: colors.status.unverified.fg,
         user: colors.text,
-      }, leafletAssets, { satellite: SATELLITE, layer: layer.id, seq, page, compact }),
+      }, leafletAssets, { satellite: SATELLITE, layer: layer.id, seq, page, compact, numbered: id === 'nearby-map' }),
     };
     // A retry or changed content rebuilds the page (new identity) on the layer chosen now; a layer switch alone never reloads it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, attempt, compact]);
+  }, [key, attempt, compact, id]);
   const html = built.html;
   const pageRef = useRef(built.page);
   useEffect(() => {

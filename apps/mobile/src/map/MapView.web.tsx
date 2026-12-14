@@ -126,9 +126,9 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
       switchLayer.current = activate;
       activate(layerRef.current);
       map.on('moveend zoomend', measure);
-      for (const mk of markers) {
+      for (const [index, mk] of markers.entries()) {
         const marker = L.circleMarker([mk.coordinates.latitude, mk.coordinates.longitude], {
-          radius: mk.selected ? 11 : 9,
+          radius: mk.selected ? 15 : 12,
           color: '#ffffff',
           weight: 2,
           fillColor: mk.selected ? colors.accentStrong : mk.variant === 'unverified' ? colors.status.unverified.fg : colors.primaryStrong,
@@ -137,10 +137,17 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         const text = document.createElement('span');
         text.textContent = mk.label;
         marker.bindTooltip(text);
+        if (id === 'nearby-map') {
+          const number = document.createElement('span');
+          number.textContent = String(index + 1);
+          number.style.cssText = 'display:block;text-align:center;color:white;font:bold 12px/24px system-ui;pointer-events:none';
+          L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
+            icon: L.divIcon({ className: 'stall-number', html: number, iconSize: [24, 24] }) }).addTo(map);
+        }
         marker.on('click', () => select.current?.(mk.id));
       }
       if (userLocation) {
-        L.circleMarker([userLocation.latitude, userLocation.longitude], { radius: 7, color: '#ffffff', weight: 2, fillColor: colors.text, fillOpacity: 1 }).addTo(map);
+        L.circleMarker([userLocation.latitude, userLocation.longitude], { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: colors.text, fillOpacity: 1 }).addTo(map);
       }
       if (typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver(() => m.invalidateSize());

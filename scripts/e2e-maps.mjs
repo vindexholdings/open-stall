@@ -177,7 +177,7 @@ const mapInfo = (page) => page.evaluate((sel) => {
   const loaded = imgs.filter((i) => i.complete && i.naturalWidth > 0);
   const wrap = r.parentElement;
   return { region: true, w: Math.round(rr.width), h: Math.round(rr.height), top: Math.round(rr.top), inView: rr.top >= 0 && rr.top < window.innerHeight - 100, leaflet: r.classList.contains('leaflet-container'), tilesLoaded: loaded.length,
-    pins: r.querySelectorAll('path.leaflet-interactive').length, status: wrap?.getAttribute('data-map-status') ?? null, attribution: !!r.querySelector('.leaflet-control-attribution'), overflowX: document.documentElement.scrollWidth > window.innerWidth + 1 };
+    userDots: r.querySelectorAll(".leaflet-overlay-pane path:not(.leaflet-interactive)").length, pins: r.querySelectorAll('path.leaflet-interactive').length, status: wrap?.getAttribute('data-map-status') ?? null, attribution: !!r.querySelector('.leaflet-control-attribution'), overflowX: document.documentElement.scrollWidth > window.innerWidth + 1 };
 }, REGION);
 /** Wait (bounded) for the map to report a status. */
 const mapStatus = async (page, want, maxMs = 8000) => { const t0 = Date.now(); let s = null; while (Date.now() - t0 < maxMs) { s = (await mapInfo(page)).status ?? null; if (s === want) return s; await page.waitForTimeout(100); } return s; };
@@ -365,7 +365,7 @@ try {
     await page.getByRole('region', { name: /Map showing where Cody Library Restroom is/ }).waitFor({ state: 'visible' });
     await mapStatus(page, 'placeholder');
     const mi = await mapInfo(page);
-    check(mi.leaflet && mi.tilesLoaded > 0 && mi.pins >= 2 && mi.attribution, 'detail: inline map centered on the restroom shows its pin and my position, with attribution', JSON.stringify(mi));
+    check(mi.leaflet && mi.tilesLoaded > 0 && mi.pins === 1 && mi.userDots === 1 && mi.attribution, 'detail: inline map centered on the restroom shows its pin and my position, with attribution', JSON.stringify(mi));
     check(await text(page, 'away (straight-line'), 'detail with location: straight-line distance label');
     check(await page.getByRole('button', { name: /^Navigate/ }).count() === 1, 'detail: exactly one Navigate action');
     check(await page.getByRole('button', { name: 'Navigate in Google Maps' }).count() === 1, 'detail: desktop/Android browsers get Google Maps');
@@ -382,7 +382,7 @@ try {
     await n.page.getByRole('region', { name: /Map showing where Cody Library Restroom is/ }).waitFor({ state: 'visible' });
     await mapStatus(n.page, 'placeholder');
     const ni = await mapInfo(n.page);
-    check(ni.leaflet && ni.tilesLoaded > 0 && ni.pins === 1, 'detail without location: map and the restroom pin only', JSON.stringify(ni));
+    check(ni.leaflet && ni.tilesLoaded > 0 && ni.pins === 1 && ni.userDots === 0, 'detail without location: map and the restroom pin only', JSON.stringify(ni));
     check(await text(n.page, 'Distance isn’t shown because your location isn’t shared'), 'detail without location: says why there is no distance');
     check(await n.page.getByRole('button', { name: /^Navigate/ }).count() === 1, 'detail without location: Navigate still available');
     await n.ctx.close();
