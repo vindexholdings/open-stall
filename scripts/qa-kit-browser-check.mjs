@@ -85,6 +85,13 @@ try {
     mkdirSync(dir, { recursive: true });
     await page.waitForTimeout(600);
     await page.screenshot({ path: join(dir, name + '.png') });
+    if (['home', 'map', 'profile'].includes(name)) {
+      const original = page.viewportSize();
+      await page.setViewportSize({ width: original.width, height: 1440 });
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: join(dir, name + '-extended.png') });
+      await page.setViewportSize(original);
+    }
   };
   const action = name => page.getByRole('button', { name, exact: true });
   const nearest = () => page.getByTestId('place-card').getByRole('link', {name: /^QA /});

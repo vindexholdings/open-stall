@@ -220,7 +220,7 @@ export default function LocationDetail() {
         />
       </View>
       <View style={styles.actionCell}>
-        <SecondaryButton
+        <PrimaryButton compact
           label={`Navigate in ${providerName(provider)}`}
           onPress={() => void nav.go(l.coordinates, mode)}
           accessibilityHint={`Opens ${mode} directions to this restroom in ${providerName(provider)}. Straight-line distance only; the route comes from that app.`}

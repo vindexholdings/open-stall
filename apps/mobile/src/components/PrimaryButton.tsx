@@ -23,7 +23,7 @@ export function PrimaryButton({ label, onPress, disabled = false, accessibilityH
       {...focus.handlers}
       style={({ pressed }) => [styles.button, compact && styles.compact, (pressed || disabled) && styles.dimmed, focus.style]}
     >
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, compact && styles.compactLabel]}>{label}</Text>
     </Pressable>
   );
 }
@@ -37,7 +37,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },
-  compact: { minHeight: touchTarget.min },
+  compact: { minHeight: touchTarget.min, paddingHorizontal: spacing.sm },
+  compactLabel: { fontSize: 17, textAlign: "center" },
   dimmed: { opacity: 0.6 },
   label: { ...typography.heading, color: colors.onPrimaryStrong },
 });

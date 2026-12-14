@@ -99,9 +99,9 @@ export function CheckInAction({ location, suggestions, onSuggest, compact = fals
   const offered = suggestions.filter((f) => amenityField(f.key)).slice(0, 3);
   return (
     <View style={styles.stack}>
-      <PrimaryButton
+      <SecondaryButton
         label={busy ? 'Checking in…' : 'Check in'}
-        compact={compact}
+        tall={!compact}
         disabled={busy}
         onPress={() => void press()}
         accessibilityHint={status === 'signed-in' ? `Confirms you are within ${CHECKIN_RADIUS_METERS} meters of this restroom. Your position is not stored.` : 'Opens the sign-in screen, then returns you here.'}
