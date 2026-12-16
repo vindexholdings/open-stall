@@ -1,5 +1,5 @@
 import {
-  amenityField, ATTESTATION_TEXT, buildAmenityCorrection, buildHoursCorrection, buildPinCorrection, describeMove, distanceMeters, FAR_PIN_MOVE_M, nudgeCoordinates,
+  amenityInventory, amenityField, ATTESTATION_TEXT, buildAmenityCorrection, buildHoursCorrection, buildPinCorrection, describeMove, distanceMeters, FAR_PIN_MOVE_M, nudgeCoordinates,
   PIN_STEPS_M, uncertainWriteMessage, type Choice, type CorrectionResult, type Coordinates, type LocationFix, type PinDirection, type PublicLocation,
 } from '@open-stall/domain';
 import { colors, radii, shadows, spacing, touchTarget, typography } from '@open-stall/ui';
@@ -24,6 +24,7 @@ import { useFocusStyle } from './focus';
 export type CorrectionTarget =
   | { kind: 'amenity'; factKey: string; /** What is listed now (shown to the person; never changed by Not sure). */ current: boolean | null }
   | { kind: 'hours'; current: string | null }
+  | { kind: 'inventory'; confirm: boolean }
   | { kind: 'pin' };
 
 const CHOICES: readonly { value: Choice; label: string }[] = [
@@ -49,6 +50,7 @@ export function CorrectionSheet({ location, target, onDismiss }: Props) {
 }
 
 function title(t: CorrectionTarget): string {
+  if (t.kind === 'inventory') return t.confirm ? 'Confirm listed amenities' : 'Correct amenities';
   if (t.kind === 'amenity') return amenityField(t.factKey)?.question ?? 'Suggest a correction';
   return t.kind === 'hours' ? 'Suggest the hours' : 'Fix the pin';
 }
@@ -60,6 +62,8 @@ function Body({ location, target, onDismiss }: { location: PublicLocation; targe
   const closeFocus = useFocusStyle();
   const { rpc } = useAuth();
   const sending = useRef(false); // synchronous lock: a double tap must never send two proposals
+  const [answers, setAnswers] = useState<Record<string, Choice>>({});
+  const inventory = amenityInventory(location);
   const [attested, setAttested] = useState(false);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [hours, setHours] = useState('');
@@ -83,6 +87,18 @@ function Body({ location, target, onDismiss }: { location: PublicLocation; targe
   useEffect(() => () => setFix(null), []);
 
   const build = (): CorrectionResult & { far?: boolean } => {
+    if (target.kind === 'inventory') {
+      const proposed: Record<string, boolean | string | number> = {};
+      for (const item of inventory) {
+        const answer = target.confirm ? item.value : answers[item.key];
+        if (!answer || answer === 'unknown' || answer === 'unsure' || (!target.confirm && answer === item.value)) continue;
+        const result = buildAmenityCorrection(item.key, answer, attested);
+        if (!result.ok) return result;
+        Object.assign(proposed, result.proposed);
+      }
+      if (!Object.keys(proposed).length) return { ok: false, kind: 'nothing-sent', message: 'No changes to send. Not sure leaves the listing unchanged.' };
+      return { ok: true, proposed, summary: 'Amenities' };
+    }
     if (target.kind === 'amenity') return buildAmenityCorrection(target.factKey, choice, attested);
     if (target.kind === 'hours') return buildHoursCorrection(hours, attested);
     return buildPinCorrection(location.coordinates, pin, attested, fix && pin && fix.latitude === pin.latitude && fix.longitude === pin.longitude ? { kind: 'device', fix } : { kind: 'chosen' });
@@ -162,6 +178,24 @@ function Body({ location, target, onDismiss }: { location: PublicLocation; targe
               </StatusBanner>
             ) : (
               <RequireAuth reason="Sign in to suggest a correction. This helps us keep the map trustworthy. Finding restrooms never needs an account." next={`/location/${location.id}`}>
+                {target.kind === 'inventory' ? <>
+                  <Text style={styles.definition}>{target.confirm
+                    ? 'Confirm only if you observed all listed facts. Unknowns are excluded. A moderator reviews this report.'
+                    : 'Only changed answers go to review. Not sure leaves the listing unchanged.'}</Text>
+                  {inventory.map(item => {
+                    const answer = answers[item.key] ?? (item.value === 'unknown' ? 'unsure' : item.value);
+                    const changed = answer !== 'unsure' && answer !== item.value;
+                    if (target.confirm && item.value === 'unknown') return null;
+                    return <View key={item.key}>
+                      <Text style={styles.subject}>{item.emoji} {item.label} · {item.stateText}</Text>
+                      {!target.confirm ? <>
+                        <RadioGroup label={item.label} options={CHOICES} value={answer}
+                          onChange={value => { setAnswers(old => ({ ...old, [item.key]: value })); setNotice(null); }} />
+                        <Text style={styles.definition}>{changed ? 'Correction' : 'Unchanged'}</Text>
+                      </> : null}
+                    </View>;
+                  })}
+                </> : null}
                 {target.kind === 'amenity' ? (
                   <View style={styles.stack}>
                     <Text style={styles.body}>

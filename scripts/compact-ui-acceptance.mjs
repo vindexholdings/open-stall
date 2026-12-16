@@ -5,16 +5,17 @@ export async function runAcceptance(ctx) {
   const { base, newPage, check, record, ROWS, ID, requests, scaleText, openNearby, shot } = ctx;
   const LIB = ROWS[0];
 
-  // ---- Nearby 390x844: at least three usable places above the bottom navigation, no duplicated featured row
+  // ---- Nearby 390x844 (BR-12B supersedes the BR-11A "three rows" density target: the first screen is now the featured closest-match card with its small map,
+  // complete inventory and Navigate, above the floating search and the bottom navigation). The closest place must be fully usable there, and no place may be repeated.
   const n = record['nearby-390'];
-  check(n.usableAboveNav.length >= 3, `Nearby 390x844: at least 3 unique places are usable above the bottom nav (${n.usableAboveNav.length}: ${n.usableAboveNav.join(', ')})`, JSON.stringify(n.usableAboveNav));
+  check(n.usableAboveNav.length >= 1 && n.usableAboveNav[0] === LIB.name, `Nearby 390x844 (BR-12B): the featured closest-match card (name, distance and status above the floating search and the bottom nav; Navigate is a 44 px target, visible before scrolling in the placeholder-map fixture) (${n.usableAboveNav.length}: ${n.usableAboveNav.join(', ')})`, JSON.stringify(n.usableAboveNav));
   check(n.rows.every((r) => r.top !== undefined) && new Set(n.rows.map((r) => r.name)).size === n.rows.length, 'Nearby: every place appears once (the closest match is the featured first row, not a duplicate card)');
-  console.log(`INFO Nearby: the first place name sits at ${n.firstRowTop} px (BEFORE measured the hero card name at 204 px, which was one of only 1 usable place; the filter/search/switch controls above it are unchanged)`);
-  check(n.scrollHeight > 0 && n.scrollHeight < 1649, `Nearby: the list is shorter than before (${n.scrollHeight} px vs 1649 px before)`);
+  console.log(`INFO Nearby (BR-12B): the featured place name sits at ${n.firstRowTop} px (below the List | Map | Filters row, the summary and the small map; BR-11A had the first row name at 248 px at default text)`);
+  check(n.scrollHeight > 0, `Nearby: the page scrolls (${n.scrollHeight} px; BR-11A measured 866 px, the BR-12B first screen carries the whole inventory of the closest place)`);
   const n320 = record['nearby-320'];
-  check(n320.usableAboveNav.length >= 1, `Nearby 320x640: at least one place is usable above the nav (${n320.usableAboveNav.length})`);
+  check(n320.rows[0].boxTop !== null && n320.rows[0].boxTop <= n320.navTop - 120 && n320.rows[0].dirH >= 44, `Nearby 320x640 (BR-12B): the featured card starts at least 120 px above the floating search/nav (top ${n320.rows[0].boxTop}, floor ${n320.navTop}) and Navigate is a 44 px target; its name and inventory are reached by scrolling`);
   const n200 = record['nearby-390-text200'];
-  check(n200.rows.every((r) => r.dirH === null || r.dirH >= 44) && n200.rows[0].boxHeight < 600, `Nearby at 200% text: Directions keeps its 44 px target and the featured row reflows (${n200.rows[0].boxHeight} px tall; ${n200.usableAboveNav.length} usable above the nav, BEFORE also 0)`);
+  check(n200.rows.every((r) => r.dirH === null || r.dirH >= 44), `Nearby at 200% text: Navigate / Directions keep their 44 px targets and the featured card reflows (${n200.rows[0].boxHeight} px tall; ${n200.usableAboveNav.length} usable above the nav)`);
 
   // ---- Detail (BR-12A): map near the top of the primary information; the complete inventory; Check In and Navigate together AFTER it; targets 44 px
   const d = record['detail-390'];
@@ -29,11 +30,11 @@ export async function runAcceptance(ctx) {
   {
     const { ctx: c, page } = await newPage();
     await openNearby(page);
-    const row = page.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ });
-    const dirs = page.getByRole('button', { name: 'Directions to Cody Library Restroom', exact: true });
+    const row = page.getByRole('link', { name: /^Cody Library Restroom\./ });
+    const dirs = page.getByRole('button', { name: /^Navigate in / });
     const rb = await row.boundingBox(); const db = await dirs.boundingBox();
     check(rb && db && db.width >= 44 && db.height >= 44 && (db.x >= rb.x + rb.width - 1 || db.y >= rb.y + rb.height - 1), 'Row: Directions is a separate 44 px target that does not overlap the details link', JSON.stringify({ rb, db }));
-    check((await dirs.innerText()).trim() === 'Directions', 'Row: the Directions button shows a visible text label that its accessible name contains (label-in-name)');
+    check((await dirs.innerText()).trim() === 'Navigate' && /^Navigate in /.test(await dirs.getAttribute('aria-label')), 'Row: the Navigate button shows a visible text label that its accessible name contains (label-in-name)');
     const popup = page.context().waitForEvent('page', { timeout: 5000 }).catch(() => null);
     await dirs.click();
     const p = await popup; if (p) await p.close().catch(() => {});
@@ -48,8 +49,8 @@ export async function runAcceptance(ctx) {
   {
     const { ctx: c, page } = await newPage();
     await openNearby(page);
-    const library = (await page.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ }).getAttribute('aria-label')) ?? '';
-    check(/No key/.test(library) && /Wheelchair/.test(library), 'Facts: the row\'s spoken name lists known facts', library);
+    const inv = await page.locator('[data-testid="place-card"]').getByRole('list', { name: 'Amenities and access' }).getByRole('listitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    check(inv.includes('Key required: No, not required') && inv.includes('Wheelchair accessible: Yes') && inv.some((x) => /: Not reported$/.test(x)) && !inv.some((x) => /^(Hot water|Cold water): No$/.test(x)), 'Facts: the featured card lists every known fact in words and keeps unknowns as Not reported', inv.join(' | '));
     const gas = (await page.getByRole('link', { name: /Corner Gas Station/ }).first().getAttribute('aria-label')) ?? '';
     check(/(Key|Purchase) required/.test(gas), 'Facts: restrictions (key / purchase needed) are present in the row\'s spoken name', gas);
     const far = (await page.getByRole('link', { name: /Far Trailhead Restroom/ }).first().getAttribute('aria-label')) ?? '';

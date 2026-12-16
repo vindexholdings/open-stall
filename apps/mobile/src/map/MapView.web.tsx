@@ -16,7 +16,7 @@ const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine ===
  * List/Map toggle never leaves it blank. Tile loading is observed so a flat QA placeholder, a loading map, a tile or
  * library failure and being offline are each stated truthfully, with a retry and the list as a fallback.
  */
-export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, id, label }: MapViewProps) {
+export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, id, label, compact = false }: MapViewProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const select = useRef(onSelectMarker);
   useEffect(() => {
@@ -61,7 +61,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     const failed = new WeakSet<Element>();
     let recheck: ReturnType<typeof setTimeout> | undefined;
     try {
-      map = L.map(el).setView([center.latitude, center.longitude], DEFAULT_ZOOM);
+      map = L.map(el, { zoomControl: !compact }).setView([center.latitude, center.longitude], DEFAULT_ZOOM);
       const m = map;
       // Re-measured after every tile event and move, and again when the oldest still-pending tile crosses the time limit, so a
       // hung visible tile is judged by its own age and nothing else finishing can hide it. Always replaces the counts, so a view
@@ -125,10 +125,14 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
       };
       switchLayer.current = activate;
       activate(layerRef.current);
+      if (id === 'nearby-map' && markers.length) {
+        map.fitBounds([center, ...markers.map(m => m.coordinates)].map(p => [p.latitude, p.longitude] as [number, number]),
+          { paddingTopLeft: [48, 18], paddingBottomRight: [20, 30], maxZoom: DEFAULT_ZOOM, animate: false });
+      }
       map.on('moveend zoomend', measure);
-      for (const mk of markers) {
+      for (const [index, mk] of markers.entries()) {
         const marker = L.circleMarker([mk.coordinates.latitude, mk.coordinates.longitude], {
-          radius: mk.selected ? 11 : 9,
+          radius: mk.selected ? 17 : 14,
           color: '#ffffff',
           weight: 2,
           fillColor: mk.selected ? colors.accentStrong : mk.variant === 'unverified' ? colors.status.unverified.fg : colors.primaryStrong,
@@ -136,11 +140,21 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         }).addTo(map);
         const text = document.createElement('span');
         text.textContent = mk.label;
-        marker.bindTooltip(text);
+        // Leaflet creates an SVG path. Give the named graphic an explicit role. The adjacent list provides keyboard actions.
+        marker.getElement()?.setAttribute('role', 'img');
+        marker.getElement()?.setAttribute('aria-label', mk.label);
+        if (!compact && id !== 'nearby-map') marker.bindTooltip(text);
+        if (id === 'nearby-map') {
+          const number = document.createElement('span');
+          number.textContent = String(index + 1);
+          number.style.cssText = 'display:block;text-align:center;color:white;font:bold 12px/24px system-ui;pointer-events:none';
+          L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
+            icon: L.divIcon({ className: 'stall-number', html: number, iconSize: [24, 24] }) }).addTo(map);
+        }
         marker.on('click', () => select.current?.(mk.id));
       }
       if (userLocation) {
-        L.circleMarker([userLocation.latitude, userLocation.longitude], { radius: 7, color: '#ffffff', weight: 2, fillColor: colors.text, fillOpacity: 1 }).addTo(map);
+        L.circleMarker([userLocation.latitude, userLocation.longitude], { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: colors.text, fillOpacity: 1 }).addTo(map);
       }
       if (typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver(() => m.invalidateSize());
@@ -186,8 +200,8 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
   const status = tileStatusOf(facts);
   const copy = statusCopy(status);
   return (
-    <div id={id} data-map-status={status} data-map-layer={layer.id} style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
-      {mapLayers.length > 1 ? (
+    <div id={id} data-map-status={status} data-map-layer={layer.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {mapLayers.length > 1 && !compact ? (
         <div role="group" aria-label="Map layer" style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap' }}>
           {mapLayers.map((l) => (
             <button
@@ -209,7 +223,11 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         aria-label={label ?? 'Map of nearby restrooms. The results list has the same restrooms.'}
         style={{ height, borderRadius: 16, overflow: 'hidden' }}
       />
-      {copy ? (
+      {copy && status === 'placeholder' ? (
+        <div role="status" data-map-notice={status} style={{font: '12px system-ui', color:colors.textMuted}}>
+          QA placeholder map · Test build · Test data
+        </div>
+      ) : copy ? (
         <div
           role="status"
           aria-live="polite"

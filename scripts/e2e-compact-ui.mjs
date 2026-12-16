@@ -110,7 +110,10 @@ const measureNearby = (page) => page.evaluate((names) => {
   const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), height: Math.round(b.height), left: Math.round(b.left), width: Math.round(b.width) }; };
   const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
   const nav = document.querySelector('[role="navigation"][aria-label="Main"]');
-  const navTop = nav ? Math.round(nav.getBoundingClientRect().top) : window.innerHeight;
+  // BR-12B: the search floats just above the navigation, so the usable area ends at the top of the floating search (or the nav when there is none)
+  const searchInput = [...document.querySelectorAll('input')].find((e) => /Search these restrooms/.test(e.getAttribute('aria-label') || ''));
+  const floating = searchInput ? [...(function* () { for (let a = searchInput.parentElement; a; a = a.parentElement) yield a; })()].find((a) => getComputedStyle(a).position === 'absolute') : null;
+  const navTop = Math.min(nav ? Math.round(nav.getBoundingClientRect().top) : window.innerHeight, floating ? Math.round(floating.getBoundingClientRect().top) : window.innerHeight);
   const q = (s) => [...document.querySelectorAll(s)].filter(vis);
   const byText = (t, sel = '*') => q(sel).find((e) => (e.textContent || '').trim() === t);
   const search = q('input').find((e) => /Search these restrooms/.test(e.getAttribute('aria-label') || ''));
@@ -120,19 +123,25 @@ const measureNearby = (page) => page.evaluate((names) => {
   const h1 = q('h1,[role="heading"][aria-level="1"]')[0];
   const rows = names.map((n) => {
     const heads = q('[role="heading"]').filter((e) => (e.textContent || '').trim() === n);
+    heads.sort((a, b) => Number(!!b.closest('[data-testid="place-card"]')) - Number(!!a.closest('[data-testid="place-card"]')));
     const head = heads[0];
-    const dir = q('[role="button"],button,a,[role="link"]').find((e) => (e.getAttribute('aria-label') || '') === `Directions to ${n}`);
+    // BR-12B: the closest match is the featured place card (its direct navigation is "Navigate in ..."); other places are rows with "Directions to ..."
+    const card = head?.closest('[data-testid="place-card"]');
+    const dir = card ? [...card.querySelectorAll('[role="button"]')].find((e) => /^Navigate in /.test(e.getAttribute('aria-label') || '') || /^Navigate in /.test((e.textContent || '').trim()))
+      : q('[role="button"],button,a,[role="link"]').find((e) => (e.getAttribute('aria-label') || '') === `Directions to ${n}`);
     // the visual row/card: the nearest ancestor that is a list item, a region, or a bordered block holding both the name and its directions control
     let box = head; while (box && box.parentElement && !(box.contains(dir) || !dir)) box = box.parentElement;
-    return { name: n, head: r(head), directions: r(dir), box: r(box), copies: heads.length };
+    if (card) box = card;
+    return { name: n, head: r(head), directions: r(dir), box: r(box), copies: heads.length, card: !!card };
   });
   const unique = rows.filter((x) => x.head);
-  const usable = unique.filter((x) => x.head.bottom <= navTop && x.directions && x.directions.bottom <= navTop && x.directions.height >= 40);
+  // a row needs its Directions above the floor too; the featured card is tall (map + inventory), so there the name/distance/status block must be above it and Navigate must exist as a 44 px target (its own position is recorded)
+  const usable = unique.filter((x) => x.head.bottom <= navTop && x.directions && (x.card || x.directions.bottom <= navTop) && x.directions.height >= 40);
   return {
     viewport: { w: window.innerWidth, h: window.innerHeight }, navTop,
     title: r(h1), search: r(search), filters: r(filters), switch: r(radioGroup),
     firstRowTop: unique.length ? Math.min(...unique.map((x) => x.head.top)) : null,
-    rows: unique.map((x) => ({ name: x.name, top: x.head.top, boxHeight: x.box ? x.box.height : null, dirW: x.directions?.width ?? null, dirH: x.directions?.height ?? null, dirBottom: x.directions?.bottom ?? null })),
+    rows: unique.map((x) => ({ name: x.name, top: x.head.top, boxTop: x.box ? x.box.top : null, boxHeight: x.box ? x.box.height : null, dirW: x.directions?.width ?? null, dirH: x.directions?.height ?? null, dirBottom: x.directions?.bottom ?? null })),
     usableAboveNav: usable.map((x) => x.name),
     scrollHeight: Math.max(0, ...[...document.querySelectorAll('div')].filter((d) => { const s = getComputedStyle(d); return /(auto|scroll)/.test(s.overflowY) && d.scrollHeight > d.clientHeight; }).map((d) => d.scrollHeight)),
     bodyFontPx: Math.round(parseFloat(getComputedStyle(document.querySelector('[role="heading"][aria-level="2"]') ?? document.body).fontSize)),
@@ -148,7 +157,7 @@ const measureDetail = (page) => page.evaluate((libName) => {
   const name = q('[role="heading"]').find((e) => (e.textContent || '').trim() === libName);
   const checkIn = byLabel(/^Check in/i) ?? byLabel(/check.?in/i);
   const apple = byLabel(/Apple Maps/i); const google = byLabel(/Google Maps/i);
-  const corrections = q('[role="button"],button').filter((e) => /^(Suggest a correction|Correct|Report)/i.test((e.getAttribute('aria-label') || '').trim()) || /^\?$/.test((e.textContent || '').trim()));
+  const corrections = q('[aria-label="Amenities and access"] [role="button"]').filter(e => /^(Correct|Add) /.test(e.getAttribute("aria-label") || ""));
   const mapEl = document.querySelector('.leaflet-container');
   const scroller = [...document.querySelectorAll('div')].filter((d) => { const s = getComputedStyle(d); return /(auto|scroll)/.test(s.overflowY) && d.scrollHeight > d.clientHeight; }).sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
   const aboveNav = (b) => !!b && b.bottom <= navTop;

@@ -9,7 +9,9 @@ import { useFocusStyle } from './focus';
 type Props = {
   /** The APPLIED filters. */
   filters: LocationFilters;
-  onChange: (next: LocationFilters) => void;
+  draftDefaults?: LocationFilters;
+  remember: boolean;
+  onChange: (next: LocationFilters, remember?: boolean) => void;
   /** Whether the filter sheet is open. The opener (the Filters button beside the search field) lives in the parent. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -35,7 +37,7 @@ function RemovableChip({ label, onRemove }: { label: string; onRemove: () => voi
  * What is narrowing the list, always visible: one removable chip per applied filter plus "Clear all". Choosing filters
  * happens in the {@link FilterSheet} (a dialog); applying it replaces the applied filters in one step.
  */
-export function FilterPanel({ filters, onChange, open, onOpenChange }: Props) {
+export function FilterPanel({ draftDefaults, filters, remember, onChange, open, onOpenChange }: Props) {
   const activeList = describeActiveFilters(filters);
   return (
     <>
@@ -55,9 +57,10 @@ export function FilterPanel({ filters, onChange, open, onOpenChange }: Props) {
       ) : null}
       <FilterSheet
         visible={open}
-        applied={filters}
-        onApply={(next) => {
-          onChange(next);
+        remember={remember}
+        applied={draftDefaults ?? filters}
+        onApply={(next, persist) => {
+          onChange(next, persist);
           onOpenChange(false);
         }}
         onDismiss={() => onOpenChange(false)}

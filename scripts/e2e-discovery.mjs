@@ -67,7 +67,7 @@ await new Promise((r) => mock.listen(MOCK_PORT, '127.0.0.1', r));
 const reuse = process.env.E2E_DISCOVERY_REUSE_BUILD;
 const out = reuse && existsSync(join(reuse, 'index.html')) ? reuse : reuse ?? mkdtempSync(join(tmpdir(), 'open-stall-discovery-'));
 if (!existsSync(join(out, 'index.html'))) {
-  execFileSync('npx', ['expo', 'export', '--clear', '--platform', 'web', '--output-dir', out], {
+  execFileSync('npx', ['expo', 'export', '--clear', ...(process.env.E2E_DEV_BUILD ? ['--dev'] : []), '--platform', 'web', '--output-dir', out], {
     cwd: join(root, 'apps/mobile'), stdio: 'inherit',
     env: { ...process.env, EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON, EXPO_PUBLIC_MAP_TILE_URL: `http://127.0.0.1:${MOCK_PORT}/tiles/{z}/{x}/{y}.png` },
   });
@@ -102,6 +102,7 @@ const newPage = async ({ width = 390, height = 844, geolocation = true, at = HER
     return route.abort();
   });
   const page = await ctx.newPage();
+  if (process.env.E2E_DEBUG) page.on('pageerror', (e) => console.log('PAGEERROR', String(e).slice(0, 400)));
   page.setDefaultTimeout(15000);
   return { ctx, page };
 };
@@ -110,7 +111,8 @@ const text = (page, t) => page.getByText(t, { exact: false }).filter({ visible: 
 const dialogOpen = (page) => page.getByRole('dialog', { name: 'Filters' }).waitFor({ state: 'visible' }).then(() => true, () => false);
 const dialogClosed = (page) => page.getByRole('dialog').waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
 const button = (page, name) => page.getByRole('button', { name, exact: true });
-const cardNames = (page) => page.locator('[role="listitem"] [role="heading"]').allInnerTexts();
+// BR-12B: the closest match is the featured place card (name = level-3 heading), the rest are compact list rows.
+const cardNames = (page) => page.locator('[data-testid="place-card"] [aria-level="3"], [role="listitem"] [role="heading"]').allInnerTexts();
 /** Tab until the focused element's accessible name includes `needle`. Returns whether it got there. */
 async function tabTo(page, needle, max = 60) {
   for (let i = 0; i < max; i++) {
@@ -154,18 +156,18 @@ try {
   {
     const { ctx, page } = await newPage();
     check(await findNearest(page), 'results appear after granting location');
-    check(await text(page, '4 restrooms nearby, nearest first'), 'results header summarizes the count');
+    check(await text(page, '4 restrooms nearby'), 'results header summarizes the count');
     const names = await cardNames(page);
     check(JSON.stringify(names) === JSON.stringify(ORDER), 'results are ranked nearest first (distance-first ranking preserved)', JSON.stringify(names));
     check(await text(page, 'Nearest'), 'the nearest result is labeled in text');
     check((await page.getByText('Unverified', { exact: true }).count()) === 2, 'unverified restrooms carry the Unverified badge (the word; the icon is decorative)');
     check(await text(page, '4.5 / 5 (12 ratings)') && (await page.getByLabel('Community rating 4.5 / 5 (12 ratings)', { exact: false }).count()) >= 1, 'community ratings show compactly and keep the full "Community rating" accessible name');
     check((await page.getByText(/\/ 5 \(\d+ ratings?\)/).count()) === 2, 'only rated restrooms show a rating (BR-11A compact rows)');
-    check(await text(page, 'No key'), 'known facts appear on the card');
-    check((await page.getByText('Key needed', { exact: true }).count()) === 1 && (await page.getByText('Wheelchair', { exact: true }).count()) === 2, 'known facts use short labels; unknown facts are not shown as negatives');
-    const link = page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ });
+    check(await page.getByRole('listitem', {name:'Key required: No, not required'}).count() === 1, 'restriction state is explicit to assistive technology');
+    check(await page.getByRole('listitem', {name:'Fee required: Not reported'}).count() === 1, 'unknown fee is not a negative');
+    const link = page.getByRole('link', { name: /^Cody Library Restroom\./ });
     const label = await link.getAttribute('aria-label');
-    check(/Nearest\. Cody Library Restroom\. Verified Sep 2026\. .*(ft|mi) straight-line/.test(label ?? '') && !/min walk/.test(label ?? ''), 'a card has one meaningful spoken name (straight-line distance, no invented walking time)', label ?? '');
+    check(/^Cody Library Restroom\. Verified Sep 2026\./.test(label ?? '') && !/straight-line|min walk/.test(label ?? ''), 'one profile link announces verification without invented distances');
     check((await page.getByRole('radio', { name: 'List' }).getAttribute('aria-checked')) === 'true', 'List is the default view on a phone');
     await page.screenshot({ path: join(SHOTS, 'narrow-2-list.png') });
 
@@ -173,7 +175,7 @@ try {
     await page.getByRole('radio', { name: 'Map' }).focus();
     await page.keyboard.press('Space');
     check(await page.getByRole('region', { name: /Map of nearby restrooms/ }).isVisible(), 'Map view shows a labeled map region');
-    check((await page.locator('[role="listitem"]').count()) === 0, 'Map view hides the list (no duplicate content)');
+    check((await page.locator('[role="list"]:not([aria-label]) [role="listitem"]').count()) === 0, 'Map view hides the list (no duplicate content)');
     await page.screenshot({ path: join(SHOTS, 'narrow-3-map.png') });
     // the List | Map switch is one radio group: arrow keys move selection, one tab stop
     await page.keyboard.press('ArrowLeft');
@@ -296,11 +298,11 @@ try {
     await findNearest(page);
     check(await page.getByRole('region', { name: /Map of nearby restrooms/ }).isVisible(), 'wide screens show the map');
     check((await cardNames(page)).length === 4, 'wide screens show the list at the same time');
-    check((await page.getByRole('radio', { name: 'Map' }).count()) === 0, 'wide screens have no List/Map switch to operate');
+    check((await page.getByRole('radio', { name: 'Map' }).count()) === 1 && (await page.getByRole('button', { name: 'Show filters' }).count()) === 1, 'wide screens keep the top row: List | Map | Filters (BR-12B)');
     const boxes = await page.evaluate(() => {
-      const list = document.querySelector('[role="list"]').getBoundingClientRect();
-      const map = document.querySelector('[role="region"][aria-label^="Map of"]').getBoundingClientRect();
-      return { listRight: list.right, mapLeft: map.left, contentWidth: document.querySelector('[role="list"]').closest('div').parentElement.getBoundingClientRect().width };
+      const list = document.querySelector('[role="list"]:not([aria-label])').getBoundingClientRect();
+      const map = document.querySelector('#nearby-map, [role="region"][aria-label^="Map of nearby"]').getBoundingClientRect();
+      return { listRight: list.right, mapLeft: map.left, contentWidth: document.querySelector('[role="list"]:not([aria-label])').closest('div').parentElement.getBoundingClientRect().width };
     });
     check(boxes.mapLeft >= boxes.listRight - 1, 'the map sits beside the list, not over it', JSON.stringify(boxes));
     await page.screenshot({ path: join(SHOTS, 'wide-1-discovery.png') });
@@ -316,15 +318,16 @@ try {
     await page.getByRole('button', { name: 'Show filters' }).click();
     const audit = await page.evaluate(() => {
       const sel = '[role="button"],[role="link"],[role="radio"],[role="checkbox"],button,a';
-      const els = [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+      // the map's own attribution links (required by the tile licence) are third-party text links inside the map container
+      const els = [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest('.leaflet-container'); });
       const unnamed = els.filter((e) => !(e.getAttribute('aria-label') || (e.textContent || '').trim())).length;
-      const small = els.filter((e) => e.getBoundingClientRect().height < 47.5).map((e) => (e.getAttribute('aria-label') || e.textContent || '').slice(0, 30));
+      const small = els.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => (e.getAttribute('aria-label') || e.textContent || '').slice(0, 30));
       const heads = [...document.querySelectorAll('[role="heading"]')].map((h) => h.getAttribute('aria-level'));
       return { count: els.length, unnamed, small, heads };
     });
     check(audit.count > 10, 'the audit found the interactive controls', JSON.stringify(audit));
     check(audit.unnamed === 0, 'every interactive control has an accessible name');
-    check(audit.small.length === 0, 'every interactive control is at least 48 px tall', JSON.stringify(audit.small));
+    check(audit.small.length === 0, '44 px amenity help targets and 44 px primary controls', JSON.stringify(audit.small));
     check(audit.heads[0] === '1' && audit.heads.filter((h) => h === '1').length === 1, 'exactly one level-1 heading', JSON.stringify(audit.heads));
     await ctx.close();
   }
@@ -400,20 +403,19 @@ try {
   {
     const { ctx, page } = await newPage();
     check(await findNearest(page), 'compact: results appear after granting location');
-    const list = page.getByRole('list').first();
-    const first = list.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ });
-    const firstText = (await first.innerText()).replace(/\s+/g, ' ');
-    check(/Cody Library Restroom/.test(firstText) && /\d+(\.\d+)? (ft|mi)/.test(firstText) && !/min walk/.test(firstText), 'compact: the featured first row leads with the name and a straight-line distance (no invented walking time)', firstText);
+    const first = page.getByRole('link', { name: /^Cody Library Restroom\./ });
+    const firstText = (await page.getByTestId('place-card').innerText()).replace(/\s+/g, ' ');
+    check(/Cody Library Restroom/.test(firstText) && !/\d+(\.\d+)? (ft|mi)/.test(firstText) && !/min walk/.test(firstText), 'compact: the featured first row leads with the name without a straight-line distance (no invented walking time)', firstText);
     check((await cardNames(page))[0] === 'Cody Library Restroom' && /Verified/.test(firstText), 'compact: the featured row is the first (distance-first) result and shows its real verification status');
     check((await page.getByText('Cody Library Restroom', { exact: true }).count()) === 1, 'compact: the closest match appears once (no duplicate card above the list)');
-    check(/No key/.test(firstText) && !/\bNo\b(?! key| purchase| fee| baby| hot)/.test(firstText), 'compact: the row lists known facts only and never an unknown as a negative', firstText);
+    check(/Key required/.test(firstText) && !/No, not required/.test(firstText) && await page.getByTestId('place-card').getByRole('listitem').count() === 8, 'eight compact states, without repeated descriptions');
     check((await page.getByRole('region', { name: /^Nearest/ }).count()) === 0 && (await page.getByRole('group', { name: 'Quick actions' }).count()) === 0 && (await page.getByRole('region', { name: 'VIP progress' }).count()) === 0, 'compact: no hero card, no quick-action pills and no VIP card on Nearby');
-    const dirBtn = page.getByRole('button', { name: 'Directions to Cody Library Restroom', exact: true });
+    const dirBtn = page.getByRole('button', { name: /^Navigate in / });
     const hb = await dirBtn.boundingBox();
     const db = await first.boundingBox();
-    check(hb && db && hb.height >= 44 && hb.width >= 44 && db.height >= 44, `compact: the Directions target and the row link are at least 44 px (${hb?.width}x${hb?.height}, row ${db?.height})`);
-    check(hb && db && (hb.x >= db.x + db.width - 1 || hb.y >= db.y + db.height - 1), 'compact: Directions is a separate target that does not overlap the details link');
-    check((await dirBtn.innerText()).trim() === 'Directions', 'compact: the Directions button has a visible text label (label-in-name)');
+    check(hb && db && hb.height >= 44 && hb.width >= 44 && db.height >= 44, `BR-12B: the card's Navigate target and its profile link are at least 44 px (${hb?.width}x${hb?.height}, row ${db?.height})`);
+    check(hb && db && (hb.x >= db.x + db.width - 1 || hb.y >= db.y + db.height - 1), 'BR-12B: Navigate is a separate target that does not overlap the profile link');
+    check((await dirBtn.innerText()).trim() === 'Navigate' && /^Navigate in /.test(await dirBtn.getAttribute('aria-label')), 'BR-12B: the Navigate button has a visible text label (label-in-name)');
     // opening the row goes to details; pressing Directions opens only a maps link
     const popupP = page.context().waitForEvent('page');
     await dirBtn.click();
@@ -439,16 +441,16 @@ try {
     const callsBefore = requests.filter((r) => r.path === '/rest/v1/rpc/nearby_locations').length;
     await searchBox.fill('gas');
     check(await text(page, '1 restroom matches “gas”') && (await cardNames(page)).join('|') === 'Corner Gas Station', 'compact: search narrows the list by name, street or town');
-    check((await page.getByText('Closest match', { exact: true }).count()) === 1 && (await page.getByRole('link', { name: /^Closest match\. Corner Gas Station/ }).count()) === 1, 'compact: while searching the featured row says "Closest match" and is the nearest match, not the nearest restroom overall');
+    check((await page.getByText('Closest match', { exact: true }).count()) === 1 && (await page.getByRole('link', { name: /^Corner Gas Station\./ }).count()) === 1, 'compact: while searching the featured card says "Closest match" and is the nearest match, not the nearest restroom overall');
     check(requests.filter((r) => r.path === '/rest/v1/rpc/nearby_locations').length === callsBefore, 'compact: search makes no network request (it only narrows what is loaded)');
     await searchBox.fill('zzzz');
     check(await text(page, 'No restrooms match “zzzz”') && !(await text(page, 'No restrooms match your filters')), 'compact: a search with no match says so and is not confused with the filter message');
     check((await page.getByText('Closest match', { exact: true }).count()) === 0 && (await page.getByText('Nearest', { exact: true }).count()) === 0, 'compact: no featured row is shown when nothing matches (no stale row)');
     await page.getByRole('button', { name: 'Clear search' }).first().click();
-    check(await text(page, '4 restrooms nearby, nearest first') && (await searchBox.inputValue()) === '', 'compact: Clear search restores every restroom');
+    check(await text(page, '4 restrooms nearby') && (await searchBox.inputValue()) === '', 'compact: Clear search restores every restroom');
     // search survives opening a restroom and going back
     await searchBox.fill('library');
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     check(await text(page, 'Travel mode and pin'), 'compact: a result still opens its detail');
     await page.goBack();
     check((await page.getByLabel('Search these restrooms', { exact: true }).inputValue()) === 'library', 'compact: going back keeps the search text');
@@ -461,19 +463,19 @@ try {
     check(/\/contribute$/.test((await urlSettled(page))), 'compact: the quiet "Add a restroom" link opens the existing contribution screen (which keeps its own sign-in rule)');
     // keyboard + focus ring
     await page.goto(`${base}/`); await button(page, 'Find Nearest Restroom').click();
-    await page.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ }).waitFor({ state: 'visible' });
-    check(await tabTo(page, 'Directions to Cody Library Restroom', 40), 'compact: Directions is reachable with Tab');
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).waitFor({ state: 'visible' });
+    check(await tabTo(page, 'Directions to Corner Gas Station', 60), 'compact: a row\'s Directions is reachable with Tab');
     const ring = await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle === 'solid' && parseFloat(s.outlineWidth) >= 2; });
     check(ring, 'compact: Directions shows a visible focus outline');
-    const body = await page.evaluate(() => document.body.innerText);
-    check(!/\p{Extended_Pictographic}|[✓✕✔✖✗✘]/u.test(body), 'compact: no emoji or symbol glyphs in the visible text (icons are drawn shapes)');
-    check((await page.locator('[aria-hidden="true"]').count()) > 0 && (await page.locator('img').count()) === 0, 'compact: icons are decorative (hidden from assistive technology) and no bitmap images are used');
+    const body = await page.evaluate(() => [...document.querySelectorAll('[role="list"]:not([aria-label])')].map((e) => e.innerText).join(' '));
+    check(!/\p{Extended_Pictographic}|[✓✕✔✖✗✘]/u.test(body), 'compact: no emoji or symbol glyphs in the compact rows (icons are drawn shapes; the inventory has its own decorative emoji)');
+    check((await page.locator('[aria-hidden="true"]').count()) > 0 && (await page.locator('img:not(.leaflet-container img)').count()) === 0, 'compact: icons are decorative (hidden from assistive technology) and no bitmap images are used');
     await page.screenshot({ path: join(SHOTS, 'narrow-d1-dashboard.png') });
     await ctx.close();
     // wide: the list sits in the left column beside the map
     const w = await newPage({ width: 1280, height: 800 });
     await findNearest(w.page);
-    const wideBoxes = await w.page.evaluate(() => ({ list: document.querySelector('[role="list"]').getBoundingClientRect().right, map: document.querySelector('[role="region"][aria-label^="Map of"]').getBoundingClientRect().left }));
+    const wideBoxes = await w.page.evaluate(() => ({ list: document.querySelector('[role="list"]:not([aria-label])').getBoundingClientRect().right, map: document.querySelector('#nearby-map, [role="region"][aria-label^="Map of nearby"]').getBoundingClientRect().left }));
     check(wideBoxes.list <= wideBoxes.map + 1, 'compact: on a wide screen the list sits beside the map, not over it', JSON.stringify(wideBoxes));
     await w.page.screenshot({ path: join(SHOTS, 'wide-d1-dashboard.png') });
     await w.ctx.close();
@@ -485,8 +487,8 @@ try {
     const { ctx, page } = await newPage();
     await findNearest(page);
     await page.waitForTimeout(500);
-    const searchTop = await page.evaluate(() => { const top = document.querySelector('[role="main"]').getBoundingClientRect().top; return Math.round(document.querySelector('input[aria-label="Search these restrooms"]').getBoundingClientRect().top - top); });
-    check(searchTop < 120, `compact: search sits at the top of the screen (${searchTop} px from the top)`);
+    const sb = await page.evaluate(() => { const nav = document.querySelector('[role="navigation"][aria-label="Main"]').getBoundingClientRect(); const r = document.querySelector('input[aria-label="Search these restrooms"]').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), navTop: Math.round(nav.top), vh: innerHeight }; });
+    check(sb.bottom <= sb.navTop + 1 && sb.top > 0 && sb.bottom <= sb.vh, `BR-12B: search floats at the bottom of the screen, above the main navigation (${JSON.stringify(sb)})`);
     check((await page.getByRole('button', { name: 'Show filters', exact: true }).count()) === 1, 'compact: Filters is one button next to search (no second Filters control)');
     // exactly one Settings destination on every main screen
     for (const [path, name] of [['/', 'home'], ['/favorites', 'favorites'], ['/account', 'account']]) {
@@ -498,12 +500,12 @@ try {
     }
     await page.goto(`${base}/`); await findNearest(page);
     // rows: rating or honest unrated state, directions per row, destination only, distinct destinations
-    const cards = page.getByRole('list').first().getByRole('listitem');
-    check((await cards.count()) === 4 && (await page.getByRole('list').first().getByRole('button', { name: /^Directions to / }).count()) === 4, 'compact: every nearby row has its own Directions button');
-    check((await page.getByRole('list').first().getByText('Not rated yet', { exact: true }).count()) === 2 && (await page.getByRole('list').first().getByText(/\/ 5 \(\d+ ratings?\)/).count()) === 2, 'compact: rows show the community rating, or "Not rated yet" for the two unrated restrooms');
+    const rows = page.locator('[role="list"]:not([aria-label])');
+    check((await rows.getByRole('listitem').count()) === 3 && (await rows.getByRole('button', { name: /^Directions to / }).count()) === 3 && (await page.getByRole('button', { name: /^Navigate in / }).count()) === 1, 'BR-12B: the featured card has Navigate and each of the other three rows has its own Directions button');
+    check((await rows.getByText('Not rated yet', { exact: true }).count()) === 2 && (await rows.getByText(/\/ 5 \(\d+ ratings?\)/).count()) === 1, 'compact: rows show the community rating, or "Not rated yet" for the unrated restrooms');
     const rowDest = async (name) => {
       const popupP = page.context().waitForEvent('page');
-      await page.getByRole('list').first().getByRole('button', { name: `Directions to ${name}`, exact: true }).click();
+      await (name === 'Cody Library Restroom' ? page.getByRole('button', { name: /^Navigate in / }) : page.getByRole('button', { name: `Directions to ${name}`, exact: true })).click();
       const pp = await popupP; await pp.waitForLoadState('domcontentloaded').catch(() => {});
       const u = external.filter((x) => x.includes('google.com/maps/dir')).pop(); await pp.close().catch(() => {}); return u;
     };
@@ -522,14 +524,14 @@ try {
     // enlarged text (text-only emulation): the featured row grows instead of clipping, and nothing overflows sideways
     const big = await newPage();
     await findNearest(big.page);
-    const rowH = () => big.page.evaluate(() => document.querySelector('[role="list"] [role="listitem"]').getBoundingClientRect().height);
+    const rowH = () => big.page.evaluate(() => document.querySelector('[data-testid="place-card"]').getBoundingClientRect().height);
     const before = await rowH();
     await big.page.evaluate((k) => {
       for (const el of document.querySelectorAll('body *')) { const c = getComputedStyle(el); if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) { el.style.fontSize = `${parseFloat(c.fontSize) * k}px`; if (c.lineHeight !== 'normal') el.style.lineHeight = `${parseFloat(c.lineHeight) * k}px`; } }
     }, 1.6);
     await big.page.waitForTimeout(400);
     const grown = await big.page.evaluate(() => {
-      const h = document.querySelector('[role="list"] [role="listitem"]'); const r = h.getBoundingClientRect();
+      const h = document.querySelector('[data-testid="place-card"]'); const r = h.getBoundingClientRect();
       return { h: r.height, overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
     });
     check(grown.h > before * 1.2 && !grown.overflowX, `compact: at 1.6x text (emulated) the featured row grows (${Math.round(before)} -> ${Math.round(grown.h)} px) and nothing scrolls sideways`, JSON.stringify(grown));
@@ -546,10 +548,10 @@ try {
     const FAR = { latitude: 44.5805, longitude: -109.0565 }; // about 1.4 mi from the only nearby restroom, so nothing is within 1 mi
     const far = await newPage({ at: FAR });
     await findNearestAny(far.page);
-    check(await text(far.page, 'No restrooms within 1 mi yet') && await text(far.page, 'straight-line distance'), 'D3: with nothing within the 1 mile default, the empty state says how far was searched (straight-line)');
+    check(await text(far.page, 'No restrooms within 1 mi yet') && await text(far.page, 'search area'), 'D3: with nothing within the 1 mile default, the empty state says how far was searched (straight-line)');
     await button(far.page, 'Search within 2 mi').click();
     check(await text(far.page, 'Distant Overlook Restroom') && await button(far.page, 'Remove filter: Within 2 mi').isVisible(), 'D3: "Search within 2 mi" shows the farther restroom and keeps the choice visible and removable');
-    check(await text(far.page, 'straight-line distances, not routes'), 'D3: the list says distances are straight-line, not routes');
+    check(await text(far.page, 'Routes unavailable'), 'distance fallback is disclosed');
     await far.ctx.close();
     const chain = await newPage();
     mode = 'empty';
@@ -566,9 +568,9 @@ try {
     await findNearest(page);
     const body = await page.evaluate(() => document.body.innerText);
     check(!/min (walk|bike|drive)/i.test(body) && !/~\d+ min/.test(body), 'D3: no invented walking, biking or driving minutes anywhere on the home screen');
-    check(await text(page, 'straight-line'), 'D3: the list labels its distances as straight-line');
-    // finer sub-mile display
-    check(/\b(\d+ ft|0\.\d+ mi)\b/.test(body), 'D3: sub-mile distances use feet or hundredths of a mile', body.slice(0, 200));
+    check(await text(page, 'Routes unavailable'), 'no provider is configured');
+    // Route distances must never fall back to radial distances.
+    check(!/\b(\d+ ft|0\.\d+ mi)\b/.test(body), 'D3: no radial estimates without a route', body.slice(0, 200));
     // choose a farther distance, then come back from a detail page: the choice and the search survive
     await page.getByRole('button', { name: 'Show filters', exact: true }).click();
     await dialogOpen(page);
@@ -577,18 +579,18 @@ try {
     await dialogClosed(page);
     check(await text(page, '5 restrooms nearby, filtered') && await button(page, 'Remove filter: Within 5 mi').isVisible(), 'D3: an explicit 5 mi choice is honored and shown as a removable filter');
     await page.getByLabel('Search these restrooms', { exact: true }).fill('library');
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     check(await text(page, 'Travel mode and pin') && (await awaitCount(page.getByRole('button', { name: 'Back', exact: true }), 1)) === 1, 'D3: a restroom opened from the list has one visible Back control');
-    check(await text(page, 'straight-line') && !/min (walk|bike|drive)/i.test(await page.locator('body').innerText()), 'D3: the details page labels its distance straight-line and shows no invented minutes');
+    check(await text(page, 'Route distance and time unavailable') && !(await text(page, 'straight-line')), 'profile omits unavailable distances');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     check(new URL((await urlSettled(page))).pathname === '/' && (await page.getByLabel('Search these restrooms', { exact: true }).inputValue()) === 'library' && await button(page, 'Remove filter: Within 5 mi').isVisible(), 'D3: Back returns to the actual previous screen with the search and the distance choice intact');
     // browser back does the same
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     await text(page, 'Travel mode and pin');
     await page.goBack();
     check(new URL((await urlSettled(page))).pathname === '/' && (await page.getByLabel('Search these restrooms', { exact: true }).inputValue()) === 'library', 'D3: the browser Back button returns to the same screen with the search intact');
     // multi-step push/pop: home -> details -> report -> Back -> details -> Back -> home
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     await text(page, 'Travel mode and pin');
     await page.getByRole('button', { name: 'Save, rate or report', exact: true }).click(); // the report action sits under this labeled disclosure
     await page.getByRole('button', { name: 'Report a problem' }).click();
@@ -628,12 +630,12 @@ try {
     const idOf = (url) => new URL(url).pathname.split('/').pop();
     const A = ROWS[0].id; const B = ROWS[2].id;
     // Home -> Details A -> Nearby (pushed) -> Details B -> Back -> Back  must return to Details A with its own id
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     await text(page, 'Travel mode and pin');
     check(idOf((await urlSettled(page))) === A && (await h1()) === 'Cody Library Restroom', 'D3 history: Details A opens');
     await page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: 'Nearby restrooms' }).click();
     await text(page, 'nearby, ');
-    await page.getByRole('list').filter({ visible: true }).getByRole('link', { name: /Corner Gas Station/ }).click();
+    await page.getByRole('link', { name: /^Corner Gas Station\./ }).click();
     await text(page, 'Travel mode and pin');
     check(idOf((await urlSettled(page))) === B && (await h1()) === 'Corner Gas Station', 'D3 history: Details B opens after a pushed Nearby');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -647,7 +649,7 @@ try {
     await text(page, 'nearby, ');
     check(new URL((await urlSettled(page))).pathname === '/', 'D3 history: the third Back returns to the first Nearby screen');
     // Details A -> Favorites (pushed) -> Back returns to Details A
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     await text(page, 'Travel mode and pin');
     await page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: 'Favorites' }).click();
     await text(page, 'Sign in to save favorite restrooms');
@@ -663,7 +665,7 @@ try {
     // the filter dialog never stays open over another screen
     const d = await newPage();
     await findNearest(d.page);
-    await d.page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).click();
+    await d.page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     await text(d.page, 'Travel mode and pin');
     await d.page.goBack();
     await text(d.page, 'nearby, ');

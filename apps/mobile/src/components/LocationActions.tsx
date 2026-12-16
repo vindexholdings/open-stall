@@ -46,7 +46,7 @@ export function LocationActions({ location }: { location: PublicLocation }) {
  * A check-in is NOT a verification of the restroom or of any amenity, and it earns no points here. After a success a short optional
  * confirmation offers to add a detail (each opens the existing moderated single-field proposal) or just Skip/Done.
  */
-export function CheckInAction({ location, suggestions, onSuggest, compact = false }: { location: PublicLocation; suggestions: Fact[]; onSuggest: (fact: Fact) => void; compact?: boolean }) {
+export function CheckInAction({ location, suggestions, onSuggest, compact = false, afterCheckIn }: { afterCheckIn?: () => void; location: PublicLocation; suggestions: Fact[]; onSuggest: (fact: Fact) => void; compact?: boolean }) {
   const { rpc, status } = useAuth();
   const router = useRouter();
   const { state: access, request } = useUserLocation();
@@ -56,6 +56,7 @@ export function CheckInAction({ location, suggestions, onSuggest, compact = fals
   const inFlight = useRef(false);
 
   if (status === 'unavailable') {
+    if (afterCheckIn) return null;
     return <StatusBanner tone="info" title="Check-in needs an account" message="Accounts aren’t available in this build." />;
   }
 
@@ -84,7 +85,8 @@ export function CheckInAction({ location, suggestions, onSuggest, compact = fals
       }
       if (r.ok) {
         setNotice({ text: 'Checked in. Thanks!', error: false });
-        setConfirming(true);
+        if (afterCheckIn) afterCheckIn();
+        else setConfirming(true);
       } else if (r.uncertain) {
         setNotice({ text: uncertainWriteMessage('your check-in was recorded'), error: true, uncertain: true });
       } else {
@@ -99,9 +101,9 @@ export function CheckInAction({ location, suggestions, onSuggest, compact = fals
   const offered = suggestions.filter((f) => amenityField(f.key)).slice(0, 3);
   return (
     <View style={styles.stack}>
-      <PrimaryButton
-        label={busy ? 'Checking in…' : 'Check in'}
-        compact={compact}
+      <SecondaryButton
+        label={busy ? 'Checking in…' : afterCheckIn ? 'Check In + Amenities Correct' : 'Check in'}
+        tall={!compact}
         disabled={busy}
         onPress={() => void press()}
         accessibilityHint={status === 'signed-in' ? `Confirms you are within ${CHECKIN_RADIUS_METERS} meters of this restroom. Your position is not stored.` : 'Opens the sign-in screen, then returns you here.'}
@@ -129,12 +131,13 @@ export function CheckInAction({ location, suggestions, onSuggest, compact = fals
   );
 }
 
-function Signed({ location }: { location: PublicLocation }) {
+export function Signed({ location, ratingOnly = false, onRatingChange }: { location: PublicLocation; ratingOnly?: boolean; onRatingChange?: () => void }) {
   const { rpc } = useAuth();
   const { prefs } = usePreferences();
   const [saved, setSaved] = useState<boolean | null>(null);
   const [rating, setRating] = useState<number | null>(null);
   const [obs, setObs] = useState<ObservationKey[]>([]);
+  const [reviewState, setReviewState] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [hasReview, setHasReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -147,10 +150,11 @@ function Signed({ location }: { location: PublicLocation }) {
     if (!rpc) return;
     let cancelled = false;
     void (async () => {
-      const [favs, mine] = await Promise.all([listFavorites(rpc, null), fetchMyReview(rpc, location.id)]);
+      const [favs, mine] = await Promise.all([ratingOnly ? null : listFavorites(rpc, null), fetchMyReview(rpc, location.id)]);
       if (cancelled) return;
-      setStatusProblem(!favs.ok);
-      if (favs.ok) setSaved(favs.locations.some((l) => l.id === location.id));
+      setReviewState(mine.ok ? 'ready' : 'failed');
+      setStatusProblem(!!favs && !favs.ok);
+      if (favs?.ok) setSaved(favs.locations.some((l) => l.id === location.id));
       if (mine.ok && mine.review) {
         setRating(mine.review.rating);
         setObs(mine.review.observations);
@@ -160,7 +164,7 @@ function Signed({ location }: { location: PublicLocation }) {
     return () => {
       cancelled = true;
     };
-  }, [rpc, location.id, attempt]);
+  }, [rpc, location.id, attempt, ratingOnly]);
 
   if (!rpc) return null;
   const act = async (fn: () => Promise<{ ok: boolean; message?: string; uncertain?: boolean }>, success: string, uncertainWhat: string, after?: () => void) => {
@@ -195,7 +199,7 @@ function Signed({ location }: { location: PublicLocation }) {
   const rate = () => {
     const bad = validateRating(rating);
     if (bad) return setNotice({ text: bad, error: true });
-    return act(() => submitReview(rpc, location.id, rating!, prefs.mode, obs), 'Thanks. Your rating was saved.', 'your rating was saved', () => { setHasReview(true); });
+    return act(() => submitReview(rpc, location.id, rating!, prefs.mode, obs), 'Thanks. Your rating was saved.', 'your rating was saved', () => { setHasReview(true); onRatingChange?.(); });
   };
 
   return (
@@ -208,6 +212,7 @@ function Signed({ location }: { location: PublicLocation }) {
         )
       ) : null}
 
+      {!ratingOnly ? <>
       {statusProblem ? (
         <StatusBanner tone="warning" title="We couldn’t check your favorites" message="Saving is paused until we can tell whether this restroom is already saved.">
           <SecondaryButton label="Check again" onPress={() => setAttempt((n) => n + 1)} />
@@ -220,6 +225,12 @@ function Signed({ location }: { location: PublicLocation }) {
         onPress={() => void toggleSaved()}
       />
 
+      </> : null}
+      {reviewState === 'failed' ? (
+        <StatusBanner tone="warning" title="Couldn’t load your rating" message="Try again before making changes.">
+          <SecondaryButton label="Retry rating" onPress={() => setAttempt(n => n + 1)} />
+        </StatusBanner>
+      ) : reviewState === 'loading' ? <Text style={styles.hint}>Loading your rating…</Text> : <>
       <Text accessibilityRole="header" aria-level={3} style={styles.sub}>Rate this restroom</Text>
       <RadioGroup
         label="Rating"
@@ -237,10 +248,10 @@ function Signed({ location }: { location: PublicLocation }) {
         <SecondaryButton
           label="Remove my rating"
           disabled={busy}
-          onPress={() => void act(() => deleteMyReview(rpc, location.id), 'Your rating was removed.', 'your rating was removed', () => { setHasReview(false); setRating(null); setObs([]); })}
+          onPress={() => void act(() => deleteMyReview(rpc, location.id), 'Your rating was removed.', 'your rating was removed', () => { setHasReview(false); setRating(null); setObs([]); onRatingChange?.(); })}
         />
       ) : null}
-
+      </>}
     </View>
   );
 }

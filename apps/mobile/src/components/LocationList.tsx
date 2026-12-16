@@ -87,7 +87,7 @@ function Row({ item, onSelect, onDirections, last }: { item: LocationListItem; o
     item.tag,
     item.name,
     item.badge.label,
-    item.distance ? `${item.distance} straight-line` : item.distanceLabel,
+    item.distance ?? item.distanceLabel,
     item.subtitle,
     item.compact ? item.compact.spoken : item.facts?.join(', '),
     item.ratingText ?? 'Not rated yet',
@@ -127,7 +127,7 @@ function Row({ item, onSelect, onDirections, last }: { item: LocationListItem; o
           </View>
         ) : null}
       </Pressable>
-      {onDirections && item.distance ? (
+      {onDirections ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Directions to ${item.name}`}

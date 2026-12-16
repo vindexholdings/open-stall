@@ -111,8 +111,10 @@ const scaleText = (page, k) => page.evaluate((f) => {
 
 const overflowX = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 
-const featured = (page) => page.getByRole('link', { name: /^(Nearest|Closest match)\. / });
-const featuredRow = (page) => featured(page).locator('xpath=ancestor::*[@role="listitem"][1]');
+// BR-12B: the closest match is the featured place card (heading "Nearest" / "Closest match", small map, full inventory, Navigate), not a list row.
+const featuredRow = (page) => page.locator('[data-testid="place-card"]');
+const featured = (page) => featuredRow(page).getByRole('link', { name: /^[^.]+\. / });
+const inventory = (page) => featuredRow(page).getByRole('list', { name: 'Amenities and access' }).getByRole('listitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
 const home = async (page) => { await page.goto(`${base}/`); await button(page, 'Find Nearest Restroom').click(); await featured(page).first().waitFor({ state: 'visible' }); };
 const calls = (p) => requests.filter((r) => r.path === p).length;
 
@@ -124,17 +126,18 @@ try {
     const row = featuredRow(page);
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
     check(await featured(page).count() === 1 && /Cody Library Restroom/.test(rowText), 'home: the featured row names the nearest restroom, once');
-    check(/straight-line|\d+(\.\d+)? (ft|mi)/.test(rowText) && await row.getByRole('button', { name: 'Directions to Cody Library Restroom' }).count() === 1, 'home: the featured row keeps a straight-line distance and one-touch Directions');
-    check(/No key/.test(rowText) && /No purchase/.test(rowText) && /Wheelchair/.test(rowText) && /Hot water/.test(rowText), 'home: known facts are shown with short labels', rowText);
-    check(/not reported/.test(rowText) && !/\bNo (fee|baby)/.test(rowText), 'home: unreported facts are counted as "not reported", never as "No"', rowText);
+    check(!/\d+(\.\d+)? (ft|mi)/.test(rowText) && await row.getByRole('button', { name: /^Navigate in / }).count() === 1, 'home: the featured card omits unavailable distances and keeps one-touch Navigate');
+    const inv = await inventory(page);
+    check(inv[0] === 'Key required: No, not required' && inv[1] === 'Purchase required: No, not required' && inv[3] === 'Wheelchair accessible: Yes', 'home: known facts are shown in words in the complete inventory', inv.join(' | '));
+    check(inv[2] === 'Fee required: Not reported' && inv[5] === 'Baby changing: Not reported' && !inv.some((x) => /: No$/.test(x) && /Fee|Baby/.test(x)), 'home: unreported facts say "Not reported", never "No"', inv.join(' | '));
     check(await page.getByText('Behind the main entrance').count() === 0 && await page.getByText('Hours:').count() === 0, 'home: long-form details (hours, where) stay on the detail screen');
     const before = { nearby: calls('/rest/v1/rpc/nearby_locations'), detail: calls('/rest/v1/rpc/get_public_location'), geo: await page.evaluate(() => window.__geo) };
     const urlBefore = page.url();
-    await row.getByRole('button', { name: 'Directions to Cody Library Restroom' }).focus();
+    await row.getByRole('button', { name: /^Navigate in / }).focus();
     check(page.url() === urlBefore && calls('/rest/v1/rpc/get_public_location') === before.detail && await page.evaluate(() => window.__geo) === before.geo, 'home: no extra backend request and no new location request from the row');
     check(requests.every((r) => r.auth === null || r.auth === `Bearer ${ANON}`), 'home: signed-out discovery stays anonymous (only the public anon key is ever sent; no user token)');
-    const box = await row.getByRole('button', { name: 'Directions to Cody Library Restroom' }).boundingBox();
-    check(box.height >= 44 && box.width >= 44, 'home: the Directions target is at least 44 px', JSON.stringify(box));
+    const box = await row.getByRole('button', { name: /^Navigate in / }).boundingBox();
+    check(box.height >= 44 && box.width >= 44, 'home: the Navigate target is at least 44 px', JSON.stringify(box));
     await page.screenshot({ path: join(SHOTS, '390-home-featured.png') });
     // keyboard: the row link opens details with Enter
     await featured(page).focus();
@@ -151,14 +154,15 @@ try {
     const { ctx, page } = await newPage();
     await home(page);
     await page.getByLabel('Search these restrooms').fill('Quiet');
-    await page.getByRole('link', { name: /^Closest match\. Quiet Park Restroom/ }).waitFor({ state: 'visible' });
-    check(await featured(page).count() === 1, 'search: the featured row becomes the closest match and the tag says so');
+    await page.getByRole('link', { name: /^Quiet Park Restroom\./ }).waitFor({ state: 'visible' });
+    check(await featured(page).count() === 1 && await featuredRow(page).getByRole('heading', { name: 'Closest match', level: 2 }).count() === 1, 'search: the featured card becomes the closest match and the heading says so');
     const t = (await featuredRow(page).innerText()).replace(/\s+/g, ' ');
-    check(/\d+ not reported/.test(t) && !/\bNo (key|purchase|fee)/.test(t) && !/Wheelchair|Hot water/.test(t), 'unknowns: a place with nothing reported says "not reported" and invents nothing', t);
+    const invQ = await inventory(page);
+    check(invQ.length === 8 && invQ.every((x) => /: Not reported$/.test(x)), 'unknowns: a place with nothing reported says "Not reported" for every item and invents nothing', invQ.join(' | '));
     check(/Unverified/.test(t), 'unknowns: unverified status is stated on the row', t);
     await page.screenshot({ path: join(SHOTS, '390-home-featured-unknown.png') });
     await page.getByLabel('Search these restrooms').fill('');
-    await page.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ }).waitFor({ state: 'visible' });
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).waitFor({ state: 'visible' });
     check(await featured(page).count() === 1, 'search: clearing it returns the nearest restroom to the featured row');
     await page.getByRole('button', { name: /^Show filters/ }).click();
     await page.getByRole('dialog').waitFor({ state: 'visible' });
@@ -172,19 +176,19 @@ try {
     const reqStart = requests.length;
     await home(page);
     const search = page.getByLabel('Search these restrooms');
-    const nameOf = async () => (await featured(page).getAttribute('aria-label')).split('. ')[1];
+    const nameOf = async () => (await featured(page).getAttribute('aria-label')).split('. ')[0];
     check(await nameOf() === 'Cody Library Restroom', 'round trip: A (Cody Library Restroom) is nearest');
     await search.fill('Corner');
-    await page.getByRole('link', { name: /^Closest match\. Corner Gas Station/ }).waitFor({ state: 'visible' });
-    check(!/Wheelchair|Hot water/.test(await featuredRow(page).innerText()), 'round trip: B (Corner Gas Station) is featured with none of A’s facts');
+    await page.getByRole('link', { name: /^Corner Gas Station\./ }).waitFor({ state: 'visible' });
+    check(!(await inventory(page)).some((x) => /(Wheelchair accessible|Hot water): Yes/.test(x)), 'round trip: B (Corner Gas Station) is featured with none of A’s facts');
     await search.fill('');
-    await page.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ }).waitFor({ state: 'visible' });
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).waitFor({ state: 'visible' });
     check(await nameOf() === 'Cody Library Restroom', 'round trip: A is nearest again');
     await search.fill('zzzz-no-such-restroom');
     await featured(page).waitFor({ state: 'detached' }).catch(() => {});
     check(await featured(page).count() === 0, 'no result: no featured row is shown (no stale row)');
     await search.fill('');
-    await page.getByRole('link', { name: /^Nearest\. Cody Library Restroom/ }).waitFor({ state: 'visible' });
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).waitFor({ state: 'visible' });
     check(await nameOf() === 'Cody Library Restroom', 'no result: A -> none -> A returns the featured row');
     const mine = requests.slice(reqStart);
     check(mine.filter((r) => r.path === '/rest/v1/rpc/get_public_location').length === 0 && mine.every((r) => r.auth === null || r.auth === `Bearer ${ANON}`), 'round trip: no detail request and no user token in this flow');
@@ -195,15 +199,15 @@ try {
       const { ctx, page } = await newPage({ width: w, height: h });
       await home(page);
       check(!(await overflowX(page)), `${tag}: nothing scrolls sideways`);
-      const inside = await featuredRow(page).evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].every((c) => c.getBoundingClientRect().right <= r.right + 1); });
+      const inside = await featuredRow(page).evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].filter((c) => !c.closest('.leaflet-container')).every((c) => c.getBoundingClientRect().right <= r.right + 1); });
       check(inside, `${tag}: row content stays inside the row`);
       await page.screenshot({ path: join(SHOTS, `${tag}-home-featured.png`) });
       if (tag !== 'wide') {
         await scaleText(page, 2); await page.waitForTimeout(400);
         check(!(await overflowX(page)), `${tag} at 200% text: nothing scrolls sideways`);
-        const d = await featuredRow(page).getByRole('button', { name: 'Directions to Cody Library Restroom' }).boundingBox();
-        check(!!d && d.height >= 44 && d.width >= 44, `${tag} at 200% text: Directions keeps a 44 px target`, JSON.stringify(d));
-        const inside2 = await featuredRow(page).evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].every((c) => c.getBoundingClientRect().right <= r.right + 1); });
+        const d = await featuredRow(page).getByRole('button', { name: /^Navigate in / }).boundingBox();
+        check(!!d && d.height >= 44 && d.width >= 44, `${tag} at 200% text: Navigate keeps a 44 px target`, JSON.stringify(d));
+        const inside2 = await featuredRow(page).evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].filter((c) => !c.closest('.leaflet-container')).every((c) => c.getBoundingClientRect().right <= r.right + 1); });
         check(inside2, `${tag} at 200% text: row content stays inside the row`);
         await featuredRow(page).evaluate((el) => el.scrollIntoView({ block: 'start' })); await page.waitForTimeout(150);
         await page.screenshot({ path: join(SHOTS, `${tag}-home-featured-text200.png`) });

@@ -15,7 +15,7 @@ import { applyTileEvent, initialFacts, statusCopy, TILE_TIMEOUT_MS, tileStatusOf
 import type { MapViewProps } from './types';
 
 
-export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, label }: MapViewProps) {
+export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, compact, id, label }: MapViewProps) {
   // Callers pass fresh arrays every render; rebuild the page only when the content really changes.
   const key = useMemo(
     () => JSON.stringify([center, userLocation ?? null, markers.map((m) => [m.id, m.coordinates, m.label, !!m.selected, m.variant ?? ''])]),
@@ -39,11 +39,11 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         selected: colors.accentStrong,
         unverified: colors.status.unverified.fg,
         user: colors.text,
-      }, leafletAssets, { satellite: SATELLITE, layer: layer.id, seq, page }),
+      }, leafletAssets, { satellite: SATELLITE, layer: layer.id, seq, page, compact, numbered: id === 'nearby-map' }),
     };
     // A retry or changed content rebuilds the page (new identity) on the layer chosen now; a layer switch alone never reloads it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, attempt]);
+  }, [key, attempt, compact, id]);
   const html = built.html;
   const pageRef = useRef(built.page);
   useEffect(() => {
@@ -105,7 +105,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
   const copy = statusCopy(status);
   return (
     <View style={styles.wrap}>
-      {mapLayers.length > 1 ? (
+      {!compact && mapLayers.length > 1 ? (
         <View accessibilityRole="radiogroup" accessibilityLabel="Map layer" style={styles.actions}>
           {mapLayers.map((l) => (
             <Pressable
@@ -137,7 +137,9 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
           onShouldStartLoadWithRequest={(req) => req.url === 'about:blank' || req.url.startsWith('data:') || req.url.startsWith('https://')}
         />
       </View>
-      {copy ? (
+      {copy && status === 'placeholder' ? (
+        <Text style={{fontSize:12, color:colors.textMuted}}>QA placeholder map · Test build · Test data</Text>
+      ) : copy ? (
         <View accessibilityLiveRegion="polite" style={styles.notice}>
           <Text style={styles.title}>{copy.title}</Text>
           <Text style={styles.detail}>{copy.detail}</Text>
@@ -162,7 +164,7 @@ function NoticeButton({ label, onPress }: { label: string; onPress: () => void }
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.sm },
+  wrap: { gap: 2 },
   container: { borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surfaceMuted },
   notice: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, padding: spacing.md, backgroundColor: colors.surface },
   title: { fontSize: typography.body.fontSize, fontWeight: '700', color: colors.text },

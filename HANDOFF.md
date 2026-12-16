@@ -1,3 +1,20 @@
+## PR #20 · Navigation visibility and community review
+
+The latest owner refinements supersede the earlier layout requirements below. [Browser comparison](docs/evidence/pr20/) · [Original prototype](docs/design-reference/approved-prototype/) · [Routing and sort semantics](docs/ROUTING.md).
+
+Check Home and the selected pin before any scroll. Both place travel mode and the primary action pair ahead of the inventory. The full profile retains actions below the inventory. Tap a compact state to explain or correct it. The verification controls submit attested proposals for human review. A confirmation sends only listed facts. A correction sends only changed, definite answers. Unknown-only locations offer correction and check-in without a blanket confirmation. Combined check-in and confirmation are separate steps. Check-in can succeed even if the proposal is canceled or rejected. Existing pending-submission limits apply.
+
+No paid provider or hosted change. Distance and time require approved routing configuration and opt-in. Local fixture evidence uses the unavailable state. Independent QA on the delivery SHA precedes any owner device request.
+
+## Approved interface implementation · PR #20
+
+Review on `delivery/br12b-home-map` against `claude-local`. [Rendered browser captures](docs/evidence/approved-ui/) use local QA data and placeholder tiles. Physical iPhone safe-area, VoiceOver and real map/navigation handoff still require device review.
+
+- Nearby ranks by straight-line distance after filtering. Remember filters on this device is opt-in, applies across accounts on that device and excludes queries and coordinates. Uncheck it and apply to forget. No fee requires an explicit free report.
+- Map numbers correspond to the accessible selection list. Open the selected card for the full inventory, corrections and Ratings & reviews.
+- The public rating is the existing average and count. The signed-in editor uses the existing personal rating and observation RPCs. Written reviews, votes, summaries and star distributions need a reviewed data contract and moderation safeguards. See PUBLIC_REVIEWS_FEASIBILITY.md. No hosted schema changes or routing provider added.
+- Run the [device checklist](MOBILE_QA.md) before accepting the native layout. Keep the branch unmerged pending owner review.
+
 ## OWNER DEVICE FEEDBACK — 2026-12-12 — supersedes BR-11A visual acceptance target
 
 Physical iPhone launched and detail screenshot supplied; visual approval NOT PASSED. Back control clipped at top; fix native safe area. Other device checklist items not established. Release next bounded UI iteration; do not wait for visual approval of rejected design. Work review independently; Claude implement. Preserve approved palette and professional brand.
@@ -57,7 +74,21 @@ Durable decisions already made. Do not silently overwrite; to change one, record
 
 ---
 
+# CODEX DEVELOPMENT HANDOFF
+
+## BR-12B ready for independent review · 2026-12-13
+
+PR #20 continues Claude's 0d3b8b7 and 7918b07 on delivery/br12b-home-map. Current code and tests are 833fe8c918e05f3317a53f542b00fe8bad4054fd. Browser evidence is 0415a9e0cda37cb3e5a25bb3fffe0717d6513876 under docs/evidence/br12b. This entry supersedes section 3 of CODEX_HANDOFF.md for the current delivery.
+
+The identity opens the profile. Eight separate help controls open the moderated correction sheet. Both cards end with travel mode, Check in and destination-only Navigate. Apple Maps discloses its bike fallback. The native compact preview suppresses zoom controls and the layer picker. Removing a selected place clears the stale selection. The three access requirements remain independent.
+
+Local npm run check passed with 711 tests, zero lint errors, 17 warnings, typecheck and secret scan. npm run test:e2e:home-map passed 65 checks and npm run qa:selftest passed 69. Full hosted CI is separate. Claude should review the action boundaries, correction target, native preview, privacy and verification status. Work owns product acceptance. Device checks remain open in MOBILE_QA section 16, including Back clearance, VoiceOver, keyboard and Dynamic Type. Scrolling is required to reach the bottom actions on small phones. Real in-app routing remains pending provider selection.
+
 # CLAUDE HANDOFF
+
+## TRANSITION: Claude -> Codex development handoff written; BR-12B preserved, UNREVIEWED (2026-12-13)
+
+Per Jake's direction, Claude stopped implementation and wrote `CODEX_HANDOFF.md` (canonical commit `f5ef889`; unintegrated: `delivery/br12b-home-map`, source `0d3b8b7`, tests and limits listed there). Claude moves to independent review/security audit when assigned. The hourly :30 development routine is stopped (disabled, not deleted). No merges, no history rewrite, no hosted change; all branches and PRs #1/#2 untouched. Start from CODEX_HANDOFF.md.
 
 ## BR-12A C1 CORRECTED (independent access-restriction definitions); status NEEDS_CHATGPT_REVIEW (2026-12-13)
 

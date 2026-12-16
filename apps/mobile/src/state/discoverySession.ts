@@ -5,8 +5,8 @@ type Saved = { filters: LocationFilters; view: ResultsView; query: string };
 
 /**
  * What the user chose on the discovery screen (filters, List | Map, the search text), kept for this app session only. Opening a
- * restroom and coming back remounts the screen; without this the filters and view would silently reset. Nothing is
- * persisted to disk or sent anywhere, and a page reload starts fresh.
+ * restroom and coming back remounts the screen; without this the filters and view would silently reset. Only explicitly remembered filters are
+ * persisted by useSavedFilters. Search and view remain session-only.
  */
 let saved: Saved = { filters: DEFAULT_FILTERS, view: 'list', query: '' };
 
