@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   // two columns at normal phone text (each cell is about half the width); a cell cannot get narrower than 130, so large text wraps to one column
   cell: { flexGrow: 1, flexShrink: 1, flexBasis: 130, ...(Platform.OS === 'web' ? ({ minWidth: 'auto' } as object) : { minWidth: 0 }), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   cellLarge: { flexBasis: '100%' },
-  titleRow: { flexGrow: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  titleRow: { flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3 },
   emoji: { fontSize: 18, lineHeight: 22 },
   label: { flexGrow: 1, fontSize: 13, lineHeight: 16, fontWeight: '600', color: colors.text, flexShrink: 1 },
   mark: { width: 20, height: 20, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },

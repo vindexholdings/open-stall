@@ -157,7 +157,7 @@ const measureDetail = (page) => page.evaluate((libName) => {
   const name = q('[role="heading"]').find((e) => (e.textContent || '').trim() === libName);
   const checkIn = byLabel(/^Check in/i) ?? byLabel(/check.?in/i);
   const apple = byLabel(/Apple Maps/i); const google = byLabel(/Google Maps/i);
-  const corrections = q('[role="button"],button').filter((e) => /^(Suggest a correction|Correct|Report)/i.test((e.getAttribute('aria-label') || '').trim()) || /^\?$/.test((e.textContent || '').trim()));
+  const corrections = q('[aria-label="Amenities and access"] [role="button"]').filter(e => /^(Correct|Add) /.test(e.getAttribute("aria-label") || ""));
   const mapEl = document.querySelector('.leaflet-container');
   const scroller = [...document.querySelectorAll('div')].filter((d) => { const s = getComputedStyle(d); return /(auto|scroll)/.test(s.overflowY) && d.scrollHeight > d.clientHeight; }).sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
   const aboveNav = (b) => !!b && b.bottom <= navTop;

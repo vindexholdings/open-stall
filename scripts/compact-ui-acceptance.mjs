@@ -8,7 +8,7 @@ export async function runAcceptance(ctx) {
   // ---- Nearby 390x844 (BR-12B supersedes the BR-11A "three rows" density target: the first screen is now the featured closest-match card with its small map,
   // complete inventory and Navigate, above the floating search and the bottom navigation). The closest place must be fully usable there, and no place may be repeated.
   const n = record['nearby-390'];
-  check(n.usableAboveNav.length >= 1 && n.usableAboveNav[0] === LIB.name, `Nearby 390x844 (BR-12B): the featured closest-match card (name, distance and status above the floating search and the bottom nav; Navigate is a 44 px target, reached by scrolling in the placeholder-map fixture) (${n.usableAboveNav.length}: ${n.usableAboveNav.join(', ')})`, JSON.stringify(n.usableAboveNav));
+  check(n.usableAboveNav.length >= 1 && n.usableAboveNav[0] === LIB.name, `Nearby 390x844 (BR-12B): the featured closest-match card (name, distance and status above the floating search and the bottom nav; Navigate is a 44 px target, visible before scrolling in the placeholder-map fixture) (${n.usableAboveNav.length}: ${n.usableAboveNav.join(', ')})`, JSON.stringify(n.usableAboveNav));
   check(n.rows.every((r) => r.top !== undefined) && new Set(n.rows.map((r) => r.name)).size === n.rows.length, 'Nearby: every place appears once (the closest match is the featured first row, not a duplicate card)');
   console.log(`INFO Nearby (BR-12B): the featured place name sits at ${n.firstRowTop} px (below the List | Map | Filters row, the summary and the small map; BR-11A had the first row name at 248 px at default text)`);
   check(n.scrollHeight > 0, `Nearby: the page scrolls (${n.scrollHeight} px; BR-11A measured 866 px, the BR-12B first screen carries the whole inventory of the closest place)`);
@@ -34,7 +34,7 @@ export async function runAcceptance(ctx) {
     const dirs = page.getByRole('button', { name: /^Navigate in / });
     const rb = await row.boundingBox(); const db = await dirs.boundingBox();
     check(rb && db && db.width >= 44 && db.height >= 44 && (db.x >= rb.x + rb.width - 1 || db.y >= rb.y + rb.height - 1), 'Row: Directions is a separate 44 px target that does not overlap the details link', JSON.stringify({ rb, db }));
-    check(/^Navigate in /.test((await dirs.innerText()).trim()), 'Row: the Navigate button shows a visible text label that its accessible name contains (label-in-name)');
+    check((await dirs.innerText()).trim() === 'Navigate' && /^Navigate in /.test(await dirs.getAttribute('aria-label')), 'Row: the Navigate button shows a visible text label that its accessible name contains (label-in-name)');
     const popup = page.context().waitForEvent('page', { timeout: 5000 }).catch(() => null);
     await dirs.click();
     const p = await popup; if (p) await p.close().catch(() => {});
