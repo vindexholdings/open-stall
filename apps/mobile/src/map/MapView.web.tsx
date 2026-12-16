@@ -140,6 +140,8 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         }).addTo(map);
         const text = document.createElement('span');
         text.textContent = mk.label;
+        // Leaflet creates an SVG path. Give the named graphic an explicit role. The adjacent list provides keyboard actions.
+        marker.getElement()?.setAttribute('role', 'img');
         marker.getElement()?.setAttribute('aria-label', mk.label);
         if (!compact && id !== 'nearby-map') marker.bindTooltip(text);
         if (id === 'nearby-map') {

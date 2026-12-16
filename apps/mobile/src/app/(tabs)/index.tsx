@@ -28,6 +28,7 @@ import { SearchBar } from '../../components/Dashboard';
 import { Icon } from '../../components/Icon';
 import { enterActivates, useFocusStyle } from '../../components/focus';
 import { FilterPanel } from '../../components/FilterPanel';
+import { FocusButton } from '../../components/FocusButton';
 import { CommunityBar } from '../../components/CommunityBar';
 import { CorrectionSheet, type CorrectionTarget } from '../../components/CorrectionSheet';
 import { CheckInAction } from '../../components/LocationActions';
@@ -297,24 +298,6 @@ export default function NearbyScreen() {
     {placeCard(closest, { heading: sort === 'My Filters' ? 'My Filters' : searching || activeFilters > 0 ? 'Closest match' : 'Nearest', withMap: true })}
     <CommunityBar key={"verify-"+closest.id} location={closest} open={target => setSheet({id:closest.id,target})} />
   </> : null;
-  const selectedCard = selected ? (
-    <View style={styles.selection}>
-
-      {placeCard(selected, {})}
-      <CommunityBar key={"verify-"+selected.id} location={selected} open={target => setSheet({id:selected.id,target})} />
-      {!wide ? <View style={styles.pinList}>
-        {results.map((place, i) => (
-          <Pressable key={place.id} accessibilityRole="button" accessibilityLabel={`Select pin ${i + 1}, ${place.name}`}
-            accessibilityState={{ selected: place.id === selected.id }} onPress={() => setSelectedId(place.id)}
-            style={[styles.pinRow, place.id === selected.id && styles.chosen]}>
-            <Text style={styles.pinName}>{i + 1}　{place.name}</Text>
-            <Text style={styles.summary}>{routeLabel(routes?.get(place.id))}</Text>
-          </Pressable>
-        ))}
-      </View> : null}
-    </View>
-  ) : null;
-
   const controls = origin ? (
     <>
       <FilterPanel remember={remember} filters={filters} onChange={(next, persist) => {
@@ -333,21 +316,40 @@ export default function NearbyScreen() {
 
   // Top row: List | Map | Filters (equal controls). The filter dialog hangs off the Filters button; search floats at the bottom (Screen overlay).
   const chooser = <View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Sort: ${sort}`} accessibilityState={{expanded: choosing}}
+    <FocusButton accessibilityRole="button" accessibilityLabel={`Sort: ${sort}`} accessibilityState={{expanded: choosing}}
       onPress={() => setChoosing(!choosing)} style={styles.sort}>
       <Text style={styles.sortText}>{sort} ▾</Text>
       <Text style={styles.routeNote}>{routes ? '© OpenStreetMap contributors' : routing.pending ? 'Routing…' : 'Routes unavailable'}</Text>
-    </Pressable>
+    </FocusButton>
     {choosing ? <View style={styles.pinList}>
       {['My Filters', 'Distance + My Filters', 'Distance'].map(option =>
-        <Pressable key={option} accessibilityRole="button" accessibilityState={{selected: sort === option}}
+        <FocusButton key={option} accessibilityRole="button" accessibilityState={{selected: sort === option}}
           onPress={() => { setSort(option); setChoosing(false); }} style={styles.pinRow}>
           <Text style={styles.pinName}>{option}</Text>
-        </Pressable>)}
+        </FocusButton>)}
       <Text style={styles.summary}>My Filters sorts by name. Distance skips saved filters. Without routes, distance modes use nearby search order. Navigate opens your maps app.</Text>
     </View> : null}
     {routingConfigured && choosing ? <SecondaryButton label={routing.allowed ? 'Stop sharing location for routes' : 'Share location and destinations with routing server for this screen'} onPress={() => routing.allow(!routing.allowed)} /> : null}
   </View>;
+  const selectedCard = selected ? (
+    <View style={styles.selection}>
+
+      {placeCard(selected, {})}
+      <CommunityBar key={"verify-"+selected.id} location={selected} open={target => setSheet({id:selected.id,target})} />
+      {!wide ? chooser : null}
+      {!wide ? <View style={styles.pinList}>
+        {results.map((place, i) => (
+          <FocusButton key={place.id} accessibilityRole="button" accessibilityLabel={`Select pin ${i + 1}, ${place.name}`}
+            accessibilityState={{ selected: place.id === selected.id }} onPress={() => setSelectedId(place.id)}
+            style={[styles.pinRow, place.id === selected.id && styles.chosen]}>
+            <Text style={styles.pinName}>{i + 1}　{place.name}</Text>
+            <Text style={styles.summary}>{routeLabel(routes?.get(place.id))}</Text>
+          </FocusButton>
+        ))}
+      </View> : null}
+    </View>
+  ) : null;
+
   const topRow = origin ? (
     <>
       <ViewControls view={view} onView={v => { setChoosing(false); setView(v); }} activeFilters={activeFilters} onOpenFilters={() => setFiltersOpen(true)} buttonRef={filterButton} />
@@ -386,7 +388,7 @@ export default function NearbyScreen() {
           <>
             {view === 'map' ? map : chooser}
             {view === 'map' ? selectedCard : featured}
-            {view === 'map' ? chooser : null}
+            {view === 'map' && !selected ? chooser : null}
             {controls}
             {empty}
             {view !== 'map' && list ? <><Text accessibilityRole="header" style={styles.other}>Also nearby</Text>{list}</> : null}
