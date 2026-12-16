@@ -335,6 +335,9 @@ No install, paid build or account upgrade is needed. A bundle that builds is **n
 
 ## 16. Nearby Home/List/Map (BR-12B): additions to the iPhone checklist (device behavior NOT RUN)
 
+**PR #20 refinement.** After independent QA, check Home Navigate and Map pin 2 before scrolling, including the smaller screen and enlarged text. Verify 44-point targets, compact yes/no/unknown symbols and spoken labels. Try each sort mode with saved filters. Confirm that Distance leaves preferences intact. Check unavailable routing and external maps handoff. In the QA mock, send two changed amenities together and verify a single pending edit without unchanged or unsure values. Try check-in plus confirmation and cancel the confirmation after checking in. Record each outcome separately.
+
+
 **Status.** BR-12B is delivered on `delivery/br12b-home-map` and awaits Claude's technical review and Work's product review. It changes ONLY the Nearby screen's layout and interaction (no schema, RPC, auth, moderation, reward, provider, dependency or hosted change). Browser evidence uses a local mock. Verify the following on the phone. **No phone, VoiceOver, Dynamic Type, keyboard-overlap-on-device or visual acceptance is claimed.**
 
 **What the iPhone should show (replaces checklist items 2, 3 and 10 of section 15 where they conflict).**

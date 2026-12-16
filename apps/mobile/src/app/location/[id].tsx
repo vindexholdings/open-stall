@@ -2,8 +2,7 @@ import {
   communityRatingDetail,
   amenityInventory,
   groupDetailFacts,
-  distanceMeters,
-  formatDistance,
+
   hoursLabel,
   navigationNote,
   parseLocationId,
@@ -16,10 +15,12 @@ import {
 } from '@open-stall/domain';
 import { colors, layoutFor, radii, spacing, typography } from '@open-stall/ui';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { routeLabel, routingConfigured, useRoutes } from '../../state/useRoutes';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { usePreferences } from '../../account/preferences';
 import { AmenityInventory } from '../../components/AmenityInventory';
+import { CommunityBar } from '../../components/CommunityBar';
 import { CorrectionSheet, type CorrectionTarget } from '../../components/CorrectionSheet';
 import { Disclosure } from '../../components/Disclosure';
 import { useFocusStyle } from '../../components/focus';
@@ -104,6 +105,8 @@ export default function LocationDetail() {
   }, [id, attempt]);
 
   const current = load && load.id === id ? load : null;
+  const origin = access.kind === 'ready' ? access.coordinates : null;
+  const routing = useRoutes(origin, current?.status === 'ready' ? [current.location] : [], mode);
   const backToSearch = <SecondaryButton label="Find nearby restrooms" onPress={() => router.replace('/')} />;
 
   if (!id) {
@@ -154,8 +157,7 @@ export default function LocationDetail() {
   if (params.view === 'reviews') {
     return <Ratings location={l} cached={current.fromCache} refresh={() => setAttempt(n => n + 1)} />;
   }
-  const origin = access.kind === 'ready' ? access.coordinates : null;
-  const meters = origin ? distanceMeters(origin, l.coordinates) : null;
+  const route = routeLabel(routing.routes?.get(l.id));
   const groups = groupDetailFacts(l);
   const hours = hoursLabel(l.openingHours);
   const rating = communityRatingDetail(l.averageRating, l.ratingCount);
@@ -173,13 +175,8 @@ export default function LocationDetail() {
   const identity = (
     <View style={styles.summary}>
       {address ? <Text style={styles.addr}>{address}</Text> : null}
-      {meters !== null ? (
-        <View style={styles.iconLine} accessible accessibilityLabel={`${formatDistance(meters)} away, straight-line distance`} accessibilityLiveRegion="polite">
-          <Icon name="pin" size={16} color={colors.primaryStrong} inner={colors.background} />
-          <Text style={styles.strongSmall}>{formatDistance(meters)}</Text>
-          <Text style={styles.addr}>straight-line, not a route</Text>
-        </View>
-      ) : null}
+      <Text style={styles.addr}>{route ? route + ' · © OpenStreetMap contributors' : routing.pending ? 'Routing…' : 'Route distance and time unavailable'}</Text>
+      {routingConfigured && origin ? <SecondaryButton label={routing.allowed ? 'Stop sharing location for routes' : 'Share location and destination with routing server for this screen'} onPress={() => routing.allow(!routing.allowed)} /> : null}
       <View style={styles.badges}>
         <VerificationBadge badge={verificationBadge(l)} />
         <View style={[styles.iconLine, styles.ratingGroup]}>
@@ -223,7 +220,7 @@ export default function LocationDetail() {
         <PrimaryButton compact
           label={`Navigate in ${providerName(provider)}`}
           onPress={() => void nav.go(l.coordinates, mode)}
-          accessibilityHint={`Opens ${mode} directions to this restroom in ${providerName(provider)}. Straight-line distance only; the route comes from that app.`}
+          accessibilityHint={`Opens ${mode} directions to this restroom in ${providerName(provider)}. That app provides the route.`}
         />
         {nav.result && !nav.result.ok ? nav.notice : null}
       </View>
@@ -235,8 +232,8 @@ export default function LocationDetail() {
       <SecondaryButton label="Ratings & reviews" onPress={() => router.push({ pathname: '/location/[id]', params: { id: l.id, view: 'reviews' } })} />
       <Disclosure id="map-travel" title="Travel mode and pin">
         <Text style={styles.body}>
-          {meters !== null
-            ? `${formatDistance(meters)} away (straight-line, not a walking route).`
+          {origin
+            ? route ?? 'Route distance and time unavailable. Navigate opens your maps app.'
             : 'Distance isn’t shown because your location isn’t shared. The map and directions still work.'}
         </Text>
         <RadioGroup
@@ -276,6 +273,7 @@ export default function LocationDetail() {
             {identity}
             <AmenityInventory items={inventory} onHelp={onHelp} />
             {actions}
+            <CommunityBar location={l} open={openSheet} />
           </View>
           <View style={styles.wideSide}>
             {map}
@@ -290,6 +288,7 @@ export default function LocationDetail() {
             {map}
             <AmenityInventory items={inventory} onHelp={onHelp} />
             {actions}
+            <CommunityBar location={l} open={openSheet} />
           </View>
           {secondary}
           <LocationActions location={l} />

@@ -5,12 +5,12 @@ import {
   countActiveFilters,
   DEFAULT_FILTERS,
   listingFacts,
-  formatDistance,
+
   navigationNote,
   nearestVerifiedContext,
   nextWiderRadius,
   radiusLabel,
-  resultsSummary,
+
   searchLocations,
   type TravelMode,
   verificationBadge,
@@ -21,12 +21,14 @@ import { getDiscoverySession, saveDiscoverySession, type ResultsView } from '../
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AccessibilityInfo, findNodeHandle, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance, type ViewStyle } from 'react-native';
+import { routeLabel, routingConfigured, useRoutes } from '../../state/useRoutes';
 import { useSavedFilters } from '../../state/useSavedFilters';
 import { usePreferences } from '../../account/preferences';
 import { SearchBar } from '../../components/Dashboard';
 import { Icon } from '../../components/Icon';
 import { enterActivates, useFocusStyle } from '../../components/focus';
 import { FilterPanel } from '../../components/FilterPanel';
+import { CommunityBar } from '../../components/CommunityBar';
 import { CorrectionSheet, type CorrectionTarget } from '../../components/CorrectionSheet';
 import { CheckInAction } from '../../components/LocationActions';
 import { SegmentedControl } from '../../components/SegmentedControl';
@@ -69,13 +71,13 @@ function VerifiedHint({ id, name, distance, onOpen }: { id: string; name: string
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`Nearest verified restroom: ${name}, ${distance}`}
+      accessibilityLabel={`Verified restroom: ${name} ${distance}`}
       onPress={() => onOpen(id)}
       {...enterActivates(() => onOpen(id))}
       {...focus.handlers}
       style={[styles.hint, focus.style]}
     >
-      <Text style={styles.hintText}>{`Nearest verified: ${distance} · ${name}`}</Text>
+      <Text style={styles.hintText}>{`Verified nearby: ${name} ${distance}`}</Text>
     </Pressable>
   );
 }
@@ -87,7 +89,7 @@ function NoneNearby({ radiusMeters, onWiden, onRetry }: { radiusMeters: number; 
     <StatusBanner
       tone="info"
       title={`No restrooms within ${radiusLabel(radiusMeters)} yet`}
-      message={wider ? `Open Stall doesn’t list a public restroom within ${radiusLabel(radiusMeters)} of you (straight-line distance). You can search farther.` : 'Open Stall doesn’t list a public restroom within the farthest distance yet.'}
+      message={wider ? `Open Stall doesn’t list a public restroom within ${radiusLabel(radiusMeters)} of you in this search area. You can search farther.` : 'Open Stall doesn’t list a public restroom within the farthest distance yet.'}
     >
       {wider ? <PrimaryButton label={`Search within ${wider.miles} mi`} onPress={() => onWiden(wider.meters)} /> : null}
       <SecondaryButton label="Check again" onPress={onRetry} />
@@ -97,7 +99,8 @@ function NoneNearby({ radiusMeters, onWiden, onRetry }: { radiusMeters: number; 
 
 export default function NearbyScreen() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const [headingHeight, setHeadingHeight] = useState(23);
+  const { width, height, fontScale } = useWindowDimensions();
   const wide = layoutFor(width) === 'wide';
   const { state, request } = useUserLocation();
   const [view, setViewState] = useState<ResultsView>(() => getDiscoverySession().view);
@@ -133,7 +136,12 @@ export default function NearbyScreen() {
     }
   }, []);
   const { prefs } = usePreferences();
-  const { filters, setFilters, remember, ready, storageError } = useSavedFilters();
+  const { filters: savedFilters, setFilters, remember, ready, storageError } = useSavedFilters();
+  const [sort, setSort] = useState('Distance + My Filters');
+  const [choosing, setChoosing] = useState(false);
+  const [area, setArea] = useState(DEFAULT_FILTERS);
+  const filters = sort === 'Distance' ? area : savedFilters;
+  const mode = chosenMode ?? prefs.transport;
   const nearby = useNearbyLocations(locationSource, ready ? origin : null, {
     radiusMeters: filters.radiusMeters,
     verifiedOnly: filters.verifiedOnly,
@@ -143,7 +151,14 @@ export default function NearbyScreen() {
     [nearby.state.locations, filters],
   );
   // Search narrows what is already loaded (name, street, town); it never looks anything up.
-  const results = useMemo(() => searchLocations(filtered, query), [filtered, query]);
+  const routing = useRoutes(origin, filtered, mode);
+  const routes = routing.routes;
+  const results = useMemo(() => {
+    const matches = [...searchLocations(filtered, query)];
+    if (sort === 'My Filters') return matches.sort((a,b) => a.name.localeCompare(b.name));
+    if (routes) matches.sort((a,b) => routes.get(a.id)!.meters - routes.get(b.id)!.meters);
+    return matches;
+  }, [filtered, query, routes, sort]);
   const searching = query.trim().length > 0;
   const activeFilters = countActiveFilters(filters);
 
@@ -176,12 +191,12 @@ export default function NearbyScreen() {
         name: l.name,
         badge: verificationBadge(l),
         subtitle: [l.addressLine, l.city].filter(Boolean).join(', ') || undefined,
-        distance: formatDistance(l.distanceMeters),
+        distance: routeLabel(routes?.get(l.id)),
         // BR-12B: secondary rows list only available amenities and required restrictions (never an inferred absence); the cards carry the whole inventory.
         compact: listingFacts(l),
         ratingText: communityRatingText(l.averageRating, l.ratingCount) ?? undefined,
       })),
-    [results],
+    [results, routes],
   );
   // The place shown in the card (the closest match, or the selected pin in Map view) is never repeated as a row.
   const shown = view === 'map' ? selected : closest;
@@ -189,7 +204,7 @@ export default function NearbyScreen() {
   const items = useMemo(() => allItems.filter((i) => i.id !== shownId), [allItems, shownId]);
 
   // Destination only: the maps app uses the device's own position as the origin, so the user's coordinates are never sent.
-  const mode = chosenMode ?? prefs.transport;
+
   const nav = useDirections();
   const directionsTo = (id: string) => {
     const target = results.find((l) => l.id === id);
@@ -228,7 +243,7 @@ export default function NearbyScreen() {
           <SecondaryButton label="Clear all filters" onPress={() => setFilters(DEFAULT_FILTERS)} />
         </StatusBanner>
       ) : (
-        <NoneNearby radiusMeters={filters.radiusMeters} onWiden={(meters) => setFilters({ ...filters, radiusMeters: meters })} onRetry={nearby.refresh} />
+        <NoneNearby radiusMeters={filters.radiusMeters} onWiden={(meters) => (sort === 'Distance' ? setArea : setFilters)({ ...filters, radiusMeters: meters })} onRetry={nearby.refresh} />
       )
     ) : null;
 
@@ -241,7 +256,7 @@ export default function NearbyScreen() {
       onSelectMarker={view === 'map' ? setSelectedId : openLocation}
       onShowList={wide ? undefined : () => setView('list')}
       id="nearby-map"
-      height={wide ? layout.mapWideHeight : 320}
+      height={wide ? layout.mapWideHeight : headingHeight > 32 || fontScale > 1.3 ? 96 : Math.max(90, Math.min(310, height - 510))}
     />
   ) : null;
   const sticky: ViewStyle | null =
@@ -264,31 +279,36 @@ export default function NearbyScreen() {
       }
       checkIn={<CheckInAction compact location={l} suggestions={groupDetailFacts(l).more.filter(f => f.value === 'unknown')}
         onSuggest={f => setSheet({ id: l.id, target: { kind: 'amenity', factKey: f.key, current: null } })} />}
+      route={routeLabel(routes?.get(l.id))}
       compact={!opts.withMap}
       heading={opts.heading}
       map={
         opts.withMap && origin ? (
-          <MapView center={l.coordinates} userLocation={origin} markers={[{ id: l.id, coordinates: l.coordinates, label: l.name, variant: l.verification, selected: true }]} id="featured-map" height={120} compact label={`Preview map: ${l.name}`} />
+          <MapView center={l.coordinates} userLocation={origin} markers={[{ id: l.id, coordinates: l.coordinates, label: l.name, variant: l.verification, selected: true }]} id="featured-map" height={height < 700 ? 90 : 126} compact label={`Preview map: ${l.name}`} />
         ) : undefined
       }
       onOpen={openLocation}
       onNavigate={directionsTo}
       navigateLabel={`Navigate in ${providerName(provider)}`}
-      navigateHint={modeNote ?? `Opens ${mode} directions to ${l.name} in ${providerName(provider)}. Straight-line distance only; the route comes from that app. Does not open the restroom details.`}
+      navigateHint={modeNote ?? `Opens ${mode} directions to ${l.name} in ${providerName(provider)}. That app provides the route. Does not open the restroom details.`}
     />
   );
-  const featured = closest ? placeCard(closest, { heading: searching || activeFilters > 0 ? 'Closest match' : 'Nearest', withMap: true }) : null;
+  const featured = closest ? <>
+    {placeCard(closest, { heading: sort === 'My Filters' ? 'My Filters' : searching || activeFilters > 0 ? 'Closest match' : 'Nearest', withMap: true })}
+    <CommunityBar key={"verify-"+closest.id} location={closest} open={target => setSheet({id:closest.id,target})} />
+  </> : null;
   const selectedCard = selected ? (
     <View style={styles.selection}>
-      <Text accessibilityLiveRegion="polite" style={styles.other}>Selected restroom · {results.indexOf(selected) + 1}</Text>
+
       {placeCard(selected, {})}
+      <CommunityBar key={"verify-"+selected.id} location={selected} open={target => setSheet({id:selected.id,target})} />
       {!wide ? <View style={styles.pinList}>
         {results.map((place, i) => (
           <Pressable key={place.id} accessibilityRole="button" accessibilityLabel={`Select pin ${i + 1}, ${place.name}`}
             accessibilityState={{ selected: place.id === selected.id }} onPress={() => setSelectedId(place.id)}
             style={[styles.pinRow, place.id === selected.id && styles.chosen]}>
             <Text style={styles.pinName}>{i + 1}　{place.name}</Text>
-            <Text style={styles.summary}>{formatDistance(place.distanceMeters)}</Text>
+            <Text style={styles.summary}>{routeLabel(routes?.get(place.id))}</Text>
           </Pressable>
         ))}
       </View> : null}
@@ -297,27 +317,40 @@ export default function NearbyScreen() {
 
   const controls = origin ? (
     <>
-      <Text
-        accessibilityRole="header"
-        aria-level={2}
-        accessibilityLiveRegion="polite"
-        style={styles.summary}
-      >
-        {loading ? 'Searching…' : searching ? (results.length === 0 ? `No restrooms match “${query.trim()}”` : `${results.length} ${results.length === 1 ? 'restroom matches' : 'restrooms match'} “${query.trim()}”`) : resultsSummary(results.length, activeFilters)}
-        {results.length > 0 ? <Text style={styles.disclosure}>{' · straight-line distances, not routes'}</Text> : null}
+      <FilterPanel remember={remember} filters={filters} onChange={(next, persist) => {
+        if (sort === 'Distance' && !filtersOpen) setArea(next);
+        else { setFilters(next, persist); if (sort === 'Distance') setSort('Distance + My Filters'); }
+      }} draftDefaults={savedFilters} open={filtersOpen} onOpenChange={setFiltersOpen} />
+      <Text accessibilityRole="header" aria-level={2} accessibilityLiveRegion="polite" style={styles.summary}>
+        {loading ? 'Searching…' : searching ? (results.length === 0 ? `No restrooms match “${query.trim()}”` : `${results.length} ${results.length === 1 ? 'restroom matches' : 'restrooms match'} “${query.trim()}”`) : `${results.length} ${results.length === 1 ? 'restroom' : 'restrooms'} nearby${activeFilters ? ', filtered' : ''}`}
       </Text>
       {verifiedHint && results.length > 0 ? (
-        <VerifiedHint id={verifiedHint.id} name={verifiedHint.name} distance={formatDistance(verifiedHint.distanceMeters)} onOpen={openLocation} />
+        <VerifiedHint id={verifiedHint.id} name={verifiedHint.name} distance={routeLabel(routes?.get(verifiedHint.id)) ?? ''} onOpen={openLocation} />
       ) : null}
       {notices}
     </>
   ) : null;
 
   // Top row: List | Map | Filters (equal controls). The filter dialog hangs off the Filters button; search floats at the bottom (Screen overlay).
+  const chooser = <View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Sort: ${sort}`} accessibilityState={{expanded: choosing}}
+      onPress={() => setChoosing(!choosing)} style={styles.sort}>
+      <Text style={styles.sortText}>{sort} ▾</Text>
+      <Text style={styles.routeNote}>{routes ? '© OpenStreetMap contributors' : routing.pending ? 'Routing…' : 'Routes unavailable'}</Text>
+    </Pressable>
+    {choosing ? <View style={styles.pinList}>
+      {['My Filters', 'Distance + My Filters', 'Distance'].map(option =>
+        <Pressable key={option} accessibilityRole="button" accessibilityState={{selected: sort === option}}
+          onPress={() => { setSort(option); setChoosing(false); }} style={styles.pinRow}>
+          <Text style={styles.pinName}>{option}</Text>
+        </Pressable>)}
+      <Text style={styles.summary}>My Filters sorts by name. Distance skips saved filters. Without routes, distance modes use nearby search order. Navigate opens your maps app.</Text>
+    </View> : null}
+    {routingConfigured && choosing ? <SecondaryButton label={routing.allowed ? 'Stop sharing location for routes' : 'Share location and destinations with routing server for this screen'} onPress={() => routing.allow(!routing.allowed)} /> : null}
+  </View>;
   const topRow = origin ? (
     <>
-      <ViewControls view={view} onView={setView} activeFilters={activeFilters} onOpenFilters={() => setFiltersOpen(true)} buttonRef={filterButton} />
-      <FilterPanel remember={remember} filters={filters} onChange={setFilters} open={filtersOpen} onOpenChange={setFiltersOpen} />
+      <ViewControls view={view} onView={v => { setChoosing(false); setView(v); }} activeFilters={activeFilters} onOpenFilters={() => setFiltersOpen(true)} buttonRef={filterButton} />
     </>
   ) : null;
   const floatingSearch = origin ? <SearchBar showFilters={false} value={query} onChange={setQuery} /> : null;
@@ -332,7 +365,7 @@ export default function NearbyScreen() {
   );
 
   return (
-    <Screen dense title="Open Stall" subtitle={origin ? undefined : 'Find the nearest usable restroom fast.'} overlay={floatingSearch}>
+    <Screen dense onHeadingHeight={setHeadingHeight} title="Open Stall" subtitle={origin ? undefined : 'Find the nearest usable restroom fast.'} overlay={floatingSearch}>
       <LocationNotice state={state} onRetry={() => void request()} />
       {ready ? topRow : null}
       {storageError ? <StatusBanner tone="warning" title="Device storage unavailable" message="Filters work for this session. Check saved choices next time." /> : null}
@@ -342,7 +375,7 @@ export default function NearbyScreen() {
         wide ? (
           <View style={styles.wideRow}>
             <View style={styles.wideList}>
-              {controls}
+              {chooser}{controls}
               {empty}
               {view === 'map' ? <>{selectedCard}{list}</> : listBody}
               {addRestroom}
@@ -351,10 +384,12 @@ export default function NearbyScreen() {
           </View>
         ) : (
           <>
-            {view === 'map' ? map : null}
+            {view === 'map' ? map : chooser}
+            {view === 'map' ? selectedCard : featured}
+            {view === 'map' ? chooser : null}
             {controls}
             {empty}
-            {view === 'map' ? selectedCard : listBody}
+            {view !== 'map' && list ? <><Text accessibilityRole="header" style={styles.other}>Also nearby</Text>{list}</> : null}
             {addRestroom}
           </>
         )
@@ -366,7 +401,10 @@ export default function NearbyScreen() {
 }
 
 const styles = StyleSheet.create({
-  selection: { gap: spacing.sm },
+  sort: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  sortText: { color: colors.primaryStrong, fontWeight: '700', fontSize: 13, flexShrink: 1 },
+  routeNote: { color: colors.textMuted, fontSize: 12, flexShrink: 1 },
+  selection: { gap: 2 },
   pinList: { backgroundColor: colors.surface, borderRadius: radii.md, overflow: 'hidden' },
   pinRow: { minHeight: 48, padding: spacing.sm, alignItems: 'center', flexDirection: 'row', gap: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
   pinName: { ...typography.label, flex: 1, color: colors.primaryStrong },

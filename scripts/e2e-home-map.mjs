@@ -179,7 +179,7 @@ try {
     const widths = [g.list.width, g.map.width, g.filters.width];
     check(Math.max(...widths) - Math.min(...widths) <= 3, `${label}: List | Map | Filters are three equal-width controls (${widths.map((x) => Math.round(x)).join(' / ')})`);
     const heights = [g.list.height, g.map.height, g.filters.height];
-    check(Math.min(...heights) >= 47.5 && Math.max(...heights) - Math.min(...heights) <= 2, `${label}: the three controls are equal height and at least 48 px (${heights.map((x) => Math.round(x)).join(' / ')})`);
+    check(Math.min(...heights) >= 44 && Math.max(...heights) - Math.min(...heights) <= 2, `${label}: the three controls are equal height and at least 44 px (${heights.map((x) => Math.round(x)).join(' / ')})`);
     check(Math.abs(g.list.top - g.map.top) <= 1 && Math.abs(g.list.top - g.filters.top) <= 1, `${label}: they sit in one row`);
     check((await page.getByRole('radiogroup', { name: 'Results view' }).getByRole('radio').count()) === 2 && (await page.getByRole('radio', { name: 'List' }).getAttribute('aria-checked')) === 'true' && (await page.getByRole('radio', { name: 'Map' }).getAttribute('aria-checked')) === 'false', `${label}: List and Map are one mutually exclusive group with List selected`);
     check((await page.getByRole('button', { name: 'Show filters' }).getAttribute('aria-haspopup')) === 'dialog' && (await page.getByRole('button', { name: 'Show filters' }).getAttribute('aria-checked')) === null, `${label}: Filters is a dialog-opening button, not a view option`);
@@ -232,11 +232,11 @@ try {
     check((await card.locator('path.leaflet-interactive, .leaflet-marker-icon').count()) >= 1, 'the small map shows the restroom pin');
     const navBtn = card.getByRole('button', { name: /^Navigate in / });
     const nb = await navBtn.boundingBox(); const lb = await card.getByRole('link', { name: /^Cody Library Restroom\./ }).boundingBox();
-    check(nb.height >= 47.5 && nb.y >= lb.y + lb.height - 1, 'Navigate is a separate 48 px target below the profile link (no overlap)');
+    check(nb.height >= 44 && nb.y >= lb.y + lb.height - 1, 'Navigate is a separate 44 px target below the profile link (no overlap)');
     const checkIn = card.getByRole('button', { name: 'Check in', exact: true });
     const cb = await checkIn.boundingBox();
     const last = await inv.last().boundingBox();
-    check(cb.height >= 44 && Math.min(cb.y, nb.y) >= last.y + last.height - 1, 'Check in and Navigate follow the full inventory');
+    check(cb.height >= 44 && Math.max(cb.y + cb.height, nb.y + nb.height) < last.y && nb.y + nb.height < 727, 'Both actions precede the inventory and clear search');
     await card.getByRole('button', { name: 'Correct key or code' }).click();
     await page.getByRole('dialog').waitFor();
     check(await page.getByText(/^Yes means a key or an access code is required/).count() === 1 && (await state(page)).path === '/', 'key explanation and moderated correction open without opening the profile');

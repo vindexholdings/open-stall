@@ -1,5 +1,14 @@
 # Project State
 
+## PR #20 · Navigation visibility and community review
+
+The latest owner refinements supersede the earlier layout requirements below. [Browser comparison](docs/evidence/pr20/) · [Original prototype](docs/design-reference/approved-prototype/) · [Routing and sort semantics](docs/ROUTING.md).
+
+Check Home and the selected pin before any scroll. Both place travel mode and the primary action pair ahead of the inventory. The full profile retains actions below the inventory. Tap a compact state to explain or correct it. The verification controls submit attested proposals for human review. A confirmation sends only listed facts. A correction sends only changed, definite answers. Unknown-only locations offer correction and check-in without a blanket confirmation. Combined check-in and confirmation are separate steps. Check-in can succeed even if the proposal is canceled or rejected. Existing pending-submission limits apply.
+
+No paid provider or hosted change. Distance and time require approved routing configuration and opt-in. Local fixture evidence uses the unavailable state. Independent QA on the delivery SHA precedes any owner device request.
+
+
 ## Approved interface implementation · PR #20
 
 Source commit `b9993ac`. Review on `delivery/br12b-home-map` against `claude-local`. [Rendered browser captures](docs/evidence/approved-ui/) use local QA data and placeholder tiles. Physical iPhone safe-area, VoiceOver and real map/navigation handoff still require device review.

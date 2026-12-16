@@ -46,7 +46,7 @@ export function LocationActions({ location }: { location: PublicLocation }) {
  * A check-in is NOT a verification of the restroom or of any amenity, and it earns no points here. After a success a short optional
  * confirmation offers to add a detail (each opens the existing moderated single-field proposal) or just Skip/Done.
  */
-export function CheckInAction({ location, suggestions, onSuggest, compact = false }: { location: PublicLocation; suggestions: Fact[]; onSuggest: (fact: Fact) => void; compact?: boolean }) {
+export function CheckInAction({ location, suggestions, onSuggest, compact = false, afterCheckIn }: { afterCheckIn?: () => void; location: PublicLocation; suggestions: Fact[]; onSuggest: (fact: Fact) => void; compact?: boolean }) {
   const { rpc, status } = useAuth();
   const router = useRouter();
   const { state: access, request } = useUserLocation();
@@ -56,6 +56,7 @@ export function CheckInAction({ location, suggestions, onSuggest, compact = fals
   const inFlight = useRef(false);
 
   if (status === 'unavailable') {
+    if (afterCheckIn) return null;
     return <StatusBanner tone="info" title="Check-in needs an account" message="Accounts aren’t available in this build." />;
   }
 
@@ -84,7 +85,8 @@ export function CheckInAction({ location, suggestions, onSuggest, compact = fals
       }
       if (r.ok) {
         setNotice({ text: 'Checked in. Thanks!', error: false });
-        setConfirming(true);
+        if (afterCheckIn) afterCheckIn();
+        else setConfirming(true);
       } else if (r.uncertain) {
         setNotice({ text: uncertainWriteMessage('your check-in was recorded'), error: true, uncertain: true });
       } else {
@@ -100,7 +102,7 @@ export function CheckInAction({ location, suggestions, onSuggest, compact = fals
   return (
     <View style={styles.stack}>
       <SecondaryButton
-        label={busy ? 'Checking in…' : 'Check in'}
+        label={busy ? 'Checking in…' : afterCheckIn ? 'Check In + Amenities Correct' : 'Check in'}
         tall={!compact}
         disabled={busy}
         onPress={() => void press()}

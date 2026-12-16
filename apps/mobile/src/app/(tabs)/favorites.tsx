@@ -1,5 +1,5 @@
 import {
-  FREE_FAVORITES_LIMIT, distanceMeters, formatDistance, verificationBadge, type PublicLocation,
+  FREE_FAVORITES_LIMIT, verificationBadge, type PublicLocation,
 } from '@open-stall/domain';
 import { colors, spacing, typography } from '@open-stall/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -13,14 +13,12 @@ import { PrimaryButton } from '../../components/PrimaryButton';
 import { Screen } from '../../components/Screen';
 import { SecondaryButton } from '../../components/SecondaryButton';
 import { StatusBanner } from '../../components/StatusBanner';
-import { useUserLocation } from '../../location/useUserLocation';
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; items: PublicLocation[] };
 
 function FavoritesList() {
   const { rpc } = useAuth();
   const router = useRouter();
-  const { state: access } = useUserLocation();
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   const load = useCallback(() => {
@@ -38,7 +36,6 @@ function FavoritesList() {
       </StatusBanner>
     );
   }
-  const origin = access.kind === 'ready' ? access.coordinates : null;
   if (state.items.length === 0) {
     return (
       <StatusBanner tone="info" title="No favorites yet." message="Open a restroom and choose “Save to favorites”. Favorites sync across your devices.">
@@ -57,13 +54,11 @@ function FavoritesList() {
         emptyMessage="No favorites yet. Open a restroom and choose “Save to favorites”."
         onSelect={(id) => router.push({ pathname: '/location/[id]', params: { id } })}
         items={state.items.map((l) => {
-          const m = origin ? distanceMeters(origin, l.coordinates) : null;
           return {
             id: l.id,
             name: l.name,
             badge: verificationBadge(l),
             subtitle: [l.addressLine, l.city].filter(Boolean).join(', ') || undefined,
-            distanceLabel: m === null ? undefined : `${formatDistance(m)} straight-line`,
           };
         })}
       />

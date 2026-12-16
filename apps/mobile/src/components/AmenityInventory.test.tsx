@@ -21,7 +21,7 @@ const walk = (node: unknown, out: El[] = []): El[] => {
   else if (node && typeof node === 'object' && 'props' in node) { out.push(node as El); walk((node as El).props.children, out); }
   return out;
 };
-const helpers = (e: El) => typeof e.type === 'function' && (e.type as { name?: string }).name === 'HelpButton';
+const helpers = (e: El) => typeof e.type === 'function' && (e.type as { name?: string }).name === 'Cell' && typeof e.props.onHelp === 'function';
 const base = { keyRequired: null, purchaseRequired: null, feeRequired: null, wheelchairAccessible: null, genderNeutral: null, babyChanging: null, hasHotWater: null, hasColdWater: null } as unknown as PublicLocation;
 const render = (l: PublicLocation, onHelp?: (i: unknown) => void) => (AmenityInventory as unknown as (p: object) => ReactElement)({ items: amenityInventory(l), onHelp }) as unknown as El;
 const cells = (root: El) => walk(root.props.children).filter((e) => e.props.role === 'listitem');
@@ -52,7 +52,7 @@ describe('AmenityInventory', () => {
   });
   it('is two columns at normal text and one column from a large OS text size', () => {
     fontScale = 1;
-    expect(flat(cells(render(base))[0]!.props.style).flexBasis).toBe(150);
+    expect(flat(cells(render(base))[0]!.props.style).flexBasis).toBe(130);
     fontScale = 1.6;
     expect(flat(cells(render(base))[0]!.props.style).flexBasis).toBe('100%');
     fontScale = 1;

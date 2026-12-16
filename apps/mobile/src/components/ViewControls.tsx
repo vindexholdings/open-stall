@@ -1,4 +1,4 @@
-import { colors, radii, spacing, tiles, touchTarget, typography } from '@open-stall/ui';
+import { colors, radii, spacing, tiles, typography } from '@open-stall/ui';
 import type { Ref } from 'react';
 import { Pressable, StyleSheet, Text, View, type HostInstance } from 'react-native';
 import { Icon } from './Icon';
@@ -52,11 +52,11 @@ const styles = StyleSheet.create({
   // the cell carries the 1/3 share (no padding or border of its own, so the three shares are exactly equal); the button fills it
   filtersCell: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   filters: {
-    flexGrow: 1, minHeight: touchTarget.min, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs + 2,
+    flexGrow: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs + 2,
     paddingHorizontal: spacing.sm, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: tiles.teal.fg,
   },
   filtersOn: { backgroundColor: colors.primaryStrong, borderColor: colors.primaryStrong },
-  filterText: { ...typography.label, color: tiles.teal.fg, flexShrink: 1 },
+  filterText: { ...typography.label, fontSize: 14, color: tiles.teal.fg, flexShrink: 1 },
   filterTextOn: { color: colors.onPrimaryStrong },
   dim: { opacity: 0.85 },
 });

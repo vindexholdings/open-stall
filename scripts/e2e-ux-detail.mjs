@@ -234,11 +234,11 @@ try {
     await detail(page);
     const items = await page.getByRole('listitem').evaluateAll((els) => els.filter((e) => e.getAttribute('aria-label')).map((e) => {
       const q = e.querySelector('[role="button"]'); const lr = e.firstElementChild.getBoundingClientRect(); const qr = q?.getBoundingClientRect();
-      return { label: e.getAttribute('aria-label'), q: q?.getAttribute('aria-label') ?? null, after: !!qr && qr.left >= lr.right - 8, w: qr ? Math.round(qr.width) : 0, h: qr ? Math.round(qr.height) : 0 };
+      return { label: e.getAttribute('aria-label'), q: q?.getAttribute('aria-label') ?? null, after: !!qr && qr.left <= lr.left + 1 && qr.right >= lr.right - 1, w: qr ? Math.round(qr.width) : 0, h: qr ? Math.round(qr.height) : 0 };
     }));
     const byLabel = Object.fromEntries(items.map((i) => [i.label, i]));
     check(byLabel['Wheelchair accessible: Yes']?.q === 'Correct wheelchair access' && byLabel['Baby changing: Yes']?.q === 'Correct baby changing' && byLabel['Key required: No, not required']?.q === 'Correct key or code' && byLabel['Fee required: Yes, required']?.q === 'Correct fee', 'every shown fact has its own specifically named correction control inside the same item (Correct wheelchair access, Correct baby changing, ...)', JSON.stringify(items));
-    check(items.every((i) => i.after), 'the control sits immediately AFTER its label in the same group (not in a distant column)', JSON.stringify(items.filter((i) => !i.after)));
+    check(items.every((i) => i.after), 'the compact control includes its label', JSON.stringify(items.filter((i) => !i.after)));
     check(items.every((i) => i.w >= 44 && i.h >= 44), 'every correction control keeps at least a 44 px hit area', JSON.stringify(items.map((i) => [i.q, i.w, i.h])));
     check(await button(page, 'Correct hours').count() === 1 && (await button(page, 'Correct hours').boundingBox()).width >= 44, 'hours has its own named control: Correct hours (44 px)');
     await openDisclosure(page, 'More details');

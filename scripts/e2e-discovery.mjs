@@ -156,18 +156,18 @@ try {
   {
     const { ctx, page } = await newPage();
     check(await findNearest(page), 'results appear after granting location');
-    check(await text(page, '4 restrooms nearby, nearest first'), 'results header summarizes the count');
+    check(await text(page, '4 restrooms nearby'), 'results header summarizes the count');
     const names = await cardNames(page);
     check(JSON.stringify(names) === JSON.stringify(ORDER), 'results are ranked nearest first (distance-first ranking preserved)', JSON.stringify(names));
     check(await text(page, 'Nearest'), 'the nearest result is labeled in text');
     check((await page.getByText('Unverified', { exact: true }).count()) === 2, 'unverified restrooms carry the Unverified badge (the word; the icon is decorative)');
     check(await text(page, '4.5 / 5 (12 ratings)') && (await page.getByLabel('Community rating 4.5 / 5 (12 ratings)', { exact: false }).count()) >= 1, 'community ratings show compactly and keep the full "Community rating" accessible name');
     check((await page.getByText(/\/ 5 \(\d+ ratings?\)/).count()) === 2, 'only rated restrooms show a rating (BR-11A compact rows)');
-    check((await page.getByText('Key required', { exact: true }).count()) >= 1 && (await page.getByText('No, not required', { exact: true }).count()) >= 1, 'the featured card shows the full amenity inventory (restriction meanings in words)');
-    check((await page.getByText('Not reported', { exact: true }).count()) >= 1, 'unknown facts say Not reported (never a No)');
+    check(await page.getByRole('listitem', {name:'Key required: No, not required'}).count() === 1, 'restriction state is explicit to assistive technology');
+    check(await page.getByRole('listitem', {name:'Fee required: Not reported'}).count() === 1, 'unknown fee is not a negative');
     const link = page.getByRole('link', { name: /^Cody Library Restroom\./ });
     const label = await link.getAttribute('aria-label');
-    check(/^Cody Library Restroom\. Verified Sep 2026\. .*(ft|mi) straight-line/.test(label ?? '') && !/min walk/.test(label ?? ''), 'a card has one meaningful spoken name (straight-line distance, no invented walking time)', label ?? '');
+    check(/^Cody Library Restroom\. Verified Sep 2026\./.test(label ?? '') && !/straight-line|min walk/.test(label ?? ''), 'one profile link announces verification without invented distances');
     check((await page.getByRole('radio', { name: 'List' }).getAttribute('aria-checked')) === 'true', 'List is the default view on a phone');
     await page.screenshot({ path: join(SHOTS, 'narrow-2-list.png') });
 
@@ -321,13 +321,13 @@ try {
       // the map's own attribution links (required by the tile licence) are third-party text links inside the map container
       const els = [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest('.leaflet-container'); });
       const unnamed = els.filter((e) => !(e.getAttribute('aria-label') || (e.textContent || '').trim())).length;
-      const small = els.filter((e) => e.getBoundingClientRect().height < (e.closest('[aria-label="Amenities and access"]') ? 43.5 : 47.5)).map((e) => (e.getAttribute('aria-label') || e.textContent || '').slice(0, 30));
+      const small = els.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => (e.getAttribute('aria-label') || e.textContent || '').slice(0, 30));
       const heads = [...document.querySelectorAll('[role="heading"]')].map((h) => h.getAttribute('aria-level'));
       return { count: els.length, unnamed, small, heads };
     });
     check(audit.count > 10, 'the audit found the interactive controls', JSON.stringify(audit));
     check(audit.unnamed === 0, 'every interactive control has an accessible name');
-    check(audit.small.length === 0, '44 px amenity help targets and 48 px primary controls', JSON.stringify(audit.small));
+    check(audit.small.length === 0, '44 px amenity help targets and 44 px primary controls', JSON.stringify(audit.small));
     check(audit.heads[0] === '1' && audit.heads.filter((h) => h === '1').length === 1, 'exactly one level-1 heading', JSON.stringify(audit.heads));
     await ctx.close();
   }
@@ -405,17 +405,17 @@ try {
     check(await findNearest(page), 'compact: results appear after granting location');
     const first = page.getByRole('link', { name: /^Cody Library Restroom\./ });
     const firstText = (await page.getByTestId('place-card').innerText()).replace(/\s+/g, ' ');
-    check(/Cody Library Restroom/.test(firstText) && /\d+(\.\d+)? (ft|mi)/.test(firstText) && !/min walk/.test(firstText), 'compact: the featured first row leads with the name and a straight-line distance (no invented walking time)', firstText);
+    check(/Cody Library Restroom/.test(firstText) && !/\d+(\.\d+)? (ft|mi)/.test(firstText) && !/min walk/.test(firstText), 'compact: the featured first row leads with the name without a straight-line distance (no invented walking time)', firstText);
     check((await cardNames(page))[0] === 'Cody Library Restroom' && /Verified/.test(firstText), 'compact: the featured row is the first (distance-first) result and shows its real verification status');
     check((await page.getByText('Cody Library Restroom', { exact: true }).count()) === 1, 'compact: the closest match appears once (no duplicate card above the list)');
-    check(/Key required.*No, not required/.test(firstText) && /Not reported/.test(firstText) && !/Not reported.*No, not required.*Not reported: No/.test(firstText), 'BR-12B: the featured card lists the whole inventory and never turns an unknown into a negative', firstText);
+    check(/Key required/.test(firstText) && !/No, not required/.test(firstText) && await page.getByTestId('place-card').getByRole('listitem').count() === 8, 'eight compact states, without repeated descriptions');
     check((await page.getByRole('region', { name: /^Nearest/ }).count()) === 0 && (await page.getByRole('group', { name: 'Quick actions' }).count()) === 0 && (await page.getByRole('region', { name: 'VIP progress' }).count()) === 0, 'compact: no hero card, no quick-action pills and no VIP card on Nearby');
     const dirBtn = page.getByRole('button', { name: /^Navigate in / });
     const hb = await dirBtn.boundingBox();
     const db = await first.boundingBox();
     check(hb && db && hb.height >= 44 && hb.width >= 44 && db.height >= 44, `BR-12B: the card's Navigate target and its profile link are at least 44 px (${hb?.width}x${hb?.height}, row ${db?.height})`);
     check(hb && db && (hb.x >= db.x + db.width - 1 || hb.y >= db.y + db.height - 1), 'BR-12B: Navigate is a separate target that does not overlap the profile link');
-    check(/^Navigate in /.test((await dirBtn.innerText()).trim()), 'BR-12B: the Navigate button has a visible text label (label-in-name)');
+    check((await dirBtn.innerText()).trim() === 'Navigate' && /^Navigate in /.test(await dirBtn.getAttribute('aria-label')), 'BR-12B: the Navigate button has a visible text label (label-in-name)');
     // opening the row goes to details; pressing Directions opens only a maps link
     const popupP = page.context().waitForEvent('page');
     await dirBtn.click();
@@ -447,7 +447,7 @@ try {
     check(await text(page, 'No restrooms match “zzzz”') && !(await text(page, 'No restrooms match your filters')), 'compact: a search with no match says so and is not confused with the filter message');
     check((await page.getByText('Closest match', { exact: true }).count()) === 0 && (await page.getByText('Nearest', { exact: true }).count()) === 0, 'compact: no featured row is shown when nothing matches (no stale row)');
     await page.getByRole('button', { name: 'Clear search' }).first().click();
-    check(await text(page, '4 restrooms nearby, nearest first') && (await searchBox.inputValue()) === '', 'compact: Clear search restores every restroom');
+    check(await text(page, '4 restrooms nearby') && (await searchBox.inputValue()) === '', 'compact: Clear search restores every restroom');
     // search survives opening a restroom and going back
     await searchBox.fill('library');
     await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
@@ -548,10 +548,10 @@ try {
     const FAR = { latitude: 44.5805, longitude: -109.0565 }; // about 1.4 mi from the only nearby restroom, so nothing is within 1 mi
     const far = await newPage({ at: FAR });
     await findNearestAny(far.page);
-    check(await text(far.page, 'No restrooms within 1 mi yet') && await text(far.page, 'straight-line distance'), 'D3: with nothing within the 1 mile default, the empty state says how far was searched (straight-line)');
+    check(await text(far.page, 'No restrooms within 1 mi yet') && await text(far.page, 'search area'), 'D3: with nothing within the 1 mile default, the empty state says how far was searched (straight-line)');
     await button(far.page, 'Search within 2 mi').click();
     check(await text(far.page, 'Distant Overlook Restroom') && await button(far.page, 'Remove filter: Within 2 mi').isVisible(), 'D3: "Search within 2 mi" shows the farther restroom and keeps the choice visible and removable');
-    check(await text(far.page, 'straight-line distances, not routes'), 'D3: the list says distances are straight-line, not routes');
+    check(await text(far.page, 'Routes unavailable'), 'distance fallback is disclosed');
     await far.ctx.close();
     const chain = await newPage();
     mode = 'empty';
@@ -568,9 +568,9 @@ try {
     await findNearest(page);
     const body = await page.evaluate(() => document.body.innerText);
     check(!/min (walk|bike|drive)/i.test(body) && !/~\d+ min/.test(body), 'D3: no invented walking, biking or driving minutes anywhere on the home screen');
-    check(await text(page, 'straight-line'), 'D3: the list labels its distances as straight-line');
-    // finer sub-mile display
-    check(/\b(\d+ ft|0\.\d+ mi)\b/.test(body), 'D3: sub-mile distances use feet or hundredths of a mile', body.slice(0, 200));
+    check(await text(page, 'Routes unavailable'), 'no provider is configured');
+    // Route distances must never fall back to radial distances.
+    check(!/\b(\d+ ft|0\.\d+ mi)\b/.test(body), 'D3: no radial estimates without a route', body.slice(0, 200));
     // choose a farther distance, then come back from a detail page: the choice and the search survive
     await page.getByRole('button', { name: 'Show filters', exact: true }).click();
     await dialogOpen(page);
@@ -581,7 +581,7 @@ try {
     await page.getByLabel('Search these restrooms', { exact: true }).fill('library');
     await page.getByRole('link', { name: /^Cody Library Restroom\./ }).click();
     check(await text(page, 'Travel mode and pin') && (await awaitCount(page.getByRole('button', { name: 'Back', exact: true }), 1)) === 1, 'D3: a restroom opened from the list has one visible Back control');
-    check(await text(page, 'straight-line') && !/min (walk|bike|drive)/i.test(await page.locator('body').innerText()), 'D3: the details page labels its distance straight-line and shows no invented minutes');
+    check(await text(page, 'Route distance and time unavailable') && !(await text(page, 'straight-line')), 'profile omits unavailable distances');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     check(new URL((await urlSettled(page))).pathname === '/' && (await page.getByLabel('Search these restrooms', { exact: true }).inputValue()) === 'library' && await button(page, 'Remove filter: Within 5 mi').isVisible(), 'D3: Back returns to the actual previous screen with the search and the distance choice intact');
     // browser back does the same

@@ -1,4 +1,4 @@
-import { amenityInventory, listingFacts, communityRatingText, formatDistance, verificationBadge, type InventoryItem, type NearbyLocation } from '@open-stall/domain';
+import { amenityInventory, listingFacts, communityRatingText, verificationBadge, type InventoryItem, type NearbyLocation } from '@open-stall/domain';
 import { colors, radii, spacing, typography } from '@open-stall/ui';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -14,6 +14,7 @@ type Props = {
   /** "Nearest" / "Closest match" (featured card on Home). Absent on the card below the map. */
   heading?: string;
   compact?: boolean;
+  route?: string;
   /** A small functional map near the top (Home's featured card). The card below the map passes none. */
   map?: ReactNode;
   /** Opens the full profile. */
@@ -34,13 +35,13 @@ type Props = {
  * (BR-12A: unknowns and restriction meanings included) and direct navigation. The identity links to the profile. The map, inventory
  * and the Navigate button are siblings of it, never inside it, so a tap lands on exactly one target.
  */
-export function PlaceCard({ location: l, heading, compact, map, onOpen, onNavigate, navigateLabel, navigateHint, notice, travel, checkIn, onHelp }: Props) {
+export function PlaceCard({ location: l, route, heading, compact, map, onOpen, onNavigate, navigateLabel, navigateHint, notice, travel, checkIn, onHelp }: Props) {
   const focus = useFocusStyle();
   const badge = verificationBadge(l);
   const rating = communityRatingText(l.averageRating, l.ratingCount);
-  const distance = formatDistance(l.distanceMeters);
+  const distance = route;
   const address = [l.addressLine, l.city].filter(Boolean).join(', ');
-  const spoken = [l.name, badge.label, distance ? `${distance} straight-line` : null, address || null, rating ?? 'Not rated yet'].filter(Boolean).join('. ');
+  const spoken = [l.name, badge.label, distance, address || null, rating ?? 'Not rated yet'].filter(Boolean).join('. ');
   const open = () => onOpen(l.id);
   return (
     <View style={styles.card} testID="place-card">
@@ -55,7 +56,7 @@ export function PlaceCard({ location: l, heading, compact, map, onOpen, onNaviga
         style={({ pressed }) => [styles.body, pressed && styles.pressed, focus.style]}
       >
         <View style={styles.head}>
-          <Text accessibilityRole="header" aria-level={3} style={styles.name}>{l.name}</Text>
+          <Text accessibilityRole="header" aria-level={3} numberOfLines={compact ? 2 : undefined} style={styles.name}>{l.name}</Text>
           {distance ? <Text style={styles.distance}>{distance}</Text> : null}
         </View>
         <View style={styles.meta}>
@@ -65,19 +66,19 @@ export function PlaceCard({ location: l, heading, compact, map, onOpen, onNaviga
             <Text style={[styles.rating, !rating && styles.unrated]}>{rating ? rating.replace('Community rating ', '') : 'Not rated yet'}</Text>
           </View>
         </View>
-        {address ? <Text style={styles.address}>{address}</Text> : null}
+        {!compact && address ? <Text style={styles.address}>{address}</Text> : null}
       </Pressable>
-      {map ? <View style={styles.map}>{map}</View> : null}
-      {compact ? <View testID="pin-facts"><FactChips compact={listingFacts(l)} /></View> : (
-        <AmenityInventory items={amenityInventory(l)} onHelp={onHelp} />
-      )}
       {travel}
       <View style={styles.actions}>
         {checkIn ? <View style={styles.cell}>{checkIn}</View> : null}
         <View style={styles.cell}>
-          <PrimaryButton compact label={navigateLabel} onPress={() => onNavigate(l.id)} accessibilityHint={navigateHint} />
+          <PrimaryButton compact shortLabel="Navigate" label={navigateLabel} onPress={() => onNavigate(l.id)} accessibilityHint={navigateHint} />
         </View>
       </View>
+      {map ? <View style={styles.map}>{map}</View> : null}
+      {compact ? <View testID="pin-facts"><FactChips compact={listingFacts(l)} /></View> : (
+        <AmenityInventory items={amenityInventory(l)} onHelp={onHelp} />
+      )}
       {notice}
     </View>
   );
@@ -85,15 +86,15 @@ export function PlaceCard({ location: l, heading, compact, map, onOpen, onNaviga
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  cell: { flexGrow: 1, flexBasis: 150 },
-  card: { gap: spacing.sm, padding: spacing.sm + 2, borderRadius: radii.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  heading: { fontSize: 25, lineHeight: 30, fontWeight: '800', color: colors.primaryStrong },
+  cell: { flexGrow: 1, flexBasis: 110 },
+  card: { gap: 3, padding: 6, borderRadius: radii.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  heading: { fontSize: 21, lineHeight: 24, fontWeight: '800', color: colors.primaryStrong },
   map: { borderRadius: radii.md, overflow: 'hidden' },
-  body: { minHeight: 48, gap: 4, borderRadius: radii.sm },
+  body: { minHeight: 44, gap: 1, borderRadius: radii.sm },
   pressed: { opacity: 0.85 },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-  name: { flex: 1, minWidth: 0, fontSize: 19, lineHeight: 24, fontWeight: '700', color: colors.text },
-  distance: { fontSize: 16, lineHeight: 21, fontWeight: '700', color: colors.primaryStrong },
+  name: { flex: 1, minWidth: 0, fontSize: 17, lineHeight: 20, fontWeight: '700', color: colors.text },
+  distance: { fontSize: 13, lineHeight: 18, flexShrink: 1, fontWeight: '700', color: colors.primaryStrong },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: 2 },
   ratingLine: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   rating: { fontSize: 13, lineHeight: 17, fontWeight: '500', color: colors.text },

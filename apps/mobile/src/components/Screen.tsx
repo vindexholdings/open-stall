@@ -15,6 +15,7 @@ type Props = { title: string; subtitle?: string; children?: ReactNode; /** Forms
   moveFocus?: boolean;
   /** Tighter spacing for the dashboard home, so more of it fits on a phone screen. */
   dense?: boolean;
+  onHeadingHeight?: (height: number) => void;
   /** Show a history-aware Back at the top ('pushed' screens always get a control; 'history' screens only when opened from another screen). */
   back?: 'pushed' | 'history';
   /**
@@ -30,7 +31,7 @@ const SHORT_WINDOW = 480;
 /** The page heading can take programmatic focus (not a Tab stop). */
 const focusable = { tabIndex: -1 } as object;
 
-export function Screen({ title, subtitle, children, form = false, moveFocus = false, dense = false, back, overlay }: Props) {
+export function Screen({ onHeadingHeight, title, subtitle, children, form = false, moveFocus = false, dense = false, back, overlay }: Props) {
   const [overlayHeight, setOverlayHeight] = useState(0);
   // A short window (landscape phone, 400% zoom) cannot spare a floating bar above the navigation: the control then sits in the page flow, under the heading.
   const { height: windowHeight } = useWindowDimensions();
@@ -53,8 +54,8 @@ export function Screen({ title, subtitle, children, form = false, moveFocus = fa
       <ScrollView contentContainerStyle={[styles.scroll, floating ? { paddingBottom: overlayHeight } : null]} keyboardShouldPersistTaps="handled">
         <View role="main" style={[styles.content, form && styles.form, dense && styles.dense]}>
           {back ? <BackBar mode={back} /> : null}
-          <View style={styles.header}>
-            <Text ref={headingRef as never} {...focusable} accessibilityRole="header" aria-level={1} style={styles.title}>
+          <View style={styles.header} onLayout={onHeadingHeight ? e => onHeadingHeight(e.nativeEvent.layout.height) : undefined}>
+            <Text ref={headingRef as never} {...focusable} accessibilityRole="header" aria-level={1} style={[styles.title, dense && {fontSize: 19, lineHeight: 23}]}>
               {title}
             </Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -103,7 +104,7 @@ const styles = StyleSheet.create({
   scroll: { alignItems: 'center' },
   content: { width: '100%', maxWidth: layout.maxContentWidth, padding: spacing.md, gap: spacing.md },
   form: { maxWidth: layout.formMaxWidth },
-  dense: { padding: spacing.sm + 4, gap: spacing.sm + 2 },
+  dense: { paddingHorizontal: 10, paddingVertical: 4, gap: 4 },
   header: { gap: spacing.xs },
   // Programmatic focus (moveFocus) is for screen readers and keyboard position; a heading is not operable, so no ring.
   title: { ...typography.title, color: colors.text, outlineStyle: 'none' as never },

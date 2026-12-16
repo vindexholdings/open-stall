@@ -125,10 +125,14 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
       };
       switchLayer.current = activate;
       activate(layerRef.current);
+      if (id === 'nearby-map' && markers.length) {
+        map.fitBounds([center, ...markers.map(m => m.coordinates)].map(p => [p.latitude, p.longitude] as [number, number]),
+          { paddingTopLeft: [48, 18], paddingBottomRight: [20, 30], maxZoom: DEFAULT_ZOOM, animate: false });
+      }
       map.on('moveend zoomend', measure);
       for (const [index, mk] of markers.entries()) {
         const marker = L.circleMarker([mk.coordinates.latitude, mk.coordinates.longitude], {
-          radius: mk.selected ? 15 : 12,
+          radius: mk.selected ? 17 : 14,
           color: '#ffffff',
           weight: 2,
           fillColor: mk.selected ? colors.accentStrong : mk.variant === 'unverified' ? colors.status.unverified.fg : colors.primaryStrong,
@@ -136,7 +140,8 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         }).addTo(map);
         const text = document.createElement('span');
         text.textContent = mk.label;
-        marker.bindTooltip(text);
+        marker.getElement()?.setAttribute('aria-label', mk.label);
+        if (!compact && id !== 'nearby-map') marker.bindTooltip(text);
         if (id === 'nearby-map') {
           const number = document.createElement('span');
           number.textContent = String(index + 1);
@@ -193,7 +198,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
   const status = tileStatusOf(facts);
   const copy = statusCopy(status);
   return (
-    <div id={id} data-map-status={status} data-map-layer={layer.id} style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+    <div id={id} data-map-status={status} data-map-layer={layer.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {mapLayers.length > 1 && !compact ? (
         <div role="group" aria-label="Map layer" style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap' }}>
           {mapLayers.map((l) => (
@@ -216,7 +221,11 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         aria-label={label ?? 'Map of nearby restrooms. The results list has the same restrooms.'}
         style={{ height, borderRadius: 16, overflow: 'hidden' }}
       />
-      {copy ? (
+      {copy && status === 'placeholder' ? (
+        <div role="status" data-map-notice={status} style={{font: '12px system-ui', color:colors.textMuted}}>
+          QA placeholder map · Test build · Test data
+        </div>
+      ) : copy ? (
         <div
           role="status"
           aria-live="polite"
@@ -248,7 +257,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
 const selectedButtonStyle = { background: colors.primaryStrong, color: '#ffffff', border: `2px solid ${colors.primaryStrong}`, fontWeight: 700 } as const;
 
 const buttonStyle = {
-  minHeight: 48,
+  minHeight: 44,
   minWidth: 44,
   padding: '0 16px',
   borderRadius: radii.md,

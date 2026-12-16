@@ -366,7 +366,7 @@ try {
     await mapStatus(page, 'placeholder');
     const mi = await mapInfo(page);
     check(mi.leaflet && mi.tilesLoaded > 0 && mi.pins === 1 && mi.userDots === 1 && mi.attribution, 'detail: inline map centered on the restroom shows its pin and my position, with attribution', JSON.stringify(mi));
-    check(await text(page, 'away (straight-line'), 'detail with location: straight-line distance label');
+    check(await text(page, 'Route distance and time unavailable'), 'detail with no routing server explains missing estimates');
     check(await page.getByRole('button', { name: /^Navigate/ }).count() === 1, 'detail: exactly one Navigate action');
     check(await page.getByRole('button', { name: 'Navigate in Google Maps' }).count() === 1, 'detail: desktop/Android browsers get Google Maps');
     await page.screenshot({ path: join(SHOTS, '390-detail-map.png'), fullPage: false });
@@ -527,7 +527,7 @@ try {
   { // zoom: the selected layer's maximum is respected and the view is otherwise kept
     const { ctx, page } = await newPage({ width: 390, height: 844 });
     await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
-    for (let i = 0; i < 5; i++) await zoomClick(page, 'in'); // 14 -> 19 (street allows 19)
+    for (let i = 0; i < 19 && !(await page.locator('.leaflet-control-zoom-in.leaflet-disabled').count()); i++) await zoomClick(page, 'in'); // fitted zoom depends on the marker bounds
     let st = await layerState(page);
     check(st.zooms.join() === '19', 'zoom: street reaches 19', JSON.stringify(st.zooms));
     await layerBtn(page, 'Satellite').click();

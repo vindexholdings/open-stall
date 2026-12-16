@@ -1,4 +1,4 @@
-import { colors, radii, spacing, touchTarget, typography } from '@open-stall/ui';
+import { colors, radii, spacing, typography } from '@open-stall/ui';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from './Icon';
 import { type Roving, spaceActivates, useFocusStyle, useRovingRadios } from './focus';
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignSelf: 'stretch' },
   segment: {
     flex: 1, flexDirection: 'row', gap: 4,
-    minHeight: touchTarget.min,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xs,
@@ -66,6 +66,6 @@ const styles = StyleSheet.create({
   first: { borderTopLeftRadius: radii.md, borderBottomLeftRadius: radii.md },
   last: { borderTopRightRadius: radii.md, borderBottomRightRadius: radii.md, marginLeft: -1 },
   selected: { backgroundColor: colors.primaryStrong },
-  label: { flexShrink: 1, textAlign: 'center', ...typography.label, color: colors.primaryStrong },
+  label: { flexShrink: 1, textAlign: 'center', ...typography.label, fontSize: 14, color: colors.primaryStrong },
   selectedLabel: { color: colors.onPrimaryStrong },
 });

@@ -9,13 +9,14 @@ type Props = {
   accessibilityHint?: string;
   /** Moderate height (48) for rows where it sits beside another action. */
   compact?: boolean;
+  shortLabel?: string;
 };
 
-export function PrimaryButton({ label, onPress, disabled = false, accessibilityHint, compact = false }: Props) {
+export function PrimaryButton({ shortLabel, label, onPress, disabled = false, accessibilityHint, compact = false }: Props) {
   const focus = useFocusStyle();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole="button" accessibilityLabel={shortLabel ? label : undefined}
       aria-disabled={disabled}
       accessibilityHint={accessibilityHint}
       disabled={disabled}
@@ -23,7 +24,7 @@ export function PrimaryButton({ label, onPress, disabled = false, accessibilityH
       {...focus.handlers}
       style={({ pressed }) => [styles.button, compact && styles.compact, (pressed || disabled) && styles.dimmed, focus.style]}
     >
-      <Text style={[styles.label, compact && styles.compactLabel]}>{label}</Text>
+      <Text style={[styles.label, compact && styles.compactLabel]}>{shortLabel ?? label}</Text>
     </Pressable>
   );
 }
@@ -37,8 +38,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },
-  compact: { minHeight: touchTarget.min, paddingHorizontal: spacing.sm },
-  compactLabel: { fontSize: 17, textAlign: "center" },
+  compact: { minHeight: 44, paddingHorizontal: spacing.sm },
+  compactLabel: { fontSize: 15, textAlign: "center" },
   dimmed: { opacity: 0.6 },
   label: { ...typography.heading, color: colors.onPrimaryStrong },
 });

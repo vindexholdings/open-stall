@@ -112,13 +112,17 @@ export function buildLeafletHtml(
   window.addEventListener('online', report);
   window.addEventListener('offline', report);
   window.addEventListener('resize', function () { map.invalidateSize(); });
+  if (d.numbered && d.markers.length) {
+    map.fitBounds([[d.center.latitude,d.center.longitude]].concat(d.markers.map(function(m){return [m.coordinates.latitude,m.coordinates.longitude];})),
+      {paddingTopLeft:[48,18],paddingBottomRight:[20,30],maxZoom:d.zoom,animate:false});
+  }
   d.markers.forEach(function (m, index) {
     var c = m.selected ? d.colors.selected : (m.variant === 'unverified' ? d.colors.unverified : d.colors.marker);
     var marker = L.circleMarker([m.coordinates.latitude, m.coordinates.longitude],
-      { radius: m.selected ? 15 : 12, color: '#ffffff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
+      { radius: m.selected ? 17 : 14, color: '#ffffff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
     var el = document.createElement('span');
     el.textContent = m.label;
-    marker.bindTooltip(el);
+    if (!d.compact && !d.numbered) marker.bindTooltip(el);
     if (d.numbered) {
       var digit = document.createElement('span');
       digit.textContent = String(index + 1);

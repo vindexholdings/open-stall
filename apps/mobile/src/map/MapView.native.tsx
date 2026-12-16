@@ -137,7 +137,9 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
           onShouldStartLoadWithRequest={(req) => req.url === 'about:blank' || req.url.startsWith('data:') || req.url.startsWith('https://')}
         />
       </View>
-      {copy ? (
+      {copy && status === 'placeholder' ? (
+        <Text style={{fontSize:12, color:colors.textMuted}}>QA placeholder map · Test build · Test data</Text>
+      ) : copy ? (
         <View accessibilityLiveRegion="polite" style={styles.notice}>
           <Text style={styles.title}>{copy.title}</Text>
           <Text style={styles.detail}>{copy.detail}</Text>
@@ -162,7 +164,7 @@ function NoticeButton({ label, onPress }: { label: string; onPress: () => void }
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.sm },
+  wrap: { gap: 2 },
   container: { borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surfaceMuted },
   notice: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, padding: spacing.md, backgroundColor: colors.surface },
   title: { fontSize: typography.body.fontSize, fontWeight: '700', color: colors.text },

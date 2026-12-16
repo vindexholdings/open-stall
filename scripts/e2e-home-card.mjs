@@ -126,7 +126,7 @@ try {
     const row = featuredRow(page);
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
     check(await featured(page).count() === 1 && /Cody Library Restroom/.test(rowText), 'home: the featured row names the nearest restroom, once');
-    check(/\d+(\.\d+)? (ft|mi)/.test(rowText) && await row.getByRole('button', { name: /^Navigate in / }).count() === 1, 'home: the featured card keeps a straight-line distance and one-touch Navigate');
+    check(!/\d+(\.\d+)? (ft|mi)/.test(rowText) && await row.getByRole('button', { name: /^Navigate in / }).count() === 1, 'home: the featured card omits unavailable distances and keeps one-touch Navigate');
     const inv = await inventory(page);
     check(inv[0] === 'Key required: No, not required' && inv[1] === 'Purchase required: No, not required' && inv[3] === 'Wheelchair accessible: Yes', 'home: known facts are shown in words in the complete inventory', inv.join(' | '));
     check(inv[2] === 'Fee required: Not reported' && inv[5] === 'Baby changing: Not reported' && !inv.some((x) => /: No$/.test(x) && /Fee|Baby/.test(x)), 'home: unreported facts say "Not reported", never "No"', inv.join(' | '));
