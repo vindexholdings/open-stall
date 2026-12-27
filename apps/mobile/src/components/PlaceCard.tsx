@@ -1,4 +1,4 @@
-import { amenityInventory, listingFacts, communityRatingText, verificationBadge, type InventoryItem, type NearbyLocation } from '@open-stall/domain';
+import { amenityInventory, listingHours, listingFacts, communityRatingText, verificationBadge, type InventoryItem, type NearbyLocation } from '@open-stall/domain';
 import { colors, radii, spacing, typography } from '@open-stall/ui';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -41,7 +41,8 @@ export function PlaceCard({ location: l, route, heading, compact, map, onOpen, o
   const rating = communityRatingText(l.averageRating, l.ratingCount);
   const distance = route;
   const address = [l.addressLine, l.city].filter(Boolean).join(', ');
-  const spoken = [l.name, badge.label, distance, address || null, rating ?? 'Not rated yet'].filter(Boolean).join('. ');
+  const hours = listingHours(l.openingHours);
+  const spoken = [l.name, badge.label, distance, address || null, rating ?? 'Not rated yet', hours].filter(Boolean).join('. ');
   const open = () => onOpen(l.id);
   return (
     <View style={styles.card} testID="place-card">
@@ -56,7 +57,7 @@ export function PlaceCard({ location: l, route, heading, compact, map, onOpen, o
         style={({ pressed }) => [styles.body, pressed && styles.pressed, focus.style]}
       >
         <View style={styles.head}>
-          <Text accessibilityRole="header" aria-level={3} numberOfLines={compact ? 2 : undefined} style={styles.name}>{l.name}</Text>
+          <Text accessibilityRole="header" aria-level={compact ? 2 : 3} numberOfLines={compact ? 2 : undefined} style={styles.name}>{l.name}</Text>
           {distance ? <Text style={styles.distance}>{distance}</Text> : null}
         </View>
         <View style={styles.meta}>
@@ -67,6 +68,7 @@ export function PlaceCard({ location: l, route, heading, compact, map, onOpen, o
           </View>
         </View>
         {!compact && address ? <Text style={styles.address}>{address}</Text> : null}
+        <Text testID="listing-hours" numberOfLines={1} style={styles.hours}>{hours}</Text>
       </Pressable>
       {travel}
       <View style={styles.actions}>
@@ -99,5 +101,6 @@ const styles = StyleSheet.create({
   ratingLine: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   rating: { fontSize: 13, lineHeight: 17, fontWeight: '500', color: colors.text },
   unrated: { fontWeight: '400', color: colors.textMuted },
+  hours: { color: colors.textMuted, fontSize: 12, lineHeight: 14 },
   address: { ...typography.label, fontWeight: '400', color: colors.textMuted },
 });

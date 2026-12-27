@@ -1,5 +1,10 @@
 # Project State
 
+## PR #20 · Dec 27 · pending CI and independent QA
+
+Follow [oversight](https://github.com/vindexholdings/open-stall/pull/20#issuecomment-8129178036) on delivery/br12b-home-map. This revision removes confirmation-as-edit writes, keeps moderated corrections and standalone check-in, retains the selected listing during correction, updates pin selection in place, and shows source hours without inferring restroom access. Browser evidence belongs in the mobile-qa CI artifact. Require green CI and independent review of the same full SHA before device acceptance. No routing endpoint approved.
+
+
 ## PR #20 · Navigation visibility and community review
 
 The latest owner refinements supersede the earlier layout requirements below. [Browser comparison](docs/evidence/pr20/) · [Original prototype](docs/design-reference/approved-prototype/) · [Routing and sort semantics](docs/ROUTING.md).

@@ -7,7 +7,7 @@ import { Buffer } from 'node:buffer';
 export const KNOWN_PUBLIC_VARS = [
   'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_ANON_KEY', 'EXPO_PUBLIC_MAP_TILE_URL', 'EXPO_PUBLIC_MAP_ATTRIBUTION', 'EXPO_PUBLIC_MAP_TILE_PLACEHOLDER',
   'EXPO_PUBLIC_MAP_SATELLITE_URL', 'EXPO_PUBLIC_MAP_SATELLITE_ATTRIBUTION', 'EXPO_PUBLIC_MAP_SATELLITE_MAX_ZOOM', 'EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER',
-  'EXPO_PUBLIC_LEAFLET_BASE_URL', 'EXPO_PUBLIC_QA_MOCK', 'EXPO_PUBLIC_GOOGLE_SIGN_IN', 'EXPO_PUBLIC_APPLE_SIGN_IN', 'EXPO_PUBLIC_REWARDS_PROGRESS', 'EXPO_PUBLIC_FEEDBACK',
+  'EXPO_PUBLIC_VALHALLA_URL', 'EXPO_PUBLIC_LEAFLET_BASE_URL', 'EXPO_PUBLIC_QA_MOCK', 'EXPO_PUBLIC_GOOGLE_SIGN_IN', 'EXPO_PUBLIC_APPLE_SIGN_IN', 'EXPO_PUBLIC_REWARDS_PROGRESS', 'EXPO_PUBLIC_FEEDBACK',
 ];
 const MOCK_KEYS = new Set(['mock-anon-key-not-real', 'qa-mock-anon-key']);
 const SECRETISH_NAME = /(SERVICE_?ROLE|SECRET|PRIVATE|PASSWORD|PASSWD|TOKEN|CREDENTIAL)/i;
@@ -169,6 +169,7 @@ export function validateBetaConfig(env, opts = {}) {
 
   // --- features that must stay off unless explicitly approved
   if (v('EXPO_PUBLIC_REWARDS_PROGRESS')?.trim() === 'live') add('error', 'REWARDS-ON', ['EXPO_PUBLIC_REWARDS_PROGRESS'], 'Rewards progress is switched on; rewards stay disabled outside explicit disposable fixtures.');
+  if (v('EXPO_PUBLIC_VALHALLA_URL')?.trim()) add('error', 'ROUTING-UNAPPROVED', ['EXPO_PUBLIC_VALHALLA_URL'], 'No routing endpoint has been approved for location sharing.');
   if (v('EXPO_PUBLIC_FEEDBACK')?.trim() === '1' && !opts.allowFeedback) add('error', 'FEEDBACK-ON', ['EXPO_PUBLIC_FEEDBACK'], 'App feedback is switched on, but its backend functions are not in the applied migrations. Allow it only after the backend is approved and deployed.');
   for (const n of ['EXPO_PUBLIC_GOOGLE_SIGN_IN', 'EXPO_PUBLIC_APPLE_SIGN_IN']) {
     if (v(n)?.trim() === '1') add('warn', 'PROVIDER-ON', [n], 'A third-party sign-in flag is on; the recorded setup has this provider unconfigured. Confirm the provider is configured before shipping it.');

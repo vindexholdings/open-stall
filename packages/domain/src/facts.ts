@@ -60,6 +60,12 @@ export function ratingLabel(average: number | null, count: number): string {
   return `${average.toFixed(1)} / 5 (${count} ${count === 1 ? 'rating' : 'ratings'})`;
 }
 
+/** A schedule can describe the host business. Never infer access, time zone or live status. */
+export function listingHours(raw: string | null | undefined): string {
+  const schedule = raw?.trim().replace(/\s+/g, ' ');
+  return schedule ? `Listed hours · ${schedule} · Access unconfirmed` : 'Hours unknown';
+}
+
 /** Raw source opening hours with an honesty caveat; null means hours are not reported. */
 export function hoursLabel(openingHours: string | null): { text: string; reported: boolean } {
   const t = openingHours?.trim();

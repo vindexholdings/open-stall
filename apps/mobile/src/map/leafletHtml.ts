@@ -116,10 +116,11 @@ export function buildLeafletHtml(
     map.fitBounds([[d.center.latitude,d.center.longitude]].concat(d.markers.map(function(m){return [m.coordinates.latitude,m.coordinates.longitude];})),
       {paddingTopLeft:[48,18],paddingBottomRight:[20,30],maxZoom:d.zoom,animate:false});
   }
+  var pins = [];
   d.markers.forEach(function (m, index) {
     var c = m.selected ? d.colors.selected : (m.variant === 'unverified' ? d.colors.unverified : d.colors.marker);
     var marker = L.circleMarker([m.coordinates.latitude, m.coordinates.longitude],
-      { radius: m.selected ? 17 : 14, color: '#ffffff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
+      { radius: d.numbered ? 22 : m.selected ? 17 : 14, color: '#ffffff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
     var el = document.createElement('span');
     el.textContent = m.label;
     if (!d.compact && !d.numbered) marker.bindTooltip(el);
@@ -127,13 +128,50 @@ export function buildLeafletHtml(
       var digit = document.createElement('span');
       digit.textContent = String(index + 1);
       digit.style.cssText = 'display:block;text-align:center;color:white;font:bold 12px/24px system-ui;pointer-events:none';
-      L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
+      var number = L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
         icon: L.divIcon({ className: 'stall-number', html: digit, iconSize: [24,24] }) }).addTo(map);
+      var line = L.polyline([], { interactive: false, weight: 2, color: d.colors.marker }).addTo(map).bringToBack();
+      pins.push({ anchor: marker.getLatLng(), circle: marker, number: number, line: line });
     }
     marker.on('click', function () {
       post({ type: 'select', id: m.id });
     });
   });
+  // Same 44 px targets and leader lines as MapView.web. Navigation always uses the original coordinates.
+  function layoutPins() {
+    var bounds = map.getSize(), used = [];
+    pins.forEach(function(pin) {
+      var p = map.latLngToContainerPoint(pin.anchor), best = p, distance = Infinity;
+      if (p.x >= 0 && p.y >= 0 && p.x <= bounds.x && p.y <= bounds.y) {
+        var x = Math.max(74, Math.min(bounds.x - 24, p.x));
+        var y = Math.max(24, Math.min(bounds.y - 42, p.y));
+        for (var dx = -4; dx <= 4; dx++) {
+          for (var dy = -4; dy <= 4; dy++) {
+            var q = L.point(x + dx * 48, y + dy * 48);
+            if (q.x < 74 || q.y < 24 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
+            if (q.distanceTo(p) >= distance || used.some(function(u) { return u.distanceTo(q) < 46; })) continue;
+            best = q;
+            distance = q.distanceTo(p);
+          }
+        }
+      }
+      used.push(best);
+      var target = best === p ? pin.anchor : map.containerPointToLatLng(best);
+      pin.circle.setLatLng(target);
+      pin.number.setLatLng(target);
+      pin.line.setLatLngs(distance > 2 && best !== p ? [pin.anchor, target] : []);
+    });
+  }
+  if (pins.length) {
+    window.__selectPin = function(selected) {
+      pins.forEach(function(pin, i) {
+        var normal = d.markers[i].variant === 'unverified' ? d.colors.unverified : d.colors.marker;
+        pin.circle.setStyle({fillColor: i === selected ? d.colors.selected : normal});
+      });
+    };
+    layoutPins();
+    map.on('moveend zoomend resize', layoutPins);
+  }
   if (d.userLocation) {
     L.circleMarker([d.userLocation.latitude, d.userLocation.longitude],
       { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: d.colors.user, fillOpacity: 1 }).addTo(map);

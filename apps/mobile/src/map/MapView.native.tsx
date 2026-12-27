@@ -18,8 +18,8 @@ import type { MapViewProps } from './types';
 export function MapView({ center, userLocation, markers, onSelectMarker, onShowList, height = 280, compact, id, label }: MapViewProps) {
   // Callers pass fresh arrays every render; rebuild the page only when the content really changes.
   const key = useMemo(
-    () => JSON.stringify([center, userLocation ?? null, markers.map((m) => [m.id, m.coordinates, m.label, !!m.selected, m.variant ?? ''])]),
-    [center, userLocation, markers],
+    () => JSON.stringify([center, userLocation ?? null, markers.map((m) => [m.id, m.coordinates, m.label, id === 'nearby-map' ? false : !!m.selected, m.variant ?? ''])]),
+    [center, userLocation, markers, id],
   );
   const [attempt, setAttempt] = useState(0);
   const [layerId, setLayerId] = useState<MapLayerId>(() => getChosenLayer(mapLayers));
@@ -45,6 +45,13 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, attempt, compact, id]);
   const html = built.html;
+  const selectedIndex = markers.findIndex(marker => marker.selected);
+  // Only an integer crosses the JS bridge. Repeat on ready if the first injection predates page load.
+  const selectionScript = id === 'nearby-map'
+    ? `window.__selectPin && window.__selectPin(${selectedIndex}); true;` : '';
+  useEffect(() => {
+    if (selectionScript) web.current?.injectJavaScript(selectionScript);
+  }, [selectionScript, built.page]);
   const pageRef = useRef(built.page);
   useEffect(() => {
     pageRef.current = built.page;
@@ -91,6 +98,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
       if (d.kind === 'select') onSelectMarker?.(d.id);
       else if (d.kind === 'library-error') apply({ type: 'library-failed' });
       else if (d.kind === 'ready') {
+        if (selectionScript) web.current?.injectJavaScript(selectionScript);
         if (d.resync) web.current?.injectJavaScript(setLayerScript(d.resync.layer, d.resync.seq));
       } else {
         // The page measures the CURRENT viewport and always replaces the counts: a wholly pending view reports 0 loaded.
@@ -98,7 +106,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         apply({ type: d.offline ? 'offline' : 'online' });
       }
     },
-    [onSelectMarker, apply],
+    [onSelectMarker, apply, selectionScript],
   );
 
   const status = tileStatusOf(facts);

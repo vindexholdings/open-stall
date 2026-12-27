@@ -1,3 +1,4 @@
+import { listingHours } from '@open-stall/domain';
 import type { CompactFact, CompactFacts, VerificationBadge as Badge } from '@open-stall/domain';
 import { colors, radii, spacing, tiles, touchTarget, typography } from '@open-stall/ui';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,9 +10,10 @@ export type LocationListItem = {
   id: string;
   name: string;
   subtitle?: string;
-  /** Combined label, e.g. "0.35 mi straight-line". Used when `distance` is not provided (Favorites). */
+  openingHours?: string | null;
+  /** Optional route label. */
   distanceLabel?: string;
-  /** Straight-line distance (e.g. "0.35 mi"). It is never shown as a walking or driving time. */
+  /** Route distance and time from a complete provider response. */
   distance?: string;
   badge: Badge;
   /** Known facts as words (Favorites). Unknown facts are never listed as negatives. */
@@ -89,6 +91,7 @@ function Row({ item, onSelect, onDirections, last }: { item: LocationListItem; o
     item.badge.label,
     item.distance ?? item.distanceLabel,
     item.subtitle,
+    listingHours(item.openingHours),
     item.compact ? item.compact.spoken : item.facts?.join(', '),
     item.ratingText ?? 'Not rated yet',
   ].filter(Boolean).join('. ');
@@ -118,6 +121,7 @@ function Row({ item, onSelect, onDirections, last }: { item: LocationListItem; o
             <Text style={[styles.rating, !item.ratingText && styles.unrated]}>{item.ratingText ? item.ratingText.replace('Community rating ', '') : 'Not rated yet'}</Text>
           </View>
         </View>
+        <Text numberOfLines={1} style={styles.subtitle}>{listingHours(item.openingHours)}</Text>
         {item.subtitle && !item.compact ? <Text style={styles.subtitle}>{item.subtitle}</Text> : null}
         {item.compact ? (
           <FactChips compact={item.compact} />

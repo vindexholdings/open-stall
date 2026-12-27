@@ -78,7 +78,7 @@ try {
 
   if (process.env.QA_LAYOUT) {
     const before = process.env.QA_LAYOUT === 'before';
-    const dir = join(root, 'docs/evidence/pr20', before ? 'before' : 'after');
+    const dir = process.env.QA_ARTIFACT_DIR || join(root, 'docs/evidence/pr20', before ? 'before' : 'after');
     mkdirSync(dir, { recursive: true });
     for (const [width,height,scale] of [[390,844,1],[320,568,1],[390,844,2],[1100,800,1]]) {
       for (const view of ['home','map']) {
@@ -90,7 +90,17 @@ try {
         await card.waitFor();
         if (view === 'map') {
           await page.getByRole('radio',{name:'Map',exact:true}).click();
-          await page.locator('#nearby-map path.leaflet-interactive').nth(1).dispatchEvent('click');
+          const pins = page.locator('#nearby-map path.leaflet-interactive');
+          await pins.nth(1).waitFor();
+          if (!before) {
+            const boxes = await pins.evaluateAll(nodes => nodes.map(el => {
+              const r = el.getBoundingClientRect();
+              return { width: r.width, height: r.height, x: r.x + r.width/2, y: r.y + r.height/2 };
+            }));
+            check(boxes.length === 4 && boxes.every(b => b.width >= 44 && b.height >= 44), width+' map pin targets');
+            check(Math.hypot(boxes[0].x-boxes[1].x,boxes[0].y-boxes[1].y) >= 44, width+' closest pin clears the second pin');
+            await pins.nth(1).click();
+          } else await pins.nth(1).dispatchEvent('click');
           await card.getByText(/QA Park/).first().waitFor();
         }
         await page.waitForTimeout(450);
@@ -111,6 +121,14 @@ try {
         console.log(tag, 'Navigate', b.y+b.height,'card',c.y+c.height,'search',search.y,'hit',hit);
         await page.screenshot({path:join(dir,tag+'.png')});
         if (!before) {
+          const hours = await card.getByTestId('listing-hours').innerText();
+          check(view === 'map' ? hours === 'Hours unknown' : hours.includes('06:00-22:00') && hours.includes('Access unconfirmed'), tag+' schedule provenance');
+          if (view === 'home') {
+            const correction = page.getByRole('button',{name:'Correct amenities',exact:true}).first();
+            check(await correction.count() === 1 && (await correction.boundingBox()).height >= 44 && await page.getByRole('button',{name:/Amenities Correct|Check in & confirm|All correct/i}).count() === 0, tag+' correction only');
+            const inventory = card.getByRole('listitem');
+            check(await inventory.count() === 8 && (await inventory.allInnerTexts()).every(t => /Yes|No|Unknown/.test(t)), tag+' eight visible state words');
+          }
           check(hit && b.y>=0 && b.y+b.height <= search.y-6 && b.height>=44,tag+' Navigate clears overlays');
           if (view==='map') check(c.y+c.height<=search.y-6, tag+' entire selection visible');
         }
@@ -126,7 +144,7 @@ try {
   // Real browser, device-only storage and server fixture. Never use a live project for evidence.
   await post('/__qa/reset');
   ({ ctx, page } = await open());
-  const dir = join(root, 'docs/evidence/approved-ui');
+  const dir = process.env.QA_ARTIFACT_DIR || join(root, 'docs/evidence/approved-ui');
   const capture = async name => {
     if (process.env.QA_CAPTURE_UI !== '1') return;
     mkdirSync(dir, { recursive: true });
@@ -231,7 +249,7 @@ try {
   check(before >= 1, 'the QA account signs in through the app against the mock', `logins ${before}`);
   await page.goto(profileUrl);
   if (process.env.QA_LAYOUT !== 'before') {
-    await action('Amenities Incorrect').click();
+    await action('Correct amenities').click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('checkbox',{name:/not inside a private home/}).waitFor();
     check(await dialog.getByRole('radiogroup').count() === 8, 'all eight amenity questions in one dialog');
@@ -239,7 +257,7 @@ try {
       await dialog.getByRole('radiogroup',{name,exact:true}).getByRole('radio',{name:'Yes',exact:true}).click();
     }
     await dialog.getByRole('checkbox',{name:/not inside a private home/}).click();
-    if (process.env.QA_LAYOUT) await page.screenshot({path:join(root,'docs/evidence/pr20/after/corrections.png')});
+    if (process.env.QA_LAYOUT) await page.screenshot({path:join(process.env.QA_ARTIFACT_DIR || join(root, 'docs/evidence/pr20/after'), 'corrections.png')});
     await action('Send for review').click();
     await action('Done').waitFor();
     const edits = (await (await fetch(U+'/__qa/state')).json()).edits;

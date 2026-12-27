@@ -28,12 +28,15 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
   // The map effect reads the layer through this ref and is told about later switches through `switchLayer`, so choosing a layer never
   // rebuilds the map: the view, the markers and the selected restroom stay exactly as they were.
   const layerRef = useRef<MapLayer>(layer);
+  const selectedIndex = markers.findIndex(marker => marker.selected);
+  const selectStyle = useRef<((index: number) => void) | null>(null);
+  useEffect(() => { selectStyle.current?.(selectedIndex); }, [selectedIndex]);
   const switchLayer = useRef<((l: MapLayer) => void) | null>(null);
 
   // Callers pass fresh arrays every render; rebuild only when the content really changes.
   const key = useMemo(
-    () => JSON.stringify([center, userLocation ?? null, markers.map((m) => [m.id, m.coordinates, m.label, !!m.selected, m.variant ?? ''])]),
-    [center, userLocation, markers],
+    () => JSON.stringify([center, userLocation ?? null, markers.map((m) => [m.id, m.coordinates, m.label, id === 'nearby-map' ? false : !!m.selected, m.variant ?? ''])]),
+    [center, userLocation, markers, id],
   );
 
   // Facts belong to one built map; a rebuild (new content or a retry) starts again from nothing.
@@ -130,9 +133,11 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
           { paddingTopLeft: [48, 18], paddingBottomRight: [20, 30], maxZoom: DEFAULT_ZOOM, animate: false });
       }
       map.on('moveend zoomend', measure);
+      // Work in screen pixels, never change the destination. Connect displaced badges to their true point.
+      const pins: { anchor: L.LatLng; circle: L.CircleMarker; number: L.Marker; line: L.Polyline }[] = [];
       for (const [index, mk] of markers.entries()) {
         const marker = L.circleMarker([mk.coordinates.latitude, mk.coordinates.longitude], {
-          radius: mk.selected ? 17 : 14,
+          radius: id === 'nearby-map' ? 22 : mk.selected ? 17 : 14,
           color: '#ffffff',
           weight: 2,
           fillColor: mk.selected ? colors.accentStrong : mk.variant === 'unverified' ? colors.status.unverified.fg : colors.primaryStrong,
@@ -148,10 +153,47 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
           const number = document.createElement('span');
           number.textContent = String(index + 1);
           number.style.cssText = 'display:block;text-align:center;color:white;font:bold 12px/24px system-ui;pointer-events:none';
-          L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
+          const digit = L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
             icon: L.divIcon({ className: 'stall-number', html: number, iconSize: [24, 24] }) }).addTo(map);
+          const line = L.polyline([], { interactive: false, weight: 2, color: colors.primaryStrong }).addTo(m).bringToBack();
+          pins.push({ anchor: marker.getLatLng(), circle: marker, number: digit, line });
         }
         marker.on('click', () => select.current?.(mk.id));
+      }
+      if (pins.length) {
+        selectStyle.current = selected => pins.forEach(({ circle }, i) => {
+          const normal = markers[i]?.variant === 'unverified' ? colors.status.unverified.fg : colors.primaryStrong;
+          circle.setStyle({ fillColor: i === selected ? colors.accentStrong : normal });
+        });
+        const layoutPins = () => {
+          const bounds = m.getSize();
+          const used: L.Point[] = [];
+          for (const { anchor, circle, number, line } of pins) {
+            const p = m.latLngToContainerPoint(anchor);
+            let best = p;
+            let distance = Infinity;
+            if (p.x >= 0 && p.y >= 0 && p.x <= bounds.x && p.y <= bounds.y) {
+              const x = Math.max(74, Math.min(bounds.x - 24, p.x));
+              const y = Math.max(24, Math.min(bounds.y - 42, p.y));
+              for (let dx = -4; dx <= 4; dx++) {
+                for (let dy = -4; dy <= 4; dy++) {
+                  const q = L.point(x + dx * 48, y + dy * 48);
+                  if (q.x < 74 || q.y < 24 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
+                  if (q.distanceTo(p) >= distance || used.some(u => u.distanceTo(q) < 46)) continue;
+                  best = q;
+                  distance = q.distanceTo(p);
+                }
+              }
+            }
+            used.push(best);
+            const target = best === p ? anchor : m.containerPointToLatLng(best);
+            circle.setLatLng(target);
+            number.setLatLng(target);
+            line.setLatLngs(distance > 2 && best !== p ? [anchor, target] : []);
+          }
+        };
+        layoutPins();
+        m.on('moveend zoomend resize', layoutPins);
       }
       if (userLocation) {
         L.circleMarker([userLocation.latitude, userLocation.longitude], { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: colors.text, fillOpacity: 1 }).addTo(map);
@@ -172,6 +214,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
       observer?.disconnect();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      selectStyle.current = null;
       switchLayer.current = null;
       map?.remove();
     };

@@ -24,7 +24,7 @@ import { useFocusStyle } from './focus';
 export type CorrectionTarget =
   | { kind: 'amenity'; factKey: string; /** What is listed now (shown to the person; never changed by Not sure). */ current: boolean | null }
   | { kind: 'hours'; current: string | null }
-  | { kind: 'inventory'; confirm: boolean }
+  | { kind: 'inventory' }
   | { kind: 'pin' };
 
 const CHOICES: readonly { value: Choice; label: string }[] = [
@@ -50,7 +50,7 @@ export function CorrectionSheet({ location, target, onDismiss }: Props) {
 }
 
 function title(t: CorrectionTarget): string {
-  if (t.kind === 'inventory') return t.confirm ? 'Confirm listed amenities' : 'Correct amenities';
+  if (t.kind === 'inventory') return 'Correct amenities';
   if (t.kind === 'amenity') return amenityField(t.factKey)?.question ?? 'Suggest a correction';
   return t.kind === 'hours' ? 'Suggest the hours' : 'Fix the pin';
 }
@@ -90,8 +90,8 @@ function Body({ location, target, onDismiss }: { location: PublicLocation; targe
     if (target.kind === 'inventory') {
       const proposed: Record<string, boolean | string | number> = {};
       for (const item of inventory) {
-        const answer = target.confirm ? item.value : answers[item.key];
-        if (!answer || answer === 'unknown' || answer === 'unsure' || (!target.confirm && answer === item.value)) continue;
+        const answer = answers[item.key];
+        if (!answer || answer === 'unsure' || answer === item.value) continue;
         const result = buildAmenityCorrection(item.key, answer, attested);
         if (!result.ok) return result;
         Object.assign(proposed, result.proposed);
@@ -179,20 +179,15 @@ function Body({ location, target, onDismiss }: { location: PublicLocation; targe
             ) : (
               <RequireAuth reason="Sign in to suggest a correction. This helps us keep the map trustworthy. Finding restrooms never needs an account." next={`/location/${location.id}`}>
                 {target.kind === 'inventory' ? <>
-                  <Text style={styles.definition}>{target.confirm
-                    ? 'Confirm only if you observed all listed facts. Unknowns are excluded. A moderator reviews this report.'
-                    : 'Only changed answers go to review. Not sure leaves the listing unchanged.'}</Text>
+                  <Text style={styles.definition}>Only changed answers go to review. Not sure leaves the listing unchanged.</Text>
                   {inventory.map(item => {
                     const answer = answers[item.key] ?? (item.value === 'unknown' ? 'unsure' : item.value);
                     const changed = answer !== 'unsure' && answer !== item.value;
-                    if (target.confirm && item.value === 'unknown') return null;
                     return <View key={item.key}>
                       <Text style={styles.subject}>{item.emoji} {item.label} · {item.stateText}</Text>
-                      {!target.confirm ? <>
                         <RadioGroup label={item.label} options={CHOICES} value={answer}
                           onChange={value => { setAnswers(old => ({ ...old, [item.key]: value })); setNotice(null); }} />
                         <Text style={styles.definition}>{changed ? 'Correction' : 'Unchanged'}</Text>
-                      </> : null}
                     </View>;
                   })}
                 </> : null}

@@ -58,6 +58,7 @@ function FavoritesList() {
             id: l.id,
             name: l.name,
             badge: verificationBadge(l),
+            openingHours: l.openingHours,
             subtitle: [l.addressLine, l.city].filter(Boolean).join(', ') || undefined,
           };
         })}

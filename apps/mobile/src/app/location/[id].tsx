@@ -185,9 +185,9 @@ export default function LocationDetail() {
         </View>
       </View>
       <View style={styles.factItem}>
-        <View style={styles.factText} accessible accessibilityLabel={`Hours: ${hours.text}`}>
+        <View style={styles.factText} accessible accessibilityLabel={hours.reported ? `Listed hours: ${hours.text}. Restroom access unconfirmed.` : 'Hours not reported'}>
           <Icon name={hours.reported ? 'clock' : 'help'} size={16} color={hours.reported ? colors.text : colors.textMuted} inner={colors.background} />
-          <Text style={[styles.featureText, !hours.reported && styles.unknown]}>{hours.reported ? `Hours: ${hours.text}` : 'Hours not reported'}</Text>
+          <Text style={[styles.featureText, !hours.reported && styles.unknown]}>{hours.reported ? `Hours: ${hours.text} · Restroom access unconfirmed` : 'Hours not reported'}</Text>
         </View>
         <QuestionButton
           name={hours.reported ? 'Correct hours' : 'Add hours'}

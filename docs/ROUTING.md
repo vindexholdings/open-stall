@@ -1,5 +1,10 @@
 # Route distance and time
 
+## Activation gate · Dec 27
+
+No endpoint is approved. The runtime allowlist is empty and beta validation rejects any configured URL. The integration below requires a reviewed change to both guards for the same exact HTTPS endpoint before activation.
+
+
 No provider account, server or paid usage was activated. The app can send a one-to-many matrix request to an approved [Valhalla](https://valhalla.github.io/valhalla/api/matrix/api-reference/) instance. It needs an HTTPS base URL in EXPO_PUBLIC_VALHALLA_URL, a current graph with pedestrian, bicycle and auto access, and a server that permits the app origin. Never put secrets in Expo public configuration. A public demo server is unsuitable for customer traffic.
 
 With a server configured, open the sort control and opt in to sharing precise origin and candidate destinations for this screen. Profile sharing is separate. Requests omit account identifiers, tokens, search text and cookies. Mode changes request a new matrix. Results live in memory only. Turn off sharing from the same control. Require a privacy review of server logs, rate limits, abuse prevention, CORS, TLS, coverage, attribution and retention before enabling any endpoint. Require no location logging or analytics. Verify native redirect handling at the approved origin.

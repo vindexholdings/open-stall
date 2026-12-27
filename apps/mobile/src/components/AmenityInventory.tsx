@@ -31,9 +31,16 @@ function Cell({ item, onHelp }: { item: InventoryItem; onHelp?: (item: Inventory
   const m = MARK[item.mark];
   const content = <>
     <Emoji glyph={item.emoji} />
-    <Text style={styles.label}>{item.label}</Text>
-    <View style={[styles.mark, { backgroundColor: m.tint }]}>
-      <Icon name={m.icon} size={16} color={m.color} inner={m.tint} />
+    <View style={styles.detail}>
+      <Text style={styles.label}>{item.label}</Text>
+      <View style={styles.answer}>
+        <View style={[styles.mark, { backgroundColor: m.tint }]}>
+          <Icon name={m.icon} size={14} color={m.color} inner={m.tint} />
+        </View>
+        <Text style={[styles.word, { color: m.color }]}>
+          {item.value === 'unknown' ? 'Unknown' : item.value === 'yes' ? 'Yes' : 'No'}
+        </Text>
+      </View>
     </View>
   </>;
   if (!field || !onHelp) return <View accessible accessibilityLabel={item.spoken} style={styles.titleRow}>{content}</View>;
@@ -72,7 +79,10 @@ const styles = StyleSheet.create({
   cellLarge: { flexBasis: '100%' },
   titleRow: { flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3 },
   emoji: { fontSize: 18, lineHeight: 22 },
-  label: { flexGrow: 1, fontSize: 13, lineHeight: 16, fontWeight: '600', color: colors.text, flexShrink: 1 },
-  mark: { width: 20, height: 20, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  detail: { flexGrow: 1, flexShrink: 1, minWidth: 0, paddingVertical: 3, gap: 1 },
+  answer: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  word: { fontSize: 12, lineHeight: 16, fontWeight: '600', flexShrink: 1 },
+  label: { fontSize: 13, lineHeight: 16, fontWeight: '600', color: colors.text, flexShrink: 1 },
+  mark: { width: 16, height: 16, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.8 },
 });

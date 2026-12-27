@@ -130,7 +130,7 @@ try {
     const inv = await inventory(page);
     check(inv[0] === 'Key required: No, not required' && inv[1] === 'Purchase required: No, not required' && inv[3] === 'Wheelchair accessible: Yes', 'home: known facts are shown in words in the complete inventory', inv.join(' | '));
     check(inv[2] === 'Fee required: Not reported' && inv[5] === 'Baby changing: Not reported' && !inv.some((x) => /: No$/.test(x) && /Fee|Baby/.test(x)), 'home: unreported facts say "Not reported", never "No"', inv.join(' | '));
-    check(await page.getByText('Behind the main entrance').count() === 0 && await page.getByText('Hours:').count() === 0, 'home: long-form details (hours, where) stay on the detail screen');
+    check(await page.getByText('Behind the main entrance').count() === 0 && rowText.includes('Mo-Su 06:00-22:00') && rowText.includes('Access unconfirmed'), 'home: show listed hours without promising restroom access');
     const before = { nearby: calls('/rest/v1/rpc/nearby_locations'), detail: calls('/rest/v1/rpc/get_public_location'), geo: await page.evaluate(() => window.__geo) };
     const urlBefore = page.url();
     await row.getByRole('button', { name: /^Navigate in / }).focus();

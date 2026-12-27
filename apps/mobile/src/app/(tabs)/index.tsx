@@ -12,6 +12,7 @@ import {
   radiusLabel,
 
   searchLocations,
+  type PublicLocation,
   type TravelMode,
   verificationBadge,
 
@@ -120,7 +121,7 @@ export default function NearbyScreen() {
     setQueryState(next);
   }, []);
   const [chosenMode, setMode] = useState<TravelMode | null>(null);
-  const [sheet, setSheet] = useState<{ id: string; target: CorrectionTarget } | null>(null);
+  const [sheet, setSheet] = useState<{ location: PublicLocation; target: CorrectionTarget } | null>(null);
   const [filtersOpen, setFiltersOpenState] = useState(false);
   const filterButton = useRef<HostInstance>(null);
   // Leaving this screen (a link, the browser or system Back) closes the filter dialog and discards its draft, so it can never be left
@@ -191,6 +192,7 @@ export default function NearbyScreen() {
         id: l.id,
         name: l.name,
         badge: verificationBadge(l),
+        openingHours: l.openingHours,
         subtitle: [l.addressLine, l.city].filter(Boolean).join(', ') || undefined,
         distance: routeLabel(routes?.get(l.id)),
         // BR-12B: secondary rows list only available amenities and required restrictions (never an inferred absence); the cards carry the whole inventory.
@@ -270,7 +272,7 @@ export default function NearbyScreen() {
     <PlaceCard
       key={l.id}
       location={l}
-      onHelp={item => setSheet({ id: l.id, target: { kind: 'amenity', factKey: item.key, current: item.value === 'unknown' ? null : item.value === 'yes' } })}
+      onHelp={item => setSheet({ location: l, target: { kind: 'amenity', factKey: item.key, current: item.value === 'unknown' ? null : item.value === 'yes' } })}
       travel={
         <>
           <SegmentedControl<TravelMode> label="Travel mode" value={mode} onChange={setMode}
@@ -279,7 +281,7 @@ export default function NearbyScreen() {
         </>
       }
       checkIn={<CheckInAction compact location={l} suggestions={groupDetailFacts(l).more.filter(f => f.value === 'unknown')}
-        onSuggest={f => setSheet({ id: l.id, target: { kind: 'amenity', factKey: f.key, current: null } })} />}
+        onSuggest={f => setSheet({ location: l, target: { kind: 'amenity', factKey: f.key, current: null } })} />}
       route={routeLabel(routes?.get(l.id))}
       compact={!opts.withMap}
       heading={opts.heading}
@@ -296,7 +298,7 @@ export default function NearbyScreen() {
   );
   const featured = closest ? <>
     {placeCard(closest, { heading: sort === 'My Filters' ? 'My Filters' : searching || activeFilters > 0 ? 'Closest match' : 'Nearest', withMap: true })}
-    <CommunityBar key={"verify-"+closest.id} location={closest} open={target => setSheet({id:closest.id,target})} />
+    <CommunityBar key={"verify-"+closest.id} location={closest} open={target => setSheet({ location: closest, target })} />
   </> : null;
   const controls = origin ? (
     <>
@@ -335,7 +337,7 @@ export default function NearbyScreen() {
     <View style={styles.selection}>
 
       {placeCard(selected, {})}
-      <CommunityBar key={"verify-"+selected.id} location={selected} open={target => setSheet({id:selected.id,target})} />
+      <CommunityBar key={"verify-"+selected.id} location={selected} open={target => setSheet({ location: selected, target })} />
       {!wide ? chooser : null}
       {!wide ? <View style={styles.pinList}>
         {results.map((place, i) => (
@@ -372,7 +374,7 @@ export default function NearbyScreen() {
       {ready ? topRow : null}
       {storageError ? <StatusBanner tone="warning" title="Device storage unavailable" message="Filters work for this session. Check saved choices next time." /> : null}
       {nav.notice}
-      {shown && sheet?.id === shown.id ? <CorrectionSheet key={shown.id} location={shown} target={sheet.target} onDismiss={() => setSheet(null)} /> : null}
+      {sheet ? <CorrectionSheet key={sheet.location.id} location={sheet.location} target={sheet.target} onDismiss={() => setSheet(null)} /> : null}
       {origin && ready ? (
         wide ? (
           <View style={styles.wideRow}>
@@ -391,7 +393,7 @@ export default function NearbyScreen() {
             {view === 'map' && !selected ? chooser : null}
             {controls}
             {empty}
-            {view !== 'map' && list ? <><Text accessibilityRole="header" style={styles.other}>Also nearby</Text>{list}</> : null}
+            {view !== 'map' && list ? <><Text accessibilityRole="header" aria-level={2} style={styles.other}>Also nearby</Text>{list}</> : null}
             {addRestroom}
           </>
         )

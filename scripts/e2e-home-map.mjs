@@ -301,22 +301,22 @@ try {
     await pins.first().waitFor({ state: 'attached' });
     check((await pins.count()) >= 4, 'the map shows a pin for each restroom (and my position)');
     const card = page.locator('[data-testid="place-card"]');
-    check((await card.count()) === 1 && (await card.locator('[aria-level="3"]').innerText()) === 'Cody Library Restroom', 'with nothing selected the card below the map describes the closest match (a valid state)');
+    check((await card.count()) === 1 && (await card.locator('[aria-level="2"]').innerText()) === 'Cody Library Restroom', 'with nothing selected the card below the map describes the closest match (a valid state)');
     const mb = await page.locator(REGION).first().boundingBox(); const cb = await card.boundingBox();
     check(cb.y >= mb.y + mb.height - 1, `the card sits BELOW the map (map bottom ${Math.round(mb.y + mb.height)}, card top ${Math.round(cb.y)})`);
     check(await card.getByTestId('pin-facts').count() === 1 && await card.getByRole('button', { name: /^Navigate in / }).count() === 1 && await card.getByRole('button',{name:'Check in'}).count() === 1, 'selected card keeps compact facts, Check in and Navigate');
-    check((await card.locator('#featured-map').count()) === 0 && (await card.getByRole('heading', { level: 2 }).count()) === 0, 'the map card has no second small map or "Nearest" heading');
+    check((await card.locator('#featured-map').count()) === 0 && (await card.getByRole('heading', { name: 'Nearest', level: 2 }).count()) === 0, 'the map card has no second small map or "Nearest" heading');
     const reqs = requests.filter((r) => r.path.startsWith('/rest/')).length;
     for (const [i, name] of [[1, 'Park Pavilion Restroom'], [2, 'Corner Gas Station'], [3, 'Far Trailhead Restroom']]) {
       await pins.nth(i).dispatchEvent('click'); await page.waitForTimeout(200);
-      check((await card.locator('[aria-level="3"]').innerText()) === name && (await state(page)).path === '/', `selecting pin ${i + 1} updates the card to ${name} without leaving the map`);
+      check((await card.locator('[aria-level="2"]').innerText()) === name && (await state(page)).path === '/', `selecting pin ${i + 1} updates the card to ${name} without leaving the map`);
     }
     check(requests.filter((r) => r.path.startsWith('/rest/')).length === reqs, 'selecting pins makes no service request');
     check((await page.getByRole('radio', { name: 'Map' }).getAttribute('aria-checked')) === 'true' && (await page.getByLabel('Search these restrooms', { exact: true }).isVisible()) && (await page.getByRole('button', { name: 'Show filters' }).isVisible()), 'search, filters and the view controls stay available in Map view');
     await page.screenshot({ path: join(SHOTS, 'after-390-map.png') });
     // a selection that is filtered away falls back to a valid state
     await page.getByLabel('Search these restrooms', { exact: true }).fill('library');
-    check((await card.locator('[aria-level="3"]').innerText()) === 'Cody Library Restroom' && (await card.count()) === 1, 'when the selected restroom is filtered out the card shows a valid restroom (the closest match)');
+    check((await card.locator('[aria-level="2"]').innerText()) === 'Cody Library Restroom' && (await card.count()) === 1, 'when the selected restroom is filtered out the card shows a valid restroom (the closest match)');
     await page.getByLabel('Search these restrooms', { exact: true }).fill('zzzz');
     check((await card.count()) === 0, 'with no results the map card is cleared');
     await page.getByLabel('Search these restrooms', { exact: true }).fill('');
@@ -343,7 +343,7 @@ try {
     check(card.x + card.width <= mp.x + 1, 'wide: the featured card sits beside the nearby map, not over it');
     await page.getByRole('radio', { name: 'Map' }).click();
     await page.locator(`${REGION} path.leaflet-interactive`).nth(1).dispatchEvent('click'); await page.waitForTimeout(200);
-    check((await page.locator('[data-testid="place-card"] [aria-level="3"]').innerText()) === 'Park Pavilion Restroom', 'wide: Map view also updates the card from a pin');
+    check((await page.locator('[data-testid="place-card"] [aria-level="2"]').innerText()) === 'Park Pavilion Restroom', 'wide: Map view also updates the card from a pin');
     await page.screenshot({ path: join(SHOTS, 'after-wide-map.png') });
     await ctx.close();
   }

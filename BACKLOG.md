@@ -1,5 +1,12 @@
 ## Current owner direction — 2026-12-12 mobile redesign (Work sequencing)
 
+## PR #20 follow-up · Dec 27
+
+- Confirmations are disabled. Review a separate append-only observation referencing a listing revision and known fields only. Require authenticated presence, server-side rate limits, provenance and moderation. Never apply observations as edits. A combined action must record a successful validated check-in before an observation. Schema work requires separate approval.
+- Verify pan/zoom and correction drafts through refresh on device. Retest scaled text and map targets. Track search without GPS and partial route matrices separately. Never substitute straight-line distances.
+- Treat listing hours as unconfirmed access until restroom-specific evidence is available.
+
+
 Owner's full feedback in this chat supersedes the prior BR-11A visual target. Physical iPhone launch succeeded; visual acceptance FAILED, Back clipped. Engineering acceptance remains historical; only Jake approves the updated physical-phone appearance. Palette A/professional utility brand, anonymous discovery, moderation/provenance and spending/hosted/production gates remain.
 
 1. **BR-12A RELEASED NOW — profile/amenity/native safe-area UI.** Map near top of primary information; complete identical ordered amenity inventory across profiles (Key required, Purchase required, Fee required, Wheelchair Accessible, Gender-neutral, Baby changing, Hot water, Cold water, plus already supported fields as appropriate). Compact two columns at normal phone text; reflow at larger text rather than clipping. Colorful recognizable emoji-style icons are now approved, superseding prior no-emoji presentation tests; clear accessible text and palette/contrast retained. Yes green check/no red X/unknown gray question, always words/accessibility semantics too; restriction yes means required, never “amenity available.” Adjacent44pt help/correction control explains the precise question/definition then uses existing pending-only correction flow. Check In and Navigate together consistently AFTER the complete primary/amenity section. Diagnose native clipped Back from actual Screen/BackBar/root safe-area wiring; avoid double insets or speculative fixes. No auth/RPC/schema/rewards changes.
