@@ -1,0 +1,234 @@
+[
+  {
+    "id": "flush-ios",
+    "url": "https://apps.apple.com/us/app/flush-toilet-finder-map/id955254528",
+    "publisher": "JRustonApps B.V. via Apple App Store",
+    "type": "developer_listing",
+    "license": "Claims only; no app assets copied",
+    "notes": "Free ad-supported iOS listing; offline capability not established by checked listing."
+  },
+  {
+    "id": "restmap",
+    "url": "https://restmap.io/",
+    "publisher": "RestMap",
+    "type": "publisher_site",
+    "license": "Claims only",
+    "notes": "Publisher claims nearby/route planning, source labels, cached locations; no hands-on verification."
+  },
+  {
+    "id": "restmap-premium",
+    "url": "https://restmap.io/premium",
+    "publisher": "RestMap",
+    "type": "publisher_pricing",
+    "license": "Claims only",
+    "notes": "US website prices: monthly2.99, annual19.99, lifetime34.99 USD; not a purchase or cost recommendation."
+  },
+  {
+    "id": "throne-score",
+    "url": "https://apps.apple.com/us/app/throne-score-toilet-finder/id6757658518",
+    "publisher": "GW Capital Partners LLC via Apple App Store",
+    "type": "developer_listing",
+    "license": "Claims only",
+    "notes": "Distinct from Throne Labs. Free emergency mode; optional paid products; no account in emergency mode per listing."
+  },
+  {
+    "id": "throne-network",
+    "url": "https://thronelabs.co/blog/how-to-access-a-throne",
+    "publisher": "Throne Labs",
+    "type": "operator_instructions",
+    "license": "Claims only",
+    "notes": "Physical restroom network; app/QR/text/tap-card entry. Consumer pricing not established here."
+  },
+  {
+    "id": "throne-network-play",
+    "url": "https://play.google.com/store/apps/details?id=com.thronelabs.app&gl=us",
+    "publisher": "Throne Labs via Google Play",
+    "type": "developer_listing",
+    "license": "Claims only",
+    "notes": "Location permissions required for nearby finding/access per listing."
+  },
+  {
+    "id": "nps-app",
+    "url": "https://www.nps.gov/yell/planyourvisit/app.htm",
+    "publisher": "National Park Service",
+    "type": "official_park_guidance",
+    "license": "NPS federal-authored facts, subject to exceptions",
+    "notes": "Free iOS/Android app, park-content downloads, restrooms and accessibility information."
+  },
+  {
+    "id": "nps-yell",
+    "url": "https://www.nps.gov/yell/planyourvisit/accessibility.htm",
+    "publisher": "National Park Service",
+    "type": "official_park_facility_guidance",
+    "license": "NPS factual paraphrase; acknowledge original government work; no images/marks copied",
+    "notes": "Facility descriptions are not current opening or field-verification evidence."
+  },
+  {
+    "id": "nps-grte",
+    "url": "https://www.nps.gov/grte/planyourvisit/physical-mobility.htm",
+    "publisher": "National Park Service",
+    "type": "official_park_facility_guidance",
+    "license": "NPS factual paraphrase; acknowledge original government work; no images/marks copied",
+    "notes": "Page contains old 2017 construction reference elsewhere; freshness cannot be inferred from retrieval."
+  },
+  {
+    "id": "nps-maps",
+    "url": "https://www.nps.gov/yell/planyourvisit/maps.htm",
+    "publisher": "National Park Service",
+    "type": "official_regional_coordinates",
+    "license": "NPS-authored factual coordinates; NAD83 source datum retained",
+    "notes": "Regional destinations only, NOT restroom entrance coordinates. NPS cautions road/address navigation can be inaccurate."
+  },
+  {
+    "id": "nps-license",
+    "url": "https://www.nps.gov/aboutus/disclaimer.htm",
+    "publisher": "National Park Service",
+    "type": "rights_statement",
+    "license": "Federal NPS works generally public domain; third-party/mark/privacy exceptions remain",
+    "notes": "No blanket license for all linked data, photos or ArcGIS layers."
+  },
+  {
+    "id": "cody-main",
+    "url": "https://www.codywy.gov/facilities/facility/details/Main-Street-Restrooms-28",
+    "publisher": "City of Cody",
+    "type": "municipal_operator_listing",
+    "license": "Factual lead only; municipal copyright/reuse permission not resolved",
+    "notes": "Explicit public-restroom listing/address; no photos/descriptions copied verbatim."
+  },
+  {
+    "id": "cody-rights",
+    "url": "https://www.codywy.gov/copyright",
+    "publisher": "City of Cody",
+    "type": "rights_statement",
+    "license": "All rights reserved; not assumed federal public domain",
+    "notes": "Hold bulk reuse/import pending rights review."
+  },
+  {
+    "id": "jackson-parking",
+    "url": "https://www.jacksonwy.gov/230/Public-Parking",
+    "publisher": "Town of Jackson",
+    "type": "municipal_operator_listing",
+    "license": "Factual lead only; reuse rights unresolved",
+    "notes": "Do not convert parking restrictions or fees into restroom hours/fees."
+  },
+  {
+    "id": "jackson-home",
+    "url": "https://jacksonwy.gov/203/Welcome-Center",
+    "publisher": "Town of Jackson",
+    "type": "municipal_operator_listing",
+    "license": "Factual lead only; reuse rights unresolved",
+    "notes": "Explicit restrooms at welcome center and additional downtown facilities."
+  },
+  {
+    "id": "gardiner-chamber",
+    "url": "https://www.visitgardinermt.com/directory-item/gardiner-chamber-of-commerce-and-visitor-information-center/",
+    "publisher": "Gardiner Chamber of Commerce",
+    "type": "operator_listing",
+    "license": "Factual lead only; permission/license unresolved",
+    "notes": "Published restroom/vestibule hours distinct from staffed building hours; no present-open guarantee."
+  },
+  {
+    "id": "wapiti",
+    "url": "https://www.recreation.gov/camping/campgrounds/234606",
+    "publisher": "Recreation.gov / Shoshone National Forest facility listing",
+    "type": "official_reservation_listing",
+    "license": "Factual lead; identify dataset rights before bulk reuse, no photos copied",
+    "notes": "Campground toilets exist; transient non-camper access/fees/seasons not established."
+  },
+  {
+    "id": "gardner-negative",
+    "url": "https://www.nps.gov/places/000/gardner-river-picnic-area.htm",
+    "publisher": "National Park Service",
+    "type": "official_place_notice",
+    "license": "NPS factual paraphrase",
+    "notes": "Picnic area explicitly has no restrooms and says closed until further notice; referenced across-road toilet is a separate facility, not a pin at this picnic area."
+  },
+  {
+    "id": "osm-license",
+    "url": "https://www.openstreetmap.org/copyright",
+    "publisher": "OpenStreetMap Foundation",
+    "type": "rights_statement",
+    "license": "ODbL attribution/share-alike conditions; no OSM rows extracted in this artifact",
+    "notes": "Keep OSM provenance/license separate; owner ODbL/public-import gate unchanged."
+  },
+  {
+    "id": "yell-gis-catalog",
+    "url": "https://catalog.data.gov/dataset/yellowstone-national-park-geospatial-data",
+    "publisher": "National Park Service via data.gov",
+    "type": "official_dataset_catalog",
+    "license": "Public access is not a complete per-layer reuse license",
+    "notes": "GIS catalog identified; coordinate feature extraction not completed. ArcGIS endpoints were unavailable through web tool; no bypass or credentials used."
+  },
+  {
+    "id": "nps-west-visitor",
+    "url": "https://home.nps.gov/yell/planyourvisit/west-yellowstone-visitor-information-center.htm",
+    "publisher": "National Park Service",
+    "type": "federal_facility_page",
+    "license": "NPS-authored factual text research only; existing disclaimer exceptions apply",
+    "notes": "Page last updated2025-04-30; restroom explicitly offered; no exact entry coordinate/current restroom hours established."
+  },
+  {
+    "id": "nps-yell-transition-2023",
+    "url": "https://home.nps.gov/yell/planyourvisit/upload/Self-Evaluation-and-Transition-Plan-YELL-2023-web508.pdf",
+    "publisher": "National Park Service",
+    "type": "federal_accessibility_transition_plan",
+    "license": "NPS-authored text research only; no photos/marks copied",
+    "notes": "RevisedJanuary2023; PDFp49CookeCity flush toilet, p34Mammoth public restroom. Historical findings not current accessibility verification."
+  },
+  {
+    "id": "jackson-facilities",
+    "url": "https://www.jacksonwy.gov/431/Facilities-Division",
+    "publisher": "Town of Jackson",
+    "type": "municipal_facility_inventory",
+    "license": "Research only; town copyright reserves rights",
+    "notes": "Names HomeRanch/DeloneyStreet/MillerPark; no exact restroom entrance geometry/current hours. MillerPark identity vs across-Deloney candidate not established; do not auto-merge."
+  },
+  {
+    "id": "jackson-copyright",
+    "url": "https://www.jacksonwy.gov/site/copyright",
+    "publisher": "Town of Jackson / CivicPlus",
+    "type": "rights_statement",
+    "license": "All rights reserved stated for town content and CivicPlusCMS; no blanket reuse license established",
+    "notes": "Factual leads retained for research; do not infer third-party asset/database rights or ingestion approval."
+  },
+  {
+    "id": "teton-gis-download-catalog",
+    "url": "https://maps.terragis.net/tetonwy/mapserver/download/download.html",
+    "publisher": "Terra GIS catalog labelled Teton County",
+    "type": "catalog_metadata_only",
+    "license": "No explicit open-data reuse grant established on reviewed catalog; footer copyright TerraGIS",
+    "notes": "Reviewed catalog only: no dedicated restroom layer listed. No parcel/owner/address data or datasets downloaded. Control/parcel centroids not restroom entrances. Imagery sale listing not purchased; no county-vendor relationship independently verified beyond catalog label."
+  },
+  {
+    "id": "nps-mormon-row-unavailable",
+    "url": "https://www.nps.gov/grte/planyourvisit/morowcl.htm",
+    "publisher": "National Park Service",
+    "type": "source_availability_negative_check",
+    "license": "No content or coordinate reuse approved",
+    "notes": "Search index excerpt exposes parking-area coordinates and vault/pit wording, but direct current page returns PageInProgress. Do not promote cached search text to a checked facility candidate/current fact; parking coordinates are not toilet entries. No candidate or anchor added. Do not repeatedly fetch unchanged unavailable page."
+  },
+  {
+    "id": "recreation-gov-data-reuse",
+    "url": "https://www.recreation.gov/use-our-data",
+    "publisher": "Recreation.gov",
+    "type": "data_reuse_statement",
+    "license": "Publisher explicitly invites reuse of federal recreation data throughRIDB in publications/apps without prior contact, free; source link/credit encouraged. This is not a review of all media/thirdparty assets or owner import approval.",
+    "notes": "Read-only policy page; no account/key/API/integration/bulkdownload/service created."
+  },
+  {
+    "id": "yell-visitor-services-schema",
+    "url": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/YELL_VISITOR_SERVICES/FeatureServer/layers",
+    "publisher": "NPS Yellowstone service metadata",
+    "type": "schema_metadata_only",
+    "license": "Per-record access/public-display flags and rights still require review; metadata is not a blanket license",
+    "notes": "New layers metadata read only, not a retry of failed feature queries. Shows toilet types and MAPMETHOD/XYACCURACY/DATAACCESS/PUBLICDISPLAY/SEASONAL/ISEXTANT fields; prototype defaults are NOT real observations. Spatial reference102059(6341); not decimal lat/lon. No feature rows/coordinates acquired."
+  },
+  {
+    "id": "mt-colter-tourism",
+    "url": "https://visitmt.com/listing/colter-campground-3041",
+    "publisher": "Visit Montana",
+    "type": "state_tourism_listing",
+    "license": "Research lead only; reuse/asset rights not established",
+    "notes": "Direct page read; accessible vault toilet reported, no current toilet hours/noncamper permission. HeadingGardiner vs directionsCookeCity conflict. Checked2026-12-27UTC."
+  }
+]

@@ -1610,6 +1610,16 @@ Handshake ID: OS-HANDSHAKE-20261007-1514
 
 # CHATGPT REVIEW
 
+## Work — research/data development resumed independently; first usable packet published
+
+Owner directs independent research/data work while Codex develops, Claude technically reviews and Cowork performs product QA. No recurring schedule/watch, development branch, app code, hosted import, production change, paid activation or outreach is created.
+
+Published docs/research/RESEARCH_DATA_AND_PROVIDER_DECISIONS.md with machine-readable candidate-inventory/source-register/regional-reference-anchors/competitor-benchmark/cost-scenarios.25 source-linked candidate facility/access points (prior24 plus Colter US212 tourism lead),1 exclusion,7 regional-only anchors;0 exact restroom entrances/fieldverified/importready. Original record dates retained; new source/cost checks2026-12-27UTC. Colter's Gardiner category versus CookeCity directions is an explicit unresolved identity/location issue, not a geocoded pin. RexHale inaccessible listing body and unavailable USFS guide snippets not promoted.
+
+Actionable outputs: corridor-by-corridor acquisition sequence, rights/provenance/dedup/promotion contract, Google map/route versus native navigation scenarios at1k/10k/100kMAU, Mapbox mobile basemap comparison with extra routing costs explicitly excluded, illustrative platform base/load sensitivity and staged beta recruitment/launch criteria. These are cost assumptions/options, not selected providers/current account billing or approved spend. Exact role boundaries and no-private-note-publication constraints retained.
+
+Next independent milestones: entrance/current-access/right evidence for highest-priority candidates; SDK/display/cache/mode/privacy licensing and route/offline cost sensitivity; recruitment/consent/feedback drafts before any invitation. Existing competitor desk research reused as dated evidence, no duplicate generic scan or Cowork QA execution. No waiting on application UI or code review, and no blanket source-license/import approval inferred. Interrupt Jake only for material decisions, genuine blockers or requested updates.
+
 ## Work — owner workflow trial adopted; hourly coordination discontinued (2026-12-13)
 
 **Owner decision:** Codex becomes primary developer on a trial basis; Claude Code becomes independent technical/security reviewer; this oversight chat retains product strategy and owner-decision coordination, independent product acceptance and the research/data/provider/beta/launch work in GOVERNANCE.md. This chat does not become another developer.
