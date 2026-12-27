@@ -1,0 +1,48 @@
+{
+  "currency": "USD",
+  "status": "PLANNING_ONLY_NO_PURCHASE",
+  "sources": {
+    "google": "https://developers.google.com/maps/billing-and-pricing/pricing",
+    "mapbox": "https://www.mapbox.com/pricing",
+    "supabase": "https://supabase.com/pricing",
+    "vercel": "https://vercel.com/pricing"
+  },
+  "assumptions": {
+    "maps_loads_per_mau": 4,
+    "essentials_routes_per_mau": 2,
+    "platform_base_example": 45,
+    "not_current_billing": true
+  },
+  "scenarios": [
+    {
+      "mau": 1000,
+      "maps": 0,
+      "routes": 0,
+      "map_route_total": 0,
+      "illustrative_platform_base": 45,
+      "subtotal": 45,
+      "separate_native_navigation_alternative": 25,
+      "mapbox_mobile_basemap_only": 0
+    },
+    {
+      "mau": 10000,
+      "maps": 210,
+      "routes": 50,
+      "map_route_total": 260,
+      "illustrative_platform_base": 45,
+      "subtotal": 305,
+      "separate_native_navigation_alternative": 475,
+      "mapbox_mobile_basemap_only": 0
+    },
+    {
+      "mau": 100000,
+      "maps": 2310,
+      "routes": 850,
+      "map_route_total": 3160,
+      "illustrative_platform_base": 45,
+      "subtotal": 3205,
+      "separate_native_navigation_alternative": 4475,
+      "mapbox_mobile_basemap_only": 300
+    }
+  ]
+}

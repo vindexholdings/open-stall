@@ -24,7 +24,7 @@ All test subprocesses, including deliberate bad-environment controls, use explic
 Repository files are memory. At start read PROJECT_STATE, current BACKLOG task, then only relevant docs/files. Avoid full PRD rereads, broad repo scans, long explanations, repeated summaries, unchanged-file rewrites, and full test suites after tiny edits. Use targeted tests while iterating.
 
 ## Usage-limit checkpoint
-Preserve partial evidence and remaining checks in a PR comment when interrupted. Withhold a passing verdict until the independent review is complete.
+Keep reviewer, developer, oversight and physical device evidence separate. Preserve partial evidence and remaining checks in a PR comment when interrupted. Withhold a passing verdict until the independent review is complete.
 
 ## Code
 TypeScript strict. Validate untrusted input. Never commit secrets. Use env vars. Keep domain logic testable. Accessibility/urgent-use UX are first class. Pending user submissions are never public.

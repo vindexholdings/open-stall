@@ -8,6 +8,13 @@ PR #20 on delivery/br12b-home-map targets claude-local. Preserve the Dec 27 corr
 
 Preserve requirements and evidence below. Earlier role assignments, schedules, priorities and status claims are historical.
 
+# Current workflow — owner trial, 2026-12-13
+
+Codex is primary developer; Claude Code independently reviews technical/security risks; this oversight chat owns product strategy, data/research/provider/beta deliverables, milestone coordination and product acceptance. GOVERNANCE.md is authoritative. Hourly development coordination is discontinued; no replacement recurring schedule/subscriptions authorized. GitHub records do not trigger execution by themselves.
+
+Current product milestone: BR-12A accepted locally in f5ef8890dba3eb1872b4c89a8da89d7055cda8b6; BR-12B Home/List/Map interaction remains the next approved implementation package, now owned by Codex. Preserve any existing unmerged work; inspect delivery branches before continuing, do not duplicate or rebuild Claude's work. No fresh technical/product/device acceptance implied. Owner's full mobile requirements remain unchanged, and physical-iPhone visual acceptance is still pending. The earlier state text below is retained as history where superseded.
+
+
 # Project State
 
 ## PR #20 · Dec 27 · pending CI and independent QA
