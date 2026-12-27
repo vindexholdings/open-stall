@@ -121,6 +121,9 @@ try {
         console.log(tag, 'Navigate', b.y+b.height,'card',c.y+c.height,'search',search.y,'hit',hit);
         await page.screenshot({path:join(dir,tag+'.png')});
         if (!before) {
+          check(await card.getByTestId('listing-hours').evaluate(el =>
+            el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1),
+            tag+' hours fit without clipping');
           const hours = await card.getByTestId('listing-hours').innerText();
           check(view === 'map' ? hours === 'Hours unknown' : hours.includes('06:00-22:00') && hours.includes('Access unconfirmed'), tag+' schedule provenance');
           if (view === 'home') {

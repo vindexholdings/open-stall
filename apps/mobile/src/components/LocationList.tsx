@@ -121,7 +121,7 @@ function Row({ item, onSelect, onDirections, last }: { item: LocationListItem; o
             <Text style={[styles.rating, !item.ratingText && styles.unrated]}>{item.ratingText ? item.ratingText.replace('Community rating ', '') : 'Not rated yet'}</Text>
           </View>
         </View>
-        <Text numberOfLines={1} style={styles.subtitle}>{listingHours(item.openingHours)}</Text>
+        <Text style={styles.subtitle}>{listingHours(item.openingHours)}</Text>
         {item.subtitle && !item.compact ? <Text style={styles.subtitle}>{item.subtitle}</Text> : null}
         {item.compact ? (
           <FactChips compact={item.compact} />

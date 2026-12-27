@@ -47,6 +47,11 @@ export function buildLeafletHtml(
   if (typeof L === 'undefined') { post({ type: 'library-error' }); return; }
   var map = L.map('map', { zoomControl: !d.compact }).setView([d.center.latitude, d.center.longitude], d.zoom);
   var seq = d.seq, gen = 0, activeId = null, layer = null, handlers = null;
+  if (d.numbered && map.zoomControl) {
+    var zoomBox = map.zoomControl.getContainer();
+    zoomBox.style.marginTop = '0';
+    zoomBox.style.borderWidth = '0';
+  }
   // Status describes the tiles of the CURRENT viewport and zoom, measured after every tile event and move (never lifetime totals),
   // so earlier or cached tiles cannot hide a failure now on screen and a failure ends with its view.
   var mapEl = document.getElementById('map');
@@ -145,15 +150,25 @@ export function buildLeafletHtml(
       if (p.x >= 0 && p.y >= 0 && p.x <= bounds.x && p.y <= bounds.y) {
         var x = Math.max(74, Math.min(bounds.x - 24, p.x));
         var y = Math.max(24, Math.min(bounds.y - 42, p.y));
-        for (var dx = -4; dx <= 4; dx++) {
+        for (var dx = -4; dx <= 7; dx++) {
           for (var dy = -4; dy <= 4; dy++) {
-            var q = L.point(x + dx * 48, y + dy * 48);
+            var q = L.point((bounds.y < 136 ? 74 : x) + dx * 46, y + dy * 46);
             if (q.x < 74 || q.y < 24 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
             if (q.distanceTo(p) >= distance || used.some(function(u) { return u.distanceTo(q) < 46; })) continue;
             best = q;
             distance = q.distanceTo(p);
           }
         }
+      }
+      // Overflow stays selectable in the numbered list. Never place a second hit area over an earlier pin.
+      var hidden = best === p && used.some(function(u) { return u.distanceTo(p) < 46; });
+      var path = pin.circle.getElement();
+      var labelNode = pin.number.getElement();
+      if (path) path.setAttribute('display', hidden ? 'none' : 'inline');
+      if (labelNode) labelNode.style.display = hidden ? 'none' : '';
+      if (hidden) {
+        pin.line.setLatLngs([]);
+        return;
       }
       used.push(best);
       var target = best === p ? pin.anchor : map.containerPointToLatLng(best);
@@ -166,15 +181,18 @@ export function buildLeafletHtml(
     window.__selectPin = function(selected) {
       pins.forEach(function(pin, i) {
         var normal = d.markers[i].variant === 'unverified' ? d.colors.unverified : d.colors.marker;
+        var badge = pin.number.getElement();
+        if (badge) badge.style.outline = i === selected ? "2px solid white" : "";
         pin.circle.setStyle({fillColor: i === selected ? d.colors.selected : normal});
       });
     };
+    window.__selectPin(d.markers.findIndex(function(pin) { return pin.selected; }));
     layoutPins();
     map.on('moveend zoomend resize', layoutPins);
   }
   if (d.userLocation) {
     L.circleMarker([d.userLocation.latitude, d.userLocation.longitude],
-      { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: d.colors.user, fillOpacity: 1 }).addTo(map);
+      { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: d.colors.user, fillOpacity: 1 }).addTo(map).bringToBack();
   }
   // Ready handshake: the app may have chosen another layer while this page was still loading (a script injected before the page exists is lost),
   // so the page says which layer and switch it is on and the app answers with __setLayer if that is no longer what it wants.

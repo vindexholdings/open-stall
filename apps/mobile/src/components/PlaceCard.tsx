@@ -68,7 +68,6 @@ export function PlaceCard({ location: l, route, heading, compact, map, onOpen, o
           </View>
         </View>
         {!compact && address ? <Text style={styles.address}>{address}</Text> : null}
-        <Text testID="listing-hours" numberOfLines={1} style={styles.hours}>{hours}</Text>
       </Pressable>
       {travel}
       <View style={styles.actions}>
@@ -77,6 +76,7 @@ export function PlaceCard({ location: l, route, heading, compact, map, onOpen, o
           <PrimaryButton compact shortLabel="Navigate" label={navigateLabel} onPress={() => onNavigate(l.id)} accessibilityHint={navigateHint} />
         </View>
       </View>
+      <Text testID="listing-hours" style={styles.hours}>{hours}</Text>
       {map ? <View style={styles.map}>{map}</View> : null}
       {compact ? <View testID="pin-facts"><FactChips compact={listingFacts(l)} /></View> : (
         <AmenityInventory items={amenityInventory(l)} onHelp={onHelp} />

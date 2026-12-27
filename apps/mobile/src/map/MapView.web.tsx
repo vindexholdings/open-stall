@@ -66,6 +66,11 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
     try {
       map = L.map(el, { zoomControl: !compact }).setView([center.latitude, center.longitude], DEFAULT_ZOOM);
       const m = map;
+      const zoomBox = m.zoomControl?.getContainer();
+      if (id === 'nearby-map' && zoomBox) {
+        zoomBox.style.marginTop = '0';
+        zoomBox.style.borderWidth = '0';
+      }
       // Re-measured after every tile event and move, and again when the oldest still-pending tile crosses the time limit, so a
       // hung visible tile is judged by its own age and nothing else finishing can hide it. Always replaces the counts, so a view
       // with nothing loaded yet shows as loading instead of keeping the previous view's "ready".
@@ -161,7 +166,9 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         marker.on('click', () => select.current?.(mk.id));
       }
       if (pins.length) {
-        selectStyle.current = selected => pins.forEach(({ circle }, i) => {
+        selectStyle.current = selected => pins.forEach(({ circle, number }, i) => {
+          const badge = number.getElement();
+          if (badge) badge.style.outline = i === selected ? "2px solid white" : "";
           const normal = markers[i]?.variant === 'unverified' ? colors.status.unverified.fg : colors.primaryStrong;
           circle.setStyle({ fillColor: i === selected ? colors.accentStrong : normal });
         });
@@ -175,15 +182,25 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
             if (p.x >= 0 && p.y >= 0 && p.x <= bounds.x && p.y <= bounds.y) {
               const x = Math.max(74, Math.min(bounds.x - 24, p.x));
               const y = Math.max(24, Math.min(bounds.y - 42, p.y));
-              for (let dx = -4; dx <= 4; dx++) {
+              for (let dx = -4; dx <= 7; dx++) {
                 for (let dy = -4; dy <= 4; dy++) {
-                  const q = L.point(x + dx * 48, y + dy * 48);
+                  const q = L.point((bounds.y < 136 ? 74 : x) + dx * 46, y + dy * 46);
                   if (q.x < 74 || q.y < 24 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
                   if (q.distanceTo(p) >= distance || used.some(u => u.distanceTo(q) < 46)) continue;
                   best = q;
                   distance = q.distanceTo(p);
                 }
               }
+            }
+            // Overflow stays selectable in the numbered list. Never place a second hit area over an earlier pin.
+            const hidden = best === p && used.some(u => u.distanceTo(p) < 46);
+            const path = circle.getElement();
+            const labelNode = number.getElement();
+            if (path) path.setAttribute('display', hidden ? 'none' : 'inline');
+            if (labelNode) labelNode.style.display = hidden ? 'none' : '';
+            if (hidden) {
+              line.setLatLngs([]);
+              continue;
             }
             used.push(best);
             const target = best === p ? anchor : m.containerPointToLatLng(best);
@@ -192,11 +209,12 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
             line.setLatLngs(distance > 2 && best !== p ? [anchor, target] : []);
           }
         };
+        selectStyle.current(markers.findIndex(pin => pin.selected));
         layoutPins();
         m.on('moveend zoomend resize', layoutPins);
       }
       if (userLocation) {
-        L.circleMarker([userLocation.latitude, userLocation.longitude], { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: colors.text, fillOpacity: 1 }).addTo(map);
+        L.circleMarker([userLocation.latitude, userLocation.longitude], { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: colors.text, fillOpacity: 1 }).addTo(map).bringToBack();
       }
       if (typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver(() => m.invalidateSize());
