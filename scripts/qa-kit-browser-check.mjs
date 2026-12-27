@@ -142,6 +142,33 @@ try {
         await ctx.close();
       }
     }
+    if (!before) {
+      await post('/__qa/reset');
+      ({ctx,page} = await open());
+      await page.setViewportSize({width:320,height:568});
+      await page.route(U + '/rest/v1/rpc/nearby_locations*', async route => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        const response = await route.fetch();
+        const [first] = await response.json();
+        const json = Array.from({length:12}, (_,i) => ({
+          ...first, id:first.id.slice(0,-3)+String(101+i), name:'Crowded '+(i+1),
+          latitude:first.latitude+i*0.00001
+        }));
+        await route.fulfill({response,json});
+      });
+      await locate(page);
+      await page.getByTestId('place-card').waitFor();
+      await page.getByRole('radio',{name:'Map',exact:true}).click();
+      const badges = page.locator('#nearby-map .stall-number');
+      await badges.nth(11).waitFor({state:'attached'});
+      const count = await badges.evaluateAll(nodes => nodes.filter(n => !n.getClientRects().length).length);
+      check(count > 0 && await page.locator('#nearby-map .pin-overflow').innerText() === count+' pins hidden · use list', 'crowded map counts overflow');
+      await page.getByRole('button',{name:/^Select pin 12,/}).press('Enter');
+      await badges.nth(11).waitFor();
+      check(await badges.nth(11).evaluate(n => !!n.style.outline), 'overflow selection gets a visible outlined pin');
+      await page.locator('#nearby-map').screenshot({path:join(dir,'crowded-selection.png')});
+      await ctx.close();
+    }
     await post('/__qa/reset');
   }
   // Real browser, device-only storage and server fixture. Never use a live project for evidence.

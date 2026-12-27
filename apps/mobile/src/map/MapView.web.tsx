@@ -161,12 +161,20 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
           const digit = L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
             icon: L.divIcon({ className: 'stall-number', html: number, iconSize: [24, 24] }) }).addTo(map);
           const line = L.polyline([], { interactive: false, weight: 2, color: colors.primaryStrong }).addTo(m).bringToBack();
+          L.circleMarker(marker.getLatLng(), { interactive: false, radius: 3, color: '#fff',
+            weight: 1, fillColor: colors.primaryStrong, fillOpacity: 1 }).addTo(m).bringToBack();
           pins.push({ anchor: marker.getLatLng(), circle: marker, number: digit, line });
         }
         marker.on('click', () => select.current?.(mk.id));
       }
       if (pins.length) {
-        selectStyle.current = selected => pins.forEach(({ circle, number }, i) => {
+        let priority = -1;
+        const notice = document.createElement('span');
+        notice.className = 'pin-overflow';
+        notice.setAttribute('role', 'status');
+        notice.style.cssText = 'position:absolute;top:0;right:0;z-index:500;background:white;color:#123D49;font:12px system-ui;pointer-events:none';
+        m.getContainer().appendChild(notice);
+        const stylePins = (selected: number) => pins.forEach(({ circle, number }, i) => {
           const badge = number.getElement();
           if (badge) badge.style.outline = i === selected ? "2px solid white" : "";
           const normal = markers[i]?.variant === 'unverified' ? colors.status.unverified.fg : colors.primaryStrong;
@@ -175,7 +183,8 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         const layoutPins = () => {
           const bounds = m.getSize();
           const used: L.Point[] = [];
-          for (const { anchor, circle, number, line } of pins) {
+          const user = userLocation && m.latLngToContainerPoint([userLocation.latitude, userLocation.longitude]);
+          for (const { anchor, circle, number, line } of [...pins].sort((a, b) => Number(b === pins[priority]) - Number(a === pins[priority]))) {
             const p = m.latLngToContainerPoint(anchor);
             let best = p;
             let distance = Infinity;
@@ -186,9 +195,10 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
                 for (let dy = -4; dy <= 4; dy++) {
                   const q = L.point((bounds.y < 136 ? 74 : x) + dx * 46, y + dy * 46);
                   if (q.x < 74 || q.y < 24 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
-                  if (q.distanceTo(p) >= distance || used.some(u => u.distanceTo(q) < 46)) continue;
+                  const score = q.distanceTo(p) + (user && q.distanceTo(user) < 30 ? 1000 : 0);
+                  if (score >= distance || used.some(u => u.distanceTo(q) < 46)) continue;
                   best = q;
-                  distance = q.distanceTo(p);
+                  distance = score;
                 }
               }
             }
@@ -206,11 +216,19 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
             const target = best === p ? anchor : m.containerPointToLatLng(best);
             circle.setLatLng(target);
             number.setLatLng(target);
-            line.setLatLngs(distance > 2 && best !== p ? [anchor, target] : []);
+            line.setLatLngs(best !== p && best.distanceTo(p) > 2 ? [anchor, target] : []);
           }
+          const count = pins.length - used.length;
+          notice.textContent = count ? count + ' pins hidden · use list' : '';
+        };
+        selectStyle.current = selected => {
+          const chosen = pins[selected];
+          if (chosen && !m.getBounds().contains(chosen.anchor)) m.panTo(chosen.anchor, { animate: false });
+          priority = selected;
+          layoutPins();
+          stylePins(selected);
         };
         selectStyle.current(markers.findIndex(pin => pin.selected));
-        layoutPins();
         m.on('moveend zoomend resize', layoutPins);
       }
       if (userLocation) {
@@ -232,6 +250,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
       observer?.disconnect();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      el.querySelector('.pin-overflow')?.remove();
       selectStyle.current = null;
       switchLayer.current = null;
       map?.remove();

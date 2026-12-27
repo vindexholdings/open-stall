@@ -136,6 +136,8 @@ export function buildLeafletHtml(
       var number = L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
         icon: L.divIcon({ className: 'stall-number', html: digit, iconSize: [24,24] }) }).addTo(map);
       var line = L.polyline([], { interactive: false, weight: 2, color: d.colors.marker }).addTo(map).bringToBack();
+      L.circleMarker(marker.getLatLng(), { interactive: false, radius: 3, color: '#fff',
+        weight: 1, fillColor: d.colors.marker, fillOpacity: 1 }).addTo(map).bringToBack();
       pins.push({ anchor: marker.getLatLng(), circle: marker, number: number, line: line });
     }
     marker.on('click', function () {
@@ -143,9 +145,16 @@ export function buildLeafletHtml(
     });
   });
   // Same 44 px targets and leader lines as MapView.web. Navigation always uses the original coordinates.
+  var priority = -1, notice = document.createElement('span');
+  notice.setAttribute('role', 'status');
+  notice.style.cssText = 'position:absolute;top:0;right:0;z-index:500;background:white;color:#123D49;font:12px system-ui;pointer-events:none';
+  if (d.numbered) map.getContainer().appendChild(notice);
   function layoutPins() {
     var bounds = map.getSize(), used = [];
-    pins.forEach(function(pin) {
+    var user = d.userLocation && map.latLngToContainerPoint([d.userLocation.latitude, d.userLocation.longitude]);
+    pins.slice().sort(function(a,b) {
+      return Number(b === pins[priority]) - Number(a === pins[priority]);
+    }).forEach(function(pin) {
       var p = map.latLngToContainerPoint(pin.anchor), best = p, distance = Infinity;
       if (p.x >= 0 && p.y >= 0 && p.x <= bounds.x && p.y <= bounds.y) {
         var x = Math.max(74, Math.min(bounds.x - 24, p.x));
@@ -154,9 +163,10 @@ export function buildLeafletHtml(
           for (var dy = -4; dy <= 4; dy++) {
             var q = L.point((bounds.y < 136 ? 74 : x) + dx * 46, y + dy * 46);
             if (q.x < 74 || q.y < 24 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
-            if (q.distanceTo(p) >= distance || used.some(function(u) { return u.distanceTo(q) < 46; })) continue;
+            var score = q.distanceTo(p) + (user && q.distanceTo(user) < 30 ? 1000 : 0);
+            if (score >= distance || used.some(function(u) { return u.distanceTo(q) < 46; })) continue;
             best = q;
-            distance = q.distanceTo(p);
+            distance = score;
           }
         }
       }
@@ -174,11 +184,17 @@ export function buildLeafletHtml(
       var target = best === p ? pin.anchor : map.containerPointToLatLng(best);
       pin.circle.setLatLng(target);
       pin.number.setLatLng(target);
-      pin.line.setLatLngs(distance > 2 && best !== p ? [pin.anchor, target] : []);
+      pin.line.setLatLngs(best !== p && best.distanceTo(p) > 2 ? [pin.anchor, target] : []);
     });
+    var count = pins.length - used.length;
+    notice.textContent = count ? count + ' pins hidden · use list' : '';
   }
   if (pins.length) {
     window.__selectPin = function(selected) {
+      var chosen = pins[selected];
+      if (chosen && !map.getBounds().contains(chosen.anchor)) map.panTo(chosen.anchor, { animate: false });
+      priority = selected;
+      layoutPins();
       pins.forEach(function(pin, i) {
         var normal = d.markers[i].variant === 'unverified' ? d.colors.unverified : d.colors.marker;
         var badge = pin.number.getElement();
@@ -187,7 +203,6 @@ export function buildLeafletHtml(
       });
     };
     window.__selectPin(d.markers.findIndex(function(pin) { return pin.selected; }));
-    layoutPins();
     map.on('moveend zoomend resize', layoutPins);
   }
   if (d.userLocation) {

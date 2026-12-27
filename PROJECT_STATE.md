@@ -4,7 +4,7 @@
 
 PR #20 on delivery/br12b-home-map targets claude-local. Preserve the Dec 27 corrections and hours work. Full CI, linked evidence, independent review and physical iPhone acceptance remain distinct gates. Check the live PR for the latest SHA and verdict.
 
-Claude passed 055fa98 in browser QA. Follow-up for QA-12 through QA-14 and TR-12 wraps hours below primary actions, marks selection with a white outline and suppresses overlapping overflow targets. Use the numbered list for hidden pins. Recheck crowded maps on both platforms. Verify small-map zoom clearance. True-position anchors remain open. Fresh CI and independent review required.
+[Independent PASS for 5dc42af](https://github.com/vindexholdings/open-stall/pull/20#issuecomment-8132521384) covers browser QA only. TR-13 follow-up prioritizes the selected pin and reports overflow. QA-15/16 add true-position dots and prefer slots clear of the location dot where space allows. Verify dense layouts, zoom and pin selection on iPhone after fresh CI and independent review. Device acceptance remains open.
 
 ## Prior records
 
