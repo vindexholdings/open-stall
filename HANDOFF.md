@@ -1,3 +1,13 @@
+# Open Stall · Handoff
+
+[GOVERNANCE.md](GOVERNANCE.md) controls all assignments, approvals and QA transitions.
+
+Resume [PR #20](https://github.com/vindexholdings/open-stall/pull/20) from GitHub. Codex owns implementation, Claude Code independently tests it and ChatGPT oversees delivery. Verify CI and evidence before the QA handoff. Route estimates require approved routing and consent. Confirmation writes remain disabled. Browser evidence cannot establish iPhone acceptance.
+
+## Prior records
+
+Preserve requirements and evidence below. Earlier role assignments, schedules, priorities and status claims are historical.
+
 ## PR #20 · Navigation visibility and community review
 
 The latest owner refinements supersede the earlier layout requirements below. [Browser comparison](docs/evidence/pr20/) · [Original prototype](docs/design-reference/approved-prototype/) · [Routing and sort semantics](docs/ROUTING.md).

@@ -1,3 +1,13 @@
+# Open Stall · Backlog
+
+[GOVERNANCE.md](GOVERNANCE.md) controls all assignments, approvals and QA transitions.
+
+First resolve PR #20 CI failures and independent findings. Then verify the iPhone beta across launch, location permission, saved filters, Home and Map navigation, hours, profiles, reviews, moderated corrections, accessibility and native Back. Record independent device results before claiming beta readiness. Defer secondary features. Continue authorized unblocked beta work without owner relay.
+
+## Prior records
+
+Preserve requirements and evidence below. Earlier role assignments, schedules, priorities and status claims are historical.
+
 ## Current owner direction — 2026-12-12 mobile redesign (Work sequencing)
 
 ## PR #20 follow-up · Dec 27

@@ -1,3 +1,13 @@
+# Open Stall · Project State
+
+[GOVERNANCE.md](GOVERNANCE.md) controls all assignments, approvals and QA transitions.
+
+PR #20 on delivery/br12b-home-map targets claude-local. Preserve the Dec 27 corrections and hours work. Full CI, linked evidence, independent review and physical iPhone acceptance remain distinct gates. Check the live PR for the latest SHA and verdict.
+
+## Prior records
+
+Preserve requirements and evidence below. Earlier role assignments, schedules, priorities and status claims are historical.
+
 # Project State
 
 ## PR #20 · Dec 27 · pending CI and independent QA
