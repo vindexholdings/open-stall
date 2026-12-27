@@ -1,0 +1,905 @@
+{
+  "scope": "RESEARCH_ONLY_NOT_FOR_IMPORT",
+  "records": [
+    {
+      "candidate_id": "yell-albright",
+      "name": "Albright Visitor Center restrooms",
+      "region": "Yellowstone",
+      "source_ids": [
+        "nps-yell"
+      ],
+      "location_description": "Mammoth; basement via elevator",
+      "restroom_evidence": "Official guide identifies accessible basement restrooms.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "yell-west-thumb",
+      "name": "West Thumb parking-area toilets",
+      "region": "Yellowstone",
+      "source_ids": [
+        "nps-yell"
+      ],
+      "location_description": "West Thumb Information Station parking area",
+      "restroom_evidence": "Official guide identifies accessible vault toilets.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null,
+        "toilet_type": "vault"
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "yell-mud-volcano",
+      "name": "Mud Volcano restrooms",
+      "region": "Yellowstone",
+      "source_ids": [
+        "nps-yell"
+      ],
+      "location_description": "Mud Volcano developed area",
+      "restroom_evidence": "Official guide names accessible restrooms.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "yell-east-gate",
+      "name": "East Entrance vault toilets",
+      "region": "Yellowstone / Cody corridor",
+      "source_ids": [
+        "nps-yell"
+      ],
+      "location_description": "Just inside East Entrance",
+      "restroom_evidence": "Official guide identifies accessible vault toilets inside entrance.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null,
+        "toilet_type": "vault"
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "yell-south-gate",
+      "name": "South Entrance vault toilets",
+      "region": "Yellowstone / Teton corridor",
+      "source_ids": [
+        "nps-yell"
+      ],
+      "location_description": "Just inside South Entrance",
+      "restroom_evidence": "Official guide identifies accessible vault toilets inside entrance.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null,
+        "toilet_type": "vault"
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "yell-west-gate",
+      "name": "West Entrance approach vault toilets",
+      "region": "Yellowstone / West Yellowstone",
+      "source_ids": [
+        "nps-yell"
+      ],
+      "location_description": "Right side before West Entrance gate",
+      "restroom_evidence": "Official guide identifies accessible vault toilets before gate.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null,
+        "toilet_type": "vault"
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "yell-lake-store",
+      "name": "Restrooms northeast of Lake General Store",
+      "region": "Yellowstone",
+      "source_ids": [
+        "nps-yell"
+      ],
+      "location_description": "Northeast of Lake General Store; not store center",
+      "restroom_evidence": "Official guide explicitly locates accessible restrooms here.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "yell-grant-store",
+      "name": "Grant Village General Store restrooms",
+      "region": "Yellowstone",
+      "source_ids": [
+        "nps-yell"
+      ],
+      "location_description": "Inside/associated with Grant Village General Store",
+      "restroom_evidence": "Official guide includes restrooms in accessible store facilities.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "restrooms_reported_customer_access_unknown",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "grte-craig",
+      "name": "Craig Thomas visitor-center restrooms",
+      "region": "Grand Teton",
+      "source_ids": [
+        "nps-grte"
+      ],
+      "location_description": "Moose; visitor-center restroom sets",
+      "restroom_evidence": "Official guide identifies accessible stalls/sinks.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "grte-jenny",
+      "name": "Jenny Lake visitor-center toilets",
+      "region": "Grand Teton",
+      "source_ids": [
+        "nps-grte"
+      ],
+      "location_description": "Jenny Lake visitor-center area",
+      "restroom_evidence": "Official guide lists vault and flush toilets and family restroom.",
+      "amenities": {
+        "wheelchair_accessible": null,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null,
+        "toilet_type": "mixed_vault_and_flush",
+        "family_restroom": true
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "grte-colter-family",
+      "name": "Colter Bay exterior family restroom",
+      "region": "Grand Teton",
+      "source_ids": [
+        "nps-grte"
+      ],
+      "location_description": "Outside visitor center, separate from main restrooms",
+      "restroom_evidence": "Official guide identifies accessible family restroom.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null,
+        "family_restroom": true
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "grte-lsr-parking",
+      "name": "LSR Preserve parking-area toilets",
+      "region": "Grand Teton",
+      "source_ids": [
+        "nps-grte"
+      ],
+      "location_description": "Preserve parking lot",
+      "restroom_evidence": "Official guide identifies accessible composting toilets.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null,
+        "toilet_type": "composting"
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "grte-lsr-staging",
+      "name": "LSR Preserve hiker-staging toilets",
+      "region": "Grand Teton",
+      "source_ids": [
+        "nps-grte"
+      ],
+      "location_description": "Hiker staging area beside Preserve Center",
+      "restroom_evidence": "Official guide identifies separate accessible composting toilets.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null,
+        "toilet_type": "composting"
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "grte-flagg",
+      "name": "Flagg Ranch Information Center restroom",
+      "region": "Grand Teton / Yellowstone corridor",
+      "source_ids": [
+        "nps-grte"
+      ],
+      "location_description": "Inside information center",
+      "restroom_evidence": "Official guide identifies one accessible interior restroom.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "cody-main",
+      "name": "Main Street Restrooms",
+      "region": "Cody",
+      "source_ids": [
+        "cody-main"
+      ],
+      "location_description": "1330 1/2 Sheridan Ave, Cody WY 82414",
+      "restroom_evidence": "Municipal facility explicitly lists public restrooms.",
+      "amenities": {
+        "wheelchair_accessible": null,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "public_restroom_reported",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "jackson-home",
+      "name": "Home Ranch Welcome Center restrooms",
+      "region": "Jackson",
+      "source_ids": [
+        "jackson-home",
+        "jackson-parking",
+        "jackson-copyright",
+        "jackson-facilities"
+      ],
+      "location_description": "Cache and Gill; welcome center",
+      "restroom_evidence": "Municipal pages explicitly identify restrooms.",
+      "amenities": {
+        "wheelchair_accessible": null,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "public_restroom_reported",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11",
+      "rights_note": "Town copyright statement reserves rights; open reuse/import authority not established; research only."
+    },
+    {
+      "candidate_id": "jackson-deloney",
+      "name": "Deloney Public Restroom and Bus Shelter",
+      "region": "Jackson",
+      "source_ids": [
+        "jackson-parking",
+        "jackson-copyright",
+        "jackson-facilities"
+      ],
+      "location_description": "Willow and Deloney",
+      "restroom_evidence": "Municipal parking page explicitly names public restroom.",
+      "amenities": {
+        "wheelchair_accessible": null,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "public_restroom_reported",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11",
+      "rights_note": "Town copyright statement reserves rights; open reuse/import authority not established; research only."
+    },
+    {
+      "candidate_id": "jackson-miller",
+      "name": "Miller-area public restroom",
+      "region": "Jackson",
+      "source_ids": [
+        "jackson-parking",
+        "jackson-copyright"
+      ],
+      "location_description": "Across Deloney at Jackson/Deloney; do not use parking-lot centroid",
+      "restroom_evidence": "Municipal page locates restroom across street from lot.",
+      "amenities": {
+        "wheelchair_accessible": null,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "public_restroom_reported",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11",
+      "rights_note": "Town copyright statement reserves rights; open reuse/import authority not established; research only.",
+      "identity_note": "Facilities page names MillerPark public restroom, but identity with across-Deloney source not established; no automatic additional unit or merge."
+    },
+    {
+      "candidate_id": "jackson-garage",
+      "name": "Town Public Parking Garage restrooms",
+      "region": "Jackson",
+      "source_ids": [
+        "jackson-home",
+        "jackson-copyright"
+      ],
+      "location_description": "Town public garage; exact restroom entry unresolved",
+      "restroom_evidence": "Welcome Center page explicitly mentions garage restrooms.",
+      "amenities": {
+        "wheelchair_accessible": null,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "public_restroom_reported",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11",
+      "rights_note": "Town copyright statement reserves rights; open reuse/import authority not established; research only."
+    },
+    {
+      "candidate_id": "gardiner-chamber",
+      "name": "Gardiner Chamber visitor-center public restroom",
+      "region": "Gardiner",
+      "source_ids": [
+        "gardiner-chamber"
+      ],
+      "location_description": "216 Park Street, Gardiner MT 59030",
+      "restroom_evidence": "Operator explicitly lists public restroom and separate vestibule hours.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": {
+        "source_reported": "04:00–23:59",
+        "scope": "restroom_and_information_vestibule",
+        "timezone": "America/Denver",
+        "current_validity": "unconfirmed",
+        "not_staffed_building_hours": true
+      },
+      "access_status": "public_restroom_reported",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11"
+    },
+    {
+      "candidate_id": "wapiti-camp",
+      "name": "Wapiti Campground vault toilets",
+      "region": "Cody / East Entrance corridor",
+      "source_ids": [
+        "wapiti",
+        "recreation-gov-data-reuse"
+      ],
+      "location_description": "US14/16/20, campground along North Fork; not Cody mailing address",
+      "restroom_evidence": "Official campground listing explicitly provides vault toilets.",
+      "amenities": {
+        "wheelchair_accessible": null,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null,
+        "toilet_type": "vault"
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "campground_noncamper_access_unknown",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11",
+      "rights_note": "Recreation.gov invites reuse of federal recreation data viaRIDB, free, source credit/link encouraged; media/thirdparty scope not established. No owner/admin import approval; exact restroom entry and noncamper/current access unresolved.",
+      "reuse_evidence_status": "PUBLISHER_DATA_REUSE_INVITATION_IDENTIFIED_NO_IMPORT_APPROVAL"
+    },
+    {
+      "candidate_id": "west-yellowstone-visitor-center",
+      "name": "West Yellowstone Visitor Information Center restrooms",
+      "region": "West Yellowstone",
+      "source_ids": [
+        "nps-west-visitor"
+      ],
+      "location_description": "Inside visitor information center; exact restroom entrance unknown",
+      "restroom_evidence": "NPS visitor page explicitly offers restroom use; page updated2025-04-30. Year-round building availability is not restroom hours.",
+      "amenities": {
+        "wheelchair_accessible": null,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11",
+      "source_observation_date": "2025-04-30",
+      "rights_note": "NPS-authored factual text research only; no third-party asset/license, municipal/operator rights or ingestion approval inferred."
+    },
+    {
+      "candidate_id": "cooke-city-chamber-restroom",
+      "name": "Cooke City Chamber of Commerce visitor center toilets",
+      "region": "Cooke City / Northeast Entrance corridor",
+      "source_ids": [
+        "nps-yell-transition-2023"
+      ],
+      "location_description": "Visitor center approximately5miles east of Northeast Entrance; not a coordinate",
+      "restroom_evidence": "NPS January2023 transition plan PDF page49 reports accessible flush toilets. Historical source; current opening/condition not established.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11",
+      "source_observation_date": "2023-01",
+      "rights_note": "NPS-authored factual text research only; no third-party asset/license, municipal/operator rights or ingestion approval inferred."
+    },
+    {
+      "candidate_id": "mammoth-public-restroom",
+      "name": "Mammoth public restroom near terraces/bus parking",
+      "region": "Yellowstone",
+      "source_ids": [
+        "nps-yell-transition-2023"
+      ],
+      "location_description": "Near Mammoth Hot Spring Terraces and bus parking; separate from Albright basement",
+      "restroom_evidence": "NPS January2023 transition plan PDF page34 identifies a2002 public restroom, accessible parking and unresolved minor ABA modifications; no blanket accessibility approval.",
+      "amenities": {
+        "wheelchair_accessible": null,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "source_rights_and_admin_review"
+      ],
+      "checked_date_utc": "2026-12-11",
+      "source_observation_date": "2023-01",
+      "rights_note": "NPS-authored factual text research only; no third-party asset/license, municipal/operator rights or ingestion approval inferred."
+    },
+    {
+      "candidate_id": "cooke-colter-campground",
+      "name": "Colter Campground reported vault toilets",
+      "region": "Cooke City / US212 corridor",
+      "source_ids": [
+        "mt-colter-tourism"
+      ],
+      "location_description": "Tourism directions place campground east of Cooke City on US212; page category says Gardiner. Resolve identity/location before pinning.",
+      "restroom_evidence": "Visit Montana explicitly reports accessible vault toilets and public restroom; current availability and noncamper access not established.",
+      "amenities": {
+        "wheelchair_accessible": true,
+        "changing_station": null,
+        "hot_water": null,
+        "cold_water": null,
+        "requires_key": null,
+        "requires_purchase": null,
+        "restroom_fee": null
+      },
+      "coordinates": null,
+      "coordinate_role": "restroom_entrance_unknown",
+      "source_datum": null,
+      "hours": null,
+      "access_status": "source_reported_facility",
+      "current_open_status": "unknown",
+      "verification_status": "SOURCE_REPORTED_NOT_FIELD_VERIFIED",
+      "moderation_status": "RESEARCH_ONLY_NOT_SUBMITTED",
+      "import_ready": false,
+      "blockers": [
+        "exact_restroom_coordinates",
+        "current_access_hours",
+        "noncamper_access",
+        "source_rights_and_admin_review",
+        "page_locality_conflict"
+      ],
+      "checked_date_utc": "2026-12-27",
+      "rights_note": "State tourism listing factual lead, not a federal-public-domain or media reuse determination; operator/rights review pending."
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "gardner-picnic-exclude",
+      "name": "Gardner River Picnic Area",
+      "source_id": "gardner-negative",
+      "reason": "Explicitly no restrooms at picnic area; closure notice. Across-road Boiling River toilet must be researched separately.",
+      "coordinates": null,
+      "import_ready": false
+    }
+  ]
+}

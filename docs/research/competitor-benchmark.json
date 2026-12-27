@@ -1,0 +1,129 @@
+{
+  "checked_date_utc": "2026-12-11",
+  "scope": "Desktop primary-source claim review; no app/device hands-on, no production import, no new service or credential",
+  "competitors": [
+    {
+      "id": "flush",
+      "entity": "Flush Toilet Finder & Map / JRustonApps",
+      "sources": [
+        "flush-ios"
+      ],
+      "urgent_discovery": "Listing: nearest-toilet discovery and immediate directions.",
+      "filters": "Accessibility, fee, key indicators advertised; exact filter interaction not tested.",
+      "trust": "Add/rate/report advertised; no freshness or per-fact provenance established.",
+      "offline": "Not established by checked iOS listing.",
+      "pricing": "Free ad-supported; listing says no IAP.",
+      "accessibility": "Facility-access indicators advertised; developer has not declared App Store accessibility features; no VoiceOver test.",
+      "gap_for_open_stall": "Match short urgent path; distinguish unknown from no and expose pending versus reviewed corrections."
+    },
+    {
+      "id": "restmap",
+      "entity": "RestMap / PETR JORDAN",
+      "sources": [
+        "restmap",
+        "restmap-premium"
+      ],
+      "urgent_discovery": "Publisher: Quick Find, route-aware stops, walking/driving and CarPlay.",
+      "filters": "Accessibility/family/medical needs and facility detail advertised.",
+      "trust": "Sources/dates and estimated quality rather than verified visit; publisher coverage counts not audited.",
+      "offline": "Cached locations; paid trip packs; new search/reroute/live traffic need connection.",
+      "pricing": "Core finding free; US site Premium2.99/month,19.99/year,34.99 lifetime as checked; no purchase.",
+      "accessibility": "Equipment/source/unknown detail claims; screen-reader usability not tested.",
+      "gap_for_open_stall": "Real offline-read and route evidence are separate gaps; preserve truthful straight-line distance now."
+    },
+    {
+      "id": "throne-score",
+      "entity": "Throne Score / GW Capital Partners LLC, NOT Throne Labs",
+      "sources": [
+        "throne-score"
+      ],
+      "urgent_discovery": "Listing: one-tap emergency mode, walking times, no account or ads in emergency mode.",
+      "filters": "Free wheelchair/changing filters where known.",
+      "trust": "Public restroom sources distinguished from businesses that may have one; ratings and corrections advertised.",
+      "offline": "Previously viewed areas cached; optional paid kit saves area.",
+      "pricing": "Free emergency path; ads elsewhere and optional Plus/Urgency Kit purchases. Purchase intervals not inferred.",
+      "accessibility": "Release notes claim VoiceOver labels/large text; App Store declaration unspecified. No hands-on test.",
+      "gap_for_open_stall": "Do not treat business presence as public access; never copy policy/access-card claims or gamification before utility."
+    },
+    {
+      "id": "throne-network",
+      "entity": "Throne Bathroom Network / Throne Labs",
+      "sources": [
+        "throne-network",
+        "throne-network-play"
+      ],
+      "urgent_discovery": "Operator: find nearest network unit, view cleanliness, open door.",
+      "filters": "Operated-unit equipment claimed; not a general global restroom database.",
+      "trust": "Network operational ratings; actual current conditions not independently checked.",
+      "offline": "Text/QR/tap-card alternatives described; not proof of offline app unlocking.",
+      "pricing": "Consumer pricing not established by reviewed pages; operator sales quote separate.",
+      "accessibility": "Wheelchair-equipped units claimed; location permission needed in app; no device/reader test.",
+      "gap_for_open_stall": "Keep entry method/access barriers visible; do not imply Open Stall controls restroom doors or live cleanliness."
+    },
+    {
+      "id": "nps-app",
+      "entity": "Official National Park Service App",
+      "sources": [
+        "nps-app"
+      ],
+      "urgent_discovery": "Park amenities/restroom maps; no universal-town coverage claimed.",
+      "filters": "Facility accessibility guidance and park-specific services.",
+      "trust": "Park staff source; retrieval date is not a visit confirmation.",
+      "offline": "Download whole park content before signal loss.",
+      "pricing": "Free iOS/Android app.",
+      "accessibility": "Audio descriptions, alt text and facility details documented; no independent reader test.",
+      "gap_for_open_stall": "Explicit downloaded-area coverage/age and no-signal behavior matter more than an online-only map."
+    }
+  ],
+  "test_plan": [
+    {
+      "id": "T1",
+      "journey": "Urgent anonymous discovery",
+      "procedure": "Cold launch on an iPhone at390x844: count unique usable results, tap path to directions, visible restrictions and filter match.",
+      "evidence": "Screen recording + served SHA/device/iOS + tap count; no live test performed here."
+    },
+    {
+      "id": "T2",
+      "journey": "Permission denied / unknown facilities",
+      "procedure": "Deny location, inspect fallback; compare available/unavailable/unknown amenity and customer-only/key/fee states.",
+      "evidence": "Actual UI screenshots, selected filters and no false public-access assertion."
+    },
+    {
+      "id": "T3",
+      "journey": "Offline truth",
+      "procedure": "Load an area, remove network, relaunch, distinguish cached rows/date from missing map tiles and unsupported new searches.",
+      "evidence": "Airplane-mode recording and cache coverage/age; no claim of turn-by-turn offline availability."
+    },
+    {
+      "id": "T4",
+      "journey": "Trust/corrections",
+      "procedure": "Open source/date, report one amenity/hours/pin change, show pending, verify ordinary edit does not become visitor confirmation.",
+      "evidence": "Local mock request trace; real hosted/admin mutations require separate authority."
+    },
+    {
+      "id": "T5",
+      "journey": "Accessibility",
+      "procedure": "VoiceOver traversal, large Dynamic Type,44pt targets, contrast, direction versus row press, labels for crossed-out and unknown icons.",
+      "evidence": "Physical iPhone reader results NOT RUN; browser200% is not equivalent."
+    },
+    {
+      "id": "T6",
+      "journey": "Phone away from Mac",
+      "procedure": "Installed authorized build on cellular: anonymous data/maps/auth/favorite/checkin/correction and Back; verify no laptop dependency.",
+      "evidence": "Distribution/signing/hosted approvals first; no execution authorized by this plan."
+    },
+    {
+      "id": "T7",
+      "journey": "International/seasonal access",
+      "procedure": "Check units/language readability, winter closure and restroom versus parking hours, no signal and missing source timestamp.",
+      "evidence": "No translations or seasonal opening facts invented."
+    },
+    {
+      "id": "T8",
+      "journey": "Competitor same-task benchmark",
+      "procedure": "Run T1-T5 on named exact app/version if owner has authorized hands-on access; record free/paywall/request behavior.",
+      "evidence": "Current work is listing/docs research ONLY. No competitor app installed or device inspected."
+    }
+  ],
+  "positioning_inference": "Win first on fast compact nearby choice, explicit access restrictions, truthful unknowns and provenance, reliable external navigation and independent phone operation. Routing/offline expansion needs separate evidence and authorization; provider marketing is not verified functionality."
+}

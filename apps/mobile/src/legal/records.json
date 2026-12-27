@@ -1,0 +1,38 @@
+{
+  "privacy": {
+    "title": "Privacy",
+    "status": "unavailable",
+    "version": null,
+    "approvedAt": null,
+    "body": [],
+    "missing": [
+      "The approved Privacy text, written or approved by the Open Stall owner.",
+      "What information the app collects and why, how long it is kept, and how a person can ask for it to be removed.",
+      "A version identifier and the date the owner approved it."
+    ]
+  },
+  "terms": {
+    "title": "Terms",
+    "status": "unavailable",
+    "version": null,
+    "approvedAt": null,
+    "body": [],
+    "missing": [
+      "The approved Terms text, written or approved by the Open Stall owner.",
+      "Who the terms are between, what the app may and may not be used for, and how a dispute is handled.",
+      "A version identifier and the date the owner approved it."
+    ]
+  },
+  "guidelines": {
+    "title": "Community Guidelines",
+    "status": "unavailable",
+    "version": null,
+    "approvedAt": null,
+    "body": [],
+    "missing": [
+      "The approved Community Guidelines text, written or approved by the Open Stall owner.",
+      "What people may and may not submit, how a report about a submission is handled, and what happens to a submission that breaks the guidelines.",
+      "A version identifier and the date the owner approved it."
+    ]
+  }
+}

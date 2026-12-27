@@ -1,0 +1,1 @@
+Internal competitor screenshots supplied by owner. Reference information density, iconography and interaction only; do not copy branding or ship these assets. Latest owner requirements override screenshots.

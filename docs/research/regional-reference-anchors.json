@@ -1,0 +1,135 @@
+[
+  {
+    "name": "Mammoth Hot Springs",
+    "latitude_dms": [
+      44,
+      58,
+      34.79
+    ],
+    "longitude_dms": [
+      -110,
+      42,
+      3.37
+    ],
+    "latitude_decimal_nad83": 44.97633056,
+    "longitude_decimal_nad83": -110.70093611,
+    "datum": "NAD83 per NPS; NOT transformed to WGS84",
+    "source_id": "nps-maps",
+    "role": "REGIONAL_REFERENCE_ONLY_NOT_A_RESTROOM_PIN",
+    "import_ready": false
+  },
+  {
+    "name": "North Entrance",
+    "latitude_dms": [
+      45,
+      1,
+      46.39
+    ],
+    "longitude_dms": [
+      -110,
+      42,
+      31.32
+    ],
+    "latitude_decimal_nad83": 45.02955278,
+    "longitude_decimal_nad83": -110.7087,
+    "datum": "NAD83 per NPS; NOT transformed to WGS84",
+    "source_id": "nps-maps",
+    "role": "REGIONAL_REFERENCE_ONLY_NOT_A_RESTROOM_PIN",
+    "import_ready": false
+  },
+  {
+    "name": "Northeast Entrance",
+    "latitude_dms": [
+      45,
+      0,
+      12.09
+    ],
+    "longitude_dms": [
+      -110,
+      0,
+      4.62
+    ],
+    "latitude_decimal_nad83": 45.00335833,
+    "longitude_decimal_nad83": -110.00128333,
+    "datum": "NAD83 per NPS; NOT transformed to WGS84",
+    "source_id": "nps-maps",
+    "role": "REGIONAL_REFERENCE_ONLY_NOT_A_RESTROOM_PIN",
+    "import_ready": false
+  },
+  {
+    "name": "West Entrance",
+    "latitude_dms": [
+      44,
+      39,
+      30.27
+    ],
+    "longitude_dms": [
+      -111,
+      5,
+      49.87
+    ],
+    "latitude_decimal_nad83": 44.65840833,
+    "longitude_decimal_nad83": -111.09718611,
+    "datum": "NAD83 per NPS; NOT transformed to WGS84",
+    "source_id": "nps-maps",
+    "role": "REGIONAL_REFERENCE_ONLY_NOT_A_RESTROOM_PIN",
+    "import_ready": false
+  },
+  {
+    "name": "Old Faithful",
+    "latitude_dms": [
+      44,
+      27,
+      37.31
+    ],
+    "longitude_dms": [
+      -110,
+      49,
+      41.59
+    ],
+    "latitude_decimal_nad83": 44.46036389,
+    "longitude_decimal_nad83": -110.82821944,
+    "datum": "NAD83 per NPS; NOT transformed to WGS84",
+    "source_id": "nps-maps",
+    "role": "REGIONAL_REFERENCE_ONLY_NOT_A_RESTROOM_PIN",
+    "import_ready": false
+  },
+  {
+    "name": "East Entrance",
+    "latitude_dms": [
+      44,
+      29,
+      18.42
+    ],
+    "longitude_dms": [
+      -110,
+      0,
+      13.8
+    ],
+    "latitude_decimal_nad83": 44.48845,
+    "longitude_decimal_nad83": -110.00383333,
+    "datum": "NAD83 per NPS; NOT transformed to WGS84",
+    "source_id": "nps-maps",
+    "role": "REGIONAL_REFERENCE_ONLY_NOT_A_RESTROOM_PIN",
+    "import_ready": false
+  },
+  {
+    "name": "South Entrance",
+    "latitude_dms": [
+      44,
+      7,
+      56.97
+    ],
+    "longitude_dms": [
+      -110,
+      39,
+      52.83
+    ],
+    "latitude_decimal_nad83": 44.13249167,
+    "longitude_decimal_nad83": -110.664675,
+    "datum": "NAD83 per NPS; NOT transformed to WGS84",
+    "source_id": "nps-maps",
+    "role": "REGIONAL_REFERENCE_ONLY_NOT_A_RESTROOM_PIN",
+    "import_ready": false
+  }
+]
