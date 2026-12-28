@@ -145,10 +145,13 @@ export function buildLeafletHtml(
     });
   });
   // Same 44 px targets and leader lines as MapView.web. Navigation always uses the original coordinates.
-  var priority = -1, notice = document.createElement('span');
-  notice.setAttribute('role', 'status');
-  notice.style.cssText = 'position:absolute;top:0;right:0;z-index:500;background:white;color:#123D49;font:12px system-ui;pointer-events:none';
-  if (d.numbered) map.getContainer().appendChild(notice);
+  var priority = -1, notice;
+  if (d.numbered) {
+    notice = document.createElement('span');
+    notice.setAttribute('role', 'status');
+    notice.style.cssText = 'position:absolute;top:1px;right:16px;z-index:500;background:white;color:#123D49;font:12px/15px system-ui;pointer-events:none';
+    map.getContainer().appendChild(notice);
+  }
   function layoutPins() {
     var bounds = map.getSize(), used = [];
     var user = d.userLocation && map.latLngToContainerPoint([d.userLocation.latitude, d.userLocation.longitude]);
@@ -158,11 +161,11 @@ export function buildLeafletHtml(
       var p = map.latLngToContainerPoint(pin.anchor), best = p, distance = Infinity;
       if (p.x >= 0 && p.y >= 0 && p.x <= bounds.x && p.y <= bounds.y) {
         var x = Math.max(74, Math.min(bounds.x - 24, p.x));
-        var y = Math.max(24, Math.min(bounds.y - 42, p.y));
+        var y = Math.max(41, Math.min(bounds.y - 42, p.y));
         for (var dx = -4; dx <= 7; dx++) {
           for (var dy = -4; dy <= 4; dy++) {
             var q = L.point((bounds.y < 136 ? 74 : x) + dx * 46, y + dy * 46);
-            if (q.x < 74 || q.y < 24 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
+            if (q.x < 74 || q.y < 41 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
             var score = q.distanceTo(p) + (user && q.distanceTo(user) < 30 ? 1000 : 0);
             if (score >= distance || used.some(function(u) { return u.distanceTo(q) < 46; })) continue;
             best = q;
@@ -187,7 +190,7 @@ export function buildLeafletHtml(
       pin.line.setLatLngs(best !== p && best.distanceTo(p) > 2 ? [pin.anchor, target] : []);
     });
     var count = pins.length - used.length;
-    notice.textContent = count ? count + ' pins hidden · use list' : '';
+    notice.textContent = count ? count + ' more in list' : '';
   }
   if (pins.length) {
     window.__selectPin = function(selected) {

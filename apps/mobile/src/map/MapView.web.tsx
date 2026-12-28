@@ -172,7 +172,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
         const notice = document.createElement('span');
         notice.className = 'pin-overflow';
         notice.setAttribute('role', 'status');
-        notice.style.cssText = 'position:absolute;top:0;right:0;z-index:500;background:white;color:#123D49;font:12px system-ui;pointer-events:none';
+        notice.style.cssText = 'position:absolute;top:1px;right:16px;z-index:500;background:white;color:#123D49;font:12px/15px system-ui;pointer-events:none';
         m.getContainer().appendChild(notice);
         const stylePins = (selected: number) => pins.forEach(({ circle, number }, i) => {
           const badge = number.getElement();
@@ -190,11 +190,11 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
             let distance = Infinity;
             if (p.x >= 0 && p.y >= 0 && p.x <= bounds.x && p.y <= bounds.y) {
               const x = Math.max(74, Math.min(bounds.x - 24, p.x));
-              const y = Math.max(24, Math.min(bounds.y - 42, p.y));
+              const y = Math.max(41, Math.min(bounds.y - 42, p.y));
               for (let dx = -4; dx <= 7; dx++) {
                 for (let dy = -4; dy <= 4; dy++) {
                   const q = L.point((bounds.y < 136 ? 74 : x) + dx * 46, y + dy * 46);
-                  if (q.x < 74 || q.y < 24 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
+                  if (q.x < 74 || q.y < 41 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
                   const score = q.distanceTo(p) + (user && q.distanceTo(user) < 30 ? 1000 : 0);
                   if (score >= distance || used.some(u => u.distanceTo(q) < 46)) continue;
                   best = q;
@@ -219,7 +219,7 @@ export function MapView({ center, userLocation, markers, onSelectMarker, onShowL
             line.setLatLngs(best !== p && best.distanceTo(p) > 2 ? [anchor, target] : []);
           }
           const count = pins.length - used.length;
-          notice.textContent = count ? count + ' pins hidden · use list' : '';
+          notice.textContent = count ? count + ' more in list' : '';
         };
         selectStyle.current = selected => {
           const chosen = pins[selected];

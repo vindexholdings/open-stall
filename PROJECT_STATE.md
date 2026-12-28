@@ -4,6 +4,8 @@
 
 PR #20 on delivery/br12b-home-map targets claude-local. Preserve the Dec 27 corrections and hours work. Full CI, linked evidence, independent review and physical iPhone acceptance remain distinct gates. Check the live PR for the latest SHA and verdict.
 
+[TR-14](https://github.com/vindexholdings/open-stall/pull/20#issuecomment-8133024133) follow-up scopes the overflow notice to numbered maps, reserves space and tests selection and resize in the simulated native page. Cloud checkout passed 721 unit tests, typecheck and lint with isolated test HOME and allowlisted environment. Await exact revision CI, browser evidence and independent review before device acceptance.
+
 [Independent PASS for 5dc42af](https://github.com/vindexholdings/open-stall/pull/20#issuecomment-8132521384) covers browser QA only. TR-13 follow-up prioritizes the selected pin and reports overflow. QA-15/16 add true-position dots and prefer slots clear of the location dot where space allows. Verify dense layouts, zoom and pin selection on iPhone after fresh CI and independent review. Device acceptance remains open.
 
 ## Prior records

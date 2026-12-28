@@ -162,10 +162,17 @@ try {
       const badges = page.locator('#nearby-map .stall-number');
       await badges.nth(11).waitFor({state:'attached'});
       const count = await badges.evaluateAll(nodes => nodes.filter(n => !n.getClientRects().length).length);
-      check(count > 0 && await page.locator('#nearby-map .pin-overflow').innerText() === count+' pins hidden · use list', 'crowded map counts overflow');
+      check(count > 0 && await page.locator('#nearby-map .pin-overflow').innerText() === count+' more in list', 'crowded map counts overflow');
       await page.getByRole('button',{name:/^Select pin 12,/}).press('Enter');
       await badges.nth(11).waitFor();
       check(await badges.nth(11).evaluate(n => !!n.style.outline), 'overflow selection gets a visible outlined pin');
+      check(await page.locator('#nearby-map .pin-overflow').evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const map = el.parentElement.getBoundingClientRect();
+        return r.left >= map.left && r.right <= map.right - 12 &&
+          [...el.parentElement.querySelectorAll('path.leaflet-interactive')].every(pin =>
+            !pin.getClientRects().length || pin.getBoundingClientRect().top >= r.bottom);
+      }), 'overflow notice clears rounded corners and visible pin targets');
       await page.locator('#nearby-map').screenshot({path:join(dir,'crowded-selection.png')});
       await ctx.close();
     }
