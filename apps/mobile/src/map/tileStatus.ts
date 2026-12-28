@@ -100,7 +100,7 @@ export function statusCopy(status: MapTileStatus): StatusCopy | null {
     case 'loading':
       return { title: 'Loading the map…', detail: 'The restroom pins appear first; the map pictures follow.', retry: false, list: false };
     case 'placeholder':
-      return { title: 'QA placeholder map', detail: 'Flat squares stand in for map pictures in this test build (they are not street or satellite imagery), and the places shown are test data.', retry: false, list: false };
+      return { title: 'QA placeholder map', detail: 'Test build · Test data only. No map imagery.', retry: false, list: false };
     case 'partial':
       return { title: 'Some map pictures are missing.', detail: 'The restroom pins are still shown. Try again, or use the results list.', retry: true, list: true };
     case 'tile-error':

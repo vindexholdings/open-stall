@@ -11,6 +11,7 @@ export type LocationFilters = {
   babyChanging: boolean;
   hotWater: boolean;
   coldWaterOnly: boolean;
+  noFee: boolean;
   /** 'required' = key needed; 'not_required' = known to need no key. */
   key: 'any' | 'required' | 'not_required';
   /** 'required' = purchase needed; 'free' = known to need no purchase (says nothing about a usage fee). */
@@ -26,6 +27,7 @@ export const DEFAULT_FILTERS: LocationFilters = {
   babyChanging: false,
   hotWater: false,
   coldWaterOnly: false,
+  noFee: false,
   key: 'any',
   purchase: 'any',
 };
@@ -47,6 +49,7 @@ export function applyFilters(
     if (f.genderNeutral && l.genderNeutral !== true) return false;
     if (f.babyChanging && l.babyChanging !== true) return false;
     if (f.hotWater && l.hasHotWater !== true) return false;
+    if (f.noFee && l.feeRequired !== false) return false;
     if (f.coldWaterOnly && !(l.hasColdWater === true && l.hasHotWater === false)) return false;
     if (f.key === 'required' && l.keyRequired !== true) return false;
     if (f.key === 'not_required' && l.keyRequired !== false) return false;
@@ -66,6 +69,7 @@ export function countActiveFilters(f: LocationFilters): number {
     f.babyChanging,
     f.hotWater,
     f.coldWaterOnly,
+    f.noFee,
     f.key !== 'any',
     f.purchase !== 'any',
   ].filter(Boolean).length;
@@ -110,6 +114,7 @@ export function describeActiveFilters(f: LocationFilters): ActiveFilter[] {
   if (f.genderNeutral) out.push({ key: 'genderNeutral', label: 'Gender-neutral' });
   if (f.babyChanging) out.push({ key: 'babyChanging', label: 'Baby changing' });
   if (f.hotWater) out.push({ key: 'hotWater', label: 'Hot water' });
+  if (f.noFee) out.push({ key: 'noFee', label: 'No fee' });
   if (f.coldWaterOnly) out.push({ key: 'coldWaterOnly', label: 'Cold water only' });
   if (f.key !== 'any') out.push({ key: 'key', label: f.key === 'required' ? 'Key required' : 'No key needed' });
   if (f.purchase !== 'any') out.push({ key: 'purchase', label: f.purchase === 'required' ? 'Purchase required' : 'No purchase required' });
@@ -126,6 +131,7 @@ export function clearFilter(f: LocationFilters, key: string): LocationFilters {
     case 'genderNeutral': return { ...f, genderNeutral: false };
     case 'babyChanging': return { ...f, babyChanging: false };
     case 'hotWater': return { ...f, hotWater: false };
+    case 'noFee': return { ...f, noFee: false };
     case 'coldWaterOnly': return { ...f, coldWaterOnly: false };
     case 'key': return { ...f, key: 'any' };
     case 'purchase': return { ...f, purchase: 'any' };
@@ -159,4 +165,22 @@ export function searchLocations<T extends { name: string; addressLine: string | 
     const hay = fold([l.name, l.addressLine, l.city, l.region].filter(Boolean).join(' '));
     return words.every((w) => hay.includes(w));
   });
+}
+
+/** Device preferences only. Reject unexpected fields, invalid radii and non-boolean feature flags. */
+export function parseSavedFilters(raw: string | null): LocationFilters | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const keys = Object.keys(DEFAULT_FILTERS) as (keyof LocationFilters)[];
+    if (Object.keys(value).length !== keys.length || !keys.every(k => Object.prototype.hasOwnProperty.call(value, k))) return null;
+    if (!keys.every(k => typeof DEFAULT_FILTERS[k] !== 'boolean' || typeof value[k] === 'boolean')) return null;
+    if (!RADIUS_CHOICES_MILES.some(mi => radiusMetersForMiles(mi) === value.radiusMeters || Math.round(radiusMetersForMiles(mi)) === value.radiusMeters)) return null;
+    if (![null, 3, 4].includes(value.minRating) || !['any', 'required', 'not_required'].includes(value.key)
+      || !['any', 'required', 'free'].includes(value.purchase)) return null;
+    return value;
+  } catch {
+    return null;
+  }
 }

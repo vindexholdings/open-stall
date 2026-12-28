@@ -4,7 +4,7 @@
 // state (Baby changing; no fixture has it), and the expired-session control (/__qa/expire). Browser evidence only; native
 // runtime is not exercised. Contacts nothing but the local mock.   npm run qa:browsercheck
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
@@ -76,6 +76,174 @@ try {
   check(await seen(page, 'QA Library Restroom', 12000) && await gone(page, 'Looking for restrooms', 5000), 'loading: results replace the loading banner when the read completes');
   await ctx.close();
 
+  if (process.env.QA_LAYOUT) {
+    const before = process.env.QA_LAYOUT === 'before';
+    const dir = process.env.QA_ARTIFACT_DIR || join(root, 'docs/evidence/pr20', before ? 'before' : 'after');
+    mkdirSync(dir, { recursive: true });
+    for (const [width,height,scale] of [[390,844,1],[320,568,1],[390,844,2],[1100,800,1]]) {
+      for (const view of ['home','map']) {
+        await post('/__qa/reset');
+        ({ctx,page} = await open());
+        await page.setViewportSize({width,height});
+        await locate(page);
+        const card = page.getByTestId('place-card');
+        await card.waitFor();
+        if (view === 'map') {
+          await page.getByRole('radio',{name:'Map',exact:true}).click();
+          const pins = page.locator('#nearby-map path.leaflet-interactive');
+          await pins.nth(1).waitFor();
+          if (!before) {
+            const boxes = await pins.evaluateAll(nodes => nodes.map(el => {
+              const r = el.getBoundingClientRect();
+              return { width: r.width, height: r.height, x: r.x + r.width/2, y: r.y + r.height/2 };
+            }));
+            check(boxes.length === 4 && boxes.every(b => b.width >= 44 && b.height >= 44), width+' map pin targets');
+            check(Math.hypot(boxes[0].x-boxes[1].x,boxes[0].y-boxes[1].y) >= 44, width+' closest pin clears the second pin');
+            await pins.nth(1).click();
+          } else await pins.nth(1).dispatchEvent('click');
+          await card.getByText(/QA Park/).first().waitFor();
+        }
+        await page.waitForTimeout(450);
+        if (scale === 2) await page.evaluate(() => {
+          const nodes = [...document.querySelectorAll('body *')].filter(el => el.matches('input') || [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
+          const sizes = nodes.map(el => [el,parseFloat(getComputedStyle(el).fontSize),parseFloat(getComputedStyle(el).lineHeight)]);
+          for (const [el,size,line] of sizes) { el.style.fontSize = size*2+'px'; if (line) el.style.lineHeight = line*2+'px'; }
+        });
+        await page.waitForTimeout(350);
+        const button = card.getByRole('button',{name:/^Navigate in /});
+        const b = await button.boundingBox(), c = await card.boundingBox();
+        const search = await page.getByLabel('Search these restrooms').boundingBox();
+        const hit = await button.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        });
+        const tag = view+'-'+width+'-'+scale+'x';
+        console.log(tag, 'Navigate', b.y+b.height,'card',c.y+c.height,'search',search.y,'hit',hit);
+        await page.screenshot({path:join(dir,tag+'.png')});
+        if (!before) {
+          check(await card.getByTestId('listing-hours').evaluate(el =>
+            el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1),
+            tag+' hours fit without clipping');
+          const hours = await card.getByTestId('listing-hours').innerText();
+          check(view === 'map' ? hours === 'Hours unknown' : hours.includes('06:00-22:00') && hours.includes('Access unconfirmed'), tag+' schedule provenance');
+          if (view === 'home') {
+            const correction = page.getByRole('button',{name:'Correct amenities',exact:true}).first();
+            check(await correction.count() === 1 && (await correction.boundingBox()).height >= 44 && await page.getByRole('button',{name:/Amenities Correct|Check in & confirm|All correct/i}).count() === 0, tag+' correction only');
+            const inventory = card.getByRole('listitem');
+            check(await inventory.count() === 8 && (await inventory.allInnerTexts()).every(t => /Yes|No|Unknown/.test(t)), tag+' eight visible state words');
+          }
+          check(hit && b.y>=0 && b.y+b.height <= search.y-6 && b.height>=44,tag+' Navigate clears overlays');
+          if (view==='map') check(c.y+c.height<=search.y-6, tag+' entire selection visible');
+        }
+        if (!before && scale === 2) {
+          check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),tag+' no horizontal page overflow');
+          await button.click({trial:true});
+        }
+        await ctx.close();
+      }
+    }
+    if (!before) {
+      await post('/__qa/reset');
+      ({ctx,page} = await open());
+      await page.setViewportSize({width:320,height:568});
+      await page.route(U + '/rest/v1/rpc/nearby_locations*', async route => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        const response = await route.fetch();
+        const [first] = await response.json();
+        const json = Array.from({length:12}, (_,i) => ({
+          ...first, id:first.id.slice(0,-3)+String(101+i), name:'Crowded '+(i+1),
+          latitude:first.latitude+i*0.00001
+        }));
+        await route.fulfill({response,json});
+      });
+      await locate(page);
+      await page.getByTestId('place-card').waitFor();
+      await page.getByRole('radio',{name:'Map',exact:true}).click();
+      const badges = page.locator('#nearby-map .stall-number');
+      await badges.nth(11).waitFor({state:'attached'});
+      const count = await badges.evaluateAll(nodes => nodes.filter(n => !n.getClientRects().length).length);
+      check(count > 0 && await page.locator('#nearby-map .pin-overflow').innerText() === count+' more in list', 'crowded map counts overflow');
+      await page.getByRole('button',{name:/^Select pin 12,/}).press('Enter');
+      await badges.nth(11).waitFor();
+      check(await badges.nth(11).evaluate(n => !!n.style.outline), 'overflow selection gets a visible outlined pin');
+      check(await page.locator('#nearby-map .pin-overflow').evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const map = el.parentElement.getBoundingClientRect();
+        return r.left >= map.left && r.right <= map.right - 12 &&
+          [...el.parentElement.querySelectorAll('path.leaflet-interactive')].every(pin =>
+            !pin.getClientRects().length || pin.getBoundingClientRect().top >= r.bottom);
+      }), 'overflow notice clears rounded corners and visible pin targets');
+      await page.locator('#nearby-map').screenshot({path:join(dir,'crowded-selection.png')});
+      await ctx.close();
+    }
+    await post('/__qa/reset');
+  }
+  // Real browser, device-only storage and server fixture. Never use a live project for evidence.
+  await post('/__qa/reset');
+  ({ ctx, page } = await open());
+  const dir = process.env.QA_ARTIFACT_DIR || join(root, 'docs/evidence/approved-ui');
+  const capture = async name => {
+    if (process.env.QA_CAPTURE_UI !== '1') return;
+    mkdirSync(dir, { recursive: true });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: join(dir, name + '.png') });
+    if (['home', 'map', 'profile'].includes(name)) {
+      const original = page.viewportSize();
+      await page.setViewportSize({ width: original.width, height: 1440 });
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: join(dir, name + '-extended.png') });
+      await page.setViewportSize(original);
+    }
+  };
+  const action = name => page.getByRole('button', { name, exact: true });
+  const nearest = () => page.getByTestId('place-card').getByRole('link', {name: /^QA /});
+  await locate(page);
+  await nearest().waitFor();
+  await capture('home');
+  await action('Show filters').click();
+  await page.getByRole('checkbox', { name: 'Remember filters on this device' }).click();
+  await page.getByRole('checkbox', { name: 'Wheelchair accessible' }).click();
+  await action('Apply filters').click();
+  await page.getByLabel('Search these restrooms').fill('trail');
+  await page.reload();
+  await locate(page);
+  await nearest().waitFor();
+  check(await action('Show filters, 1 active').count() === 1 && await page.getByLabel('Search these restrooms').inputValue() === '', 'applied filter survives reload without search text');
+  if (process.env.QA_LAYOUT !== 'before') {
+    await action('Sort: Distance + My Filters').click();
+    await action('Distance').click();
+    await action('Show filters').waitFor();
+    check(await page.evaluate(() => !!localStorage.getItem('open-stall:device-filters:v1')), 'distance-only mode retains saved preferences');
+    await action('Sort: Distance').click();
+    await action('My Filters').click();
+    await action('Show filters, 1 active').waitFor();
+    await action('Sort: My Filters').click();
+    await action('Distance + My Filters').click();
+  }
+  await action('Show filters, 1 active').click();
+  await page.getByRole('checkbox', { name: 'Remember filters on this device' }).click();
+  await action('Clear').click();
+  await action('Apply filters').click();
+  await page.reload();
+  await locate(page);
+  await nearest().waitFor();
+  check(await action('Show filters').count() === 1 && await page.evaluate(() => !localStorage.getItem('open-stall:device-filters:v1')), 'forgetting preferences removes the saved key');
+  await page.getByRole('radio', { name: 'Map', exact: true }).click();
+  await action('Select pin 2, QA Park Pavilion (unverified, all facts unknown)').click();
+  check(/QA Park/.test(await nearest().innerText()), 'numbered selector changes pin card');
+  await page.getByRole('button', { name: /Select pin 1,/ }).click();
+  await page.evaluate(() => document.querySelector('[role="main"]').parentElement.parentElement.scrollTop = 0);
+  await capture('map');
+  await nearest().click();
+  await action('Ratings & reviews').waitFor();
+  const profileUrl = page.url();
+  await capture('profile');
+  await action('Ratings & reviews').click();
+  await action('Sign in or create account').waitFor();
+  check(await seen(page,'12 community ratings') && await action('Save rating').count() === 0, 'public ratings read without account, write requires sign-in');
+  await capture('reviews');
+  await ctx.close();
+
   // 2. filtered-empty (data exists, a filter excludes all of it): Baby changing, no fixture has it
   await post('/__qa/mode', {});
   ({ ctx, page } = await open());
@@ -116,6 +284,39 @@ try {
   await page.waitForTimeout(1500);
   const before = (await (await fetch(`${U}/__qa/state`)).json()).logins;
   check(before >= 1, 'the QA account signs in through the app against the mock', `logins ${before}`);
+  await page.goto(profileUrl);
+  if (process.env.QA_LAYOUT !== 'before') {
+    await action('Correct amenities').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('checkbox',{name:/not inside a private home/}).waitFor();
+    check(await dialog.getByRole('radiogroup').count() === 8, 'all eight amenity questions in one dialog');
+    for (const name of ['Cold water','Hot water']) {
+      await dialog.getByRole('radiogroup',{name,exact:true}).getByRole('radio',{name:'Yes',exact:true}).click();
+    }
+    await dialog.getByRole('checkbox',{name:/not inside a private home/}).click();
+    if (process.env.QA_LAYOUT) await page.screenshot({path:join(process.env.QA_ARTIFACT_DIR || join(root, 'docs/evidence/pr20/after'), 'corrections.png')});
+    await action('Send for review').click();
+    await action('Done').waitFor();
+    const edits = (await (await fetch(U+'/__qa/state')).json()).edits;
+    check(edits.length===1 && edits[0].p_attested && edits[0].p_proposed.has_cold_water && edits[0].p_proposed.has_hot_water && Object.keys(edits[0].p_proposed).length===2,'one attested edit with only changed fields');
+    await action('Done').click();
+  }
+
+  await action('Ratings & reviews').click();
+  const rating = page.getByRole('radiogroup', { name: 'Rating', exact: true }).getByRole('radio');
+  await rating.nth(3).click();
+  await capture('rate');
+  await action('Save rating').click();
+  await action('Update my rating').waitFor();
+  await page.reload();
+  await action('Update my rating').waitFor();
+  check(await rating.nth(3).isChecked(), 'saved rating reloaded from the account RPC');
+  await rating.nth(4).click();
+  await action('Update my rating').click();
+  check(await seen(page,'Your rating was saved'), 'rating update succeeds');
+  await action('Remove my rating').click();
+  await action('Save rating').waitFor();
+  check(await seen(page,'Your rating was removed'), 'rating removed');
   await post('/__qa/expire');
   await page.goto(`${base}/favorites`);
   await page.waitForTimeout(2500);

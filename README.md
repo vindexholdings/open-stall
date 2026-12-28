@@ -1,19 +1,12 @@
-# Open Stall — Claude Code Handoff
+# Open Stall
 Open Stall is a U.S.-first restroom discovery utility: GasBuddy for bathrooms.
 
 ## Stack
 GitHub → Expo/React Native/TypeScript → Supabase → Vercel
 Expo/EAS handles mobile builds. OpenStreetMap-derived data may seed candidates. Apple/Google Maps support navigation.
 
-## Claude startup order
-For a new assignment, first read [OPEN_STALL_RESUME.md](OPEN_STALL_RESUME.md). The [canonical context](OPEN_STALL_CONTEXT.md) preserves product decisions/history and the [source register](OPEN_STALL_HISTORY_SOURCES.md) identifies incomplete evidence. Use relevant sections, not every transcript. ChatGPT owns oversight; Claude owns implementation within the authorized task.
+## Development and review
 
-1. CLAUDE.md
-2. PROJECT_STATE.md
-3. Current task in BACKLOG.md
-4. Only supporting docs required for that task
+Start with [GOVERNANCE.md](GOVERNANCE.md), then PROJECT_STATE.md, BACKLOG.md and HANDOFF.md. Codex develops under AGENTS.md, Claude Code independently reviews under CLAUDE.md and ChatGPT oversees the project. Prioritize the independently tested iPhone beta. All security and owner gates apply.
 
-Do not load every document every session.
-
-## Human gates
-Claude may code, test, debug, branch and commit. Claude may not merge main, deploy production, alter production infrastructure/data, incur new spend, expand scope, or access another Vindex project without approval.
+[Resume notes](OPEN_STALL_RESUME.md), [product context](OPEN_STALL_CONTEXT.md) and the [source register](OPEN_STALL_HISTORY_SOURCES.md) preserve earlier decisions and evidence.

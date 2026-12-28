@@ -24,13 +24,13 @@ export function buildLeafletHtml(
   colors: { marker: string; selected: string; unverified: string; user: string },
   assets: LeafletAssets,
   /** Optional second layer and which layer (and switch counter `seq`) the page starts on; omitted means the street layer only, as before. */
-  extra?: { satellite?: MapLayer | null; layer?: MapLayerId; seq?: number; page?: number },
+  extra?: { numbered?: boolean; compact?: boolean; satellite?: MapLayer | null; layer?: MapLayerId; seq?: number; page?: number },
 ): string {
   const street = { id: 'street', urlTemplate: tiles.urlTemplate, attribution: safeAttributionHtml(tiles.attribution), maxZoom: tiles.maxZoom };
   const layers = [street, ...(extra?.satellite ? [{ id: 'satellite', urlTemplate: extra.satellite.urlTemplate, attribution: safeAttributionHtml(extra.satellite.attribution), maxZoom: extra.satellite.maxZoom }] : [])];
   const start = layers.some((l) => l.id === extra?.layer) ? extra?.layer : 'street';
   const attr = (u: string, sri?: string) => (sri ? ` integrity="${sri}" crossorigin="anonymous"` : '');
-  const data = safeJson({ ...props, layers, layer: start, seq: extra?.seq ?? 0, page: extra?.page ?? 0, zoom, colors, stallMs: TILE_TIMEOUT_MS });
+  const data = safeJson({ ...props, numbered: !!extra?.numbered, compact: !!extra?.compact, layers, layer: start, seq: extra?.seq ?? 0, page: extra?.page ?? 0, zoom, colors, stallMs: TILE_TIMEOUT_MS });
   return `<!doctype html>
 <html><head>
 <meta charset="utf-8">
@@ -45,8 +45,13 @@ export function buildLeafletHtml(
   // Every report names the page it came from, so the app can drop anything from a page that has since been replaced (retry, new content).
   function post(msg) { msg.page = d.page; if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
   if (typeof L === 'undefined') { post({ type: 'library-error' }); return; }
-  var map = L.map('map').setView([d.center.latitude, d.center.longitude], d.zoom);
+  var map = L.map('map', { zoomControl: !d.compact }).setView([d.center.latitude, d.center.longitude], d.zoom);
   var seq = d.seq, gen = 0, activeId = null, layer = null, handlers = null;
+  if (d.numbered && map.zoomControl) {
+    var zoomBox = map.zoomControl.getContainer();
+    zoomBox.style.marginTop = '0';
+    zoomBox.style.borderWidth = '0';
+  }
   // Status describes the tiles of the CURRENT viewport and zoom, measured after every tile event and move (never lifetime totals),
   // so earlier or cached tiles cannot hide a failure now on screen and a failure ends with its view.
   var mapEl = document.getElementById('map');
@@ -112,20 +117,100 @@ export function buildLeafletHtml(
   window.addEventListener('online', report);
   window.addEventListener('offline', report);
   window.addEventListener('resize', function () { map.invalidateSize(); });
-  d.markers.forEach(function (m) {
+  if (d.numbered && d.markers.length) {
+    map.fitBounds([[d.center.latitude,d.center.longitude]].concat(d.markers.map(function(m){return [m.coordinates.latitude,m.coordinates.longitude];})),
+      {paddingTopLeft:[48,18],paddingBottomRight:[20,30],maxZoom:d.zoom,animate:false});
+  }
+  var pins = [];
+  d.markers.forEach(function (m, index) {
     var c = m.selected ? d.colors.selected : (m.variant === 'unverified' ? d.colors.unverified : d.colors.marker);
     var marker = L.circleMarker([m.coordinates.latitude, m.coordinates.longitude],
-      { radius: m.selected ? 11 : 9, color: '#ffffff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
+      { radius: d.numbered ? 22 : m.selected ? 17 : 14, color: '#ffffff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
     var el = document.createElement('span');
     el.textContent = m.label;
-    marker.bindTooltip(el);
+    if (!d.compact && !d.numbered) marker.bindTooltip(el);
+    if (d.numbered) {
+      var digit = document.createElement('span');
+      digit.textContent = String(index + 1);
+      digit.style.cssText = 'display:block;text-align:center;color:white;font:bold 12px/24px system-ui;pointer-events:none';
+      var number = L.marker(marker.getLatLng(), { keyboard: false, interactive: false,
+        icon: L.divIcon({ className: 'stall-number', html: digit, iconSize: [24,24] }) }).addTo(map);
+      var line = L.polyline([], { interactive: false, weight: 2, color: d.colors.marker }).addTo(map).bringToBack();
+      L.circleMarker(marker.getLatLng(), { interactive: false, radius: 3, color: '#fff',
+        weight: 1, fillColor: d.colors.marker, fillOpacity: 1 }).addTo(map).bringToBack();
+      pins.push({ anchor: marker.getLatLng(), circle: marker, number: number, line: line });
+    }
     marker.on('click', function () {
       post({ type: 'select', id: m.id });
     });
   });
+  // Same 44 px targets and leader lines as MapView.web. Navigation always uses the original coordinates.
+  var priority = -1, notice;
+  if (d.numbered) {
+    notice = document.createElement('span');
+    notice.setAttribute('role', 'status');
+    notice.style.cssText = 'position:absolute;top:1px;right:16px;z-index:500;background:white;color:#123D49;font:12px/15px system-ui;pointer-events:none';
+    map.getContainer().appendChild(notice);
+  }
+  function layoutPins() {
+    var bounds = map.getSize(), used = [];
+    var user = d.userLocation && map.latLngToContainerPoint([d.userLocation.latitude, d.userLocation.longitude]);
+    pins.slice().sort(function(a,b) {
+      return Number(b === pins[priority]) - Number(a === pins[priority]);
+    }).forEach(function(pin) {
+      var p = map.latLngToContainerPoint(pin.anchor), best = p, distance = Infinity;
+      if (p.x >= 0 && p.y >= 0 && p.x <= bounds.x && p.y <= bounds.y) {
+        var x = Math.max(74, Math.min(bounds.x - 24, p.x));
+        var y = Math.max(41, Math.min(bounds.y - 42, p.y));
+        for (var dx = -4; dx <= 7; dx++) {
+          for (var dy = -4; dy <= 4; dy++) {
+            var q = L.point((bounds.y < 136 ? 74 : x) + dx * 46, y + dy * 46);
+            if (q.x < 74 || q.y < 41 || q.x > bounds.x - 24 || q.y > bounds.y - 42) continue;
+            var score = q.distanceTo(p) + (user && q.distanceTo(user) < 30 ? 1000 : 0);
+            if (score >= distance || used.some(function(u) { return u.distanceTo(q) < 46; })) continue;
+            best = q;
+            distance = score;
+          }
+        }
+      }
+      // Overflow stays selectable in the numbered list. Never place a second hit area over an earlier pin.
+      var hidden = best === p && used.some(function(u) { return u.distanceTo(p) < 46; });
+      var path = pin.circle.getElement();
+      var labelNode = pin.number.getElement();
+      if (path) path.setAttribute('display', hidden ? 'none' : 'inline');
+      if (labelNode) labelNode.style.display = hidden ? 'none' : '';
+      if (hidden) {
+        pin.line.setLatLngs([]);
+        return;
+      }
+      used.push(best);
+      var target = best === p ? pin.anchor : map.containerPointToLatLng(best);
+      pin.circle.setLatLng(target);
+      pin.number.setLatLng(target);
+      pin.line.setLatLngs(best !== p && best.distanceTo(p) > 2 ? [pin.anchor, target] : []);
+    });
+    var count = pins.length - used.length;
+    notice.textContent = count ? count + ' more in list' : '';
+  }
+  if (pins.length) {
+    window.__selectPin = function(selected) {
+      var chosen = pins[selected];
+      if (chosen && !map.getBounds().contains(chosen.anchor)) map.panTo(chosen.anchor, { animate: false });
+      priority = selected;
+      layoutPins();
+      pins.forEach(function(pin, i) {
+        var normal = d.markers[i].variant === 'unverified' ? d.colors.unverified : d.colors.marker;
+        var badge = pin.number.getElement();
+        if (badge) badge.style.outline = i === selected ? "2px solid white" : "";
+        pin.circle.setStyle({fillColor: i === selected ? d.colors.selected : normal});
+      });
+    };
+    window.__selectPin(d.markers.findIndex(function(pin) { return pin.selected; }));
+    map.on('moveend zoomend resize', layoutPins);
+  }
   if (d.userLocation) {
     L.circleMarker([d.userLocation.latitude, d.userLocation.longitude],
-      { radius: 7, color: '#ffffff', weight: 2, fillColor: d.colors.user, fillOpacity: 1 }).addTo(map);
+      { interactive: false, radius: 7, color: '#ffffff', weight: 2, fillColor: d.colors.user, fillOpacity: 1 }).addTo(map).bringToBack();
   }
   // Ready handshake: the app may have chosen another layer while this page was still loading (a script injected before the page exists is lost),
   // so the page says which layer and switch it is on and the app answers with __setLayer if that is no longer what it wants.

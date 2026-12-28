@@ -60,7 +60,8 @@ type Props = {
   visible: boolean;
   /** The filters currently applied. The sheet edits a DRAFT copy; nothing changes until Apply. */
   applied: LocationFilters;
-  onApply: (next: LocationFilters) => void;
+  remember: boolean;
+  onApply: (next: LocationFilters, remember: boolean) => void;
   /** Dismiss without applying (Cancel, the close button, Escape, the Android back button, or a tap outside). */
   onDismiss: () => void;
 };
@@ -71,7 +72,7 @@ type Props = {
  * request-close dismiss it; the background is inert for screen readers. Choices are a DRAFT: Apply commits the whole
  * draft at once, Cancel/dismiss discards it, and Clear resets the draft (visibly) so Apply is what commits the reset.
  */
-export function FilterSheet({ visible, applied, onApply, onDismiss }: Props) {
+export function FilterSheet({ visible, applied, remember, onApply, onDismiss }: Props) {
   const reduced = useReducedMotion();
   return (
     <Modal
@@ -82,15 +83,16 @@ export function FilterSheet({ visible, applied, onApply, onDismiss }: Props) {
       statusBarTranslucent
       aria-label="Filters"
     >
-      {visible ? <SheetBody applied={applied} onApply={onApply} onDismiss={onDismiss} /> : null}
+      {visible ? <SheetBody remember={remember} applied={applied} onApply={onApply} onDismiss={onDismiss} /> : null}
     </Modal>
   );
 }
 
-function SheetBody({ applied, onApply, onDismiss }: Omit<Props, 'visible'>) {
+function SheetBody({ applied, remember, onApply, onDismiss }: Omit<Props, 'visible'>) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = width >= 700;
+  const [persist, setPersist] = useState(remember);
   const [draft, setDraft] = useState<LocationFilters>(applied);
   const set = (patch: Partial<LocationFilters>) => setDraft((d) => ({ ...d, ...patch }));
   const closeFocus = useFocusStyle();
@@ -120,6 +122,7 @@ function SheetBody({ applied, onApply, onDismiss }: Omit<Props, 'visible'>) {
           <Group title="Distance">
             <RadioGroup label="Distance" options={RADIUS_OPTIONS} value={radiusValue} onChange={(v) => set({ radiusMeters: v })} />
           </Group>
+          <Checkbox label="Remember filters on this device" checked={persist} onChange={setPersist} />
           <Group title="Rating">
             <RadioGroup label="Minimum rating" options={RATING_OPTIONS} value={draft.minRating} onChange={(v) => set({ minRating: v })} />
           </Group>
@@ -136,6 +139,7 @@ function SheetBody({ applied, onApply, onDismiss }: Omit<Props, 'visible'>) {
             </View>
           </Group>
           <Group title="Access" hint="Restrooms where this isn’t reported are hidden when you choose Required or Not required.">
+            <Checkbox label="No fee" checked={draft.noFee} onChange={v => set({ noFee: v })} />
             <Text style={styles.subLabel}>Key</Text>
             <RadioGroup label="Key needed" options={KEY_OPTIONS} value={draft.key} onChange={(v) => set({ key: v })} />
             <Text style={styles.subLabel}>Purchase</Text>
@@ -147,7 +151,7 @@ function SheetBody({ applied, onApply, onDismiss }: Omit<Props, 'visible'>) {
             <SecondaryButton tall label="Clear" onPress={() => setDraft(DEFAULT_FILTERS)} accessibilityHint="Resets your choices in this sheet. Apply filters to use them." />
           </View>
           <View style={styles.footerBtn}>
-            <PrimaryButton label="Apply filters" onPress={() => onApply(draft)} />
+            <PrimaryButton label="Apply filters" onPress={() => onApply(draft, persist)} />
           </View>
         </View>
       </View>

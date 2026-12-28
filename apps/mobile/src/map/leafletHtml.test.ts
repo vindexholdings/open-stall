@@ -81,7 +81,7 @@ describe('parseMapMessage', () => {
 // The generated native page is run here against a fake Leaflet and DOM, so what the WebView would report is checked, not just the rule.
 describe('native page tile reporting (executed against a fake Leaflet)', () => {
   type Tile = { z: number; state: 'loaded' | 'failed' | 'pending'; inView: boolean; started: number; classList: { contains: (c: string) => boolean }; getBoundingClientRect: () => { left: number; right: number; top: number; bottom: number } };
-  function harness(opts?: { satellite?: MapLayer | null; layer?: 'street' | 'satellite'; seq?: number; page?: number }) {
+  function harness(opts?: { numbered?: boolean; satellite?: MapLayer | null; layer?: 'street' | 'satellite'; seq?: number; page?: number }) {
     const posted: Record<string, unknown>[] = [];
     const timers: { at: number; fn: () => void; id: number; dead?: boolean }[] = [];
     let now = 1000;
@@ -97,9 +97,28 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     let online = true;
     const chain: Record<string, unknown> = {};
     chain.addTo = () => chain;
+    chain.bringToBack = () => chain;
+    chain.setLatLngs = () => chain;
     chain.bindTooltip = () => chain;
     chain.on = () => chain;
+    const element = () => {
+      const attributes: Record<string,string> = {};
+      return { attributes, style: { display: '', outline: '' }, textContent: '',
+        setAttribute: (name: string, value: string) => { attributes[name] = value; } };
+    };
+    type NodeStub = ReturnType<typeof element>;
+    const notices: NodeStub[] = [];
+    const digits: NodeStub[] = [];
+    const point = (x: number, y: number) => ({ x, y,
+      distanceTo: (other: {x: number; y: number}) => Math.hypot(x-other.x, y-other.y) });
+    let width = 288;
     const map = {
+      fitBounds: () => undefined,
+      getContainer: () => ({ appendChild: (node: NodeStub) => notices.push(node) }),
+      getSize: () => point(width, 90),
+      getBounds: () => ({ contains: () => true }),
+      latLngToContainerPoint: () => point(144, 45),
+      containerPointToLatLng: (p: unknown) => p,
       setView: () => map,
       setMaxZoom: (z: number) => { maxZoomSet = z; if (zoom > z) zoom = z; return map; },
       removeLayer: (l: FakeLayer) => { l.removed = true; for (const t of tiles.splice(0)) void t; return map; },
@@ -128,9 +147,20 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
       return l;
     };
     const sandbox = {
-      L: { map: () => map, tileLayer: makeLayer, circleMarker: () => chain },
-      document: { getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, right: 300, top: 0, bottom: 300 }), querySelectorAll: () => ({ forEach: (cb: (t: Tile) => void) => tiles.forEach(cb) }) }), createElement: () => ({}) },
-      window: { __setLayer: undefined as unknown as (id: string, seq: number) => void, ReactNativeWebView: { postMessage: (m: string) => posted.push(JSON.parse(m)) }, addEventListener: () => undefined },
+      L: { map: () => map, tileLayer: makeLayer, point, divIcon: () => ({}), polyline: () => chain,
+        circleMarker: () => {
+          const path = element();
+          const circle = { ...chain, addTo: () => circle, getElement: () => path,
+            getLatLng: () => [44.5,-109], setLatLng: () => undefined, setStyle: () => undefined };
+          return circle;
+        },
+        marker: () => {
+          const digit = element();
+          digits.push(digit);
+          return { addTo: () => ({ getElement: () => digit, setLatLng: () => undefined }) };
+        } },
+      document: { getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, right: 300, top: 0, bottom: 300 }), querySelectorAll: () => ({ forEach: (cb: (t: Tile) => void) => tiles.forEach(cb) }) }), createElement: element },
+      window: { __selectPin: undefined as unknown as (index: number) => void, __setLayer: undefined as unknown as (id: string, seq: number) => void, ReactNativeWebView: { postMessage: (m: string) => posted.push(JSON.parse(m)) }, addEventListener: () => undefined },
       navigator: { get onLine() { return online; } },
       Date: { now: () => now },
       setTimeout: (fn: () => void, ms: number) => { const t = { at: now + ms, fn, id: nextId++ }; timers.push(t); return t.id; },
@@ -140,7 +170,9 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
       JSON,
       Math,
     };
-    const html = buildLeafletHtml({ center: { latitude: 44.5, longitude: -109 }, markers: [] }, tileConfig, 14, colors, cdn, opts);
+    const html = buildLeafletHtml({ center: { latitude: 44.5, longitude: -109 }, markers: opts?.numbered ?
+      Array.from({ length: 12 }, (_, i) => ({ id: String(i), label: String(i+1),
+        selected: i === 0, coordinates: {latitude: 44.5, longitude: -109} })) : [] }, tileConfig, 14, colors, cdn, opts);
     const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).pop()!;
     new Function(...Object.keys(sandbox), script)(...Object.values(sandbox));
     const current = () => layers[layers.length - 1]!;
@@ -167,6 +199,8 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
     const finish = (t: Tile) => { t.state = 'loaded'; fire('tileload', { tile: t, coords: { z: t.z } }); };
     const breakIt = (t: Tile) => { t.state = 'failed'; fire('tileerror', { tile: t, coords: { z: t.z } }); };
     return {
+      notices, digits, select: sandbox.window.__selectPin,
+      resize: (w: number) => { width = w; (mapHandlers.resize ?? []).forEach(fn => fn()); },
       posted,
       layers,
       current,
@@ -187,6 +221,22 @@ describe('native page tile reporting (executed against a fake Leaflet)', () => {
       last: () => posted[posted.length - 1],
     };
   }
+  it('limits the notice to numbered maps and prioritizes a selected overflow pin', () => {
+    expect(harness().notices).toHaveLength(0);
+    const h = harness({ numbered: true });
+    expect(h.notices[0]?.attributes.role).toBe('status');
+    expect(h.notices[0]?.textContent).toBe('7 more in list');
+    expect(h.digits[11]?.style.display).toBe('none');
+    h.select(11);
+    expect(h.digits[11]?.style.display).toBe('');
+    expect(h.digits[11]?.style.outline).toContain('solid');
+    expect(h.digits.filter(n => n.style.display === 'none')).toHaveLength(7);
+    expect(h.notices[0]?.textContent).toBe('7 more in list');
+    h.resize(240);
+    expect(h.notices[0]?.textContent).toBe('8 more in list');
+    expect(h.digits[11]?.style.display).toBe('');
+  });
+
   const LIMIT = 10000;
 
   it('one tile loaded then twelve failed reports the failures (not only the first success)', () => {

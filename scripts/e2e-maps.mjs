@@ -147,7 +147,10 @@ const text = (page, t) => page.getByText(t, { exact: false }).filter({ visible: 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 /** BR-11A: the detail map sits in a closed "Travel mode and pin" disclosure; open it before looking at the map. */
 const openMap = async (page) => { const b = button(page, 'Travel mode and pin'); await b.waitFor({ state: 'visible' }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
-const cardNames = (page) => page.locator('[role="listitem"] [role="heading"]').allInnerTexts();
+// BR-12B: the closest match (List view) or the selected pin (Map view, phones) is the place card; the rest are rows.
+const cardNames = (page) => page.locator('[data-testid="place-card"] [aria-level="3"], [role="listitem"] [role="heading"]').allInnerTexts();
+/** BR-12B: a pin now SELECTS (the card below the map updates); the card then opens the profile. */
+const openFromPin = async (page, pin) => { await pin.dispatchEvent('click'); await page.waitForTimeout(150); await page.locator('[data-testid="place-card"]').getByRole('link').first().click(); };
 /** Tab until the focused element's accessible name includes `needle`. Returns whether it got there. */
 async function tabTo(page, needle, max = 60) {
   for (let i = 0; i < max; i++) {
@@ -174,7 +177,7 @@ const mapInfo = (page) => page.evaluate((sel) => {
   const loaded = imgs.filter((i) => i.complete && i.naturalWidth > 0);
   const wrap = r.parentElement;
   return { region: true, w: Math.round(rr.width), h: Math.round(rr.height), top: Math.round(rr.top), inView: rr.top >= 0 && rr.top < window.innerHeight - 100, leaflet: r.classList.contains('leaflet-container'), tilesLoaded: loaded.length,
-    pins: r.querySelectorAll('path.leaflet-interactive').length, status: wrap?.getAttribute('data-map-status') ?? null, attribution: !!r.querySelector('.leaflet-control-attribution'), overflowX: document.documentElement.scrollWidth > window.innerWidth + 1 };
+    userDots: r.querySelectorAll(".leaflet-overlay-pane path:not(.leaflet-interactive)").length, pins: r.querySelectorAll('path.leaflet-interactive').length, status: wrap?.getAttribute('data-map-status') ?? null, attribution: !!r.querySelector('.leaflet-control-attribution'), overflowX: document.documentElement.scrollWidth > window.innerWidth + 1 };
 }, REGION);
 /** Wait (bounded) for the map to report a status. */
 const mapStatus = async (page, want, maxMs = 8000) => { const t0 = Date.now(); let s = null; while (Date.now() - t0 < maxMs) { s = (await mapInfo(page)).status ?? null; if (s === want) return s; await page.waitForTimeout(100); } return s; };
@@ -258,10 +261,10 @@ try {
     const nm = await page.locator(REGION).first().getAttribute('aria-label');
     check(/Map of nearby restrooms/.test(nm ?? ''), 'the map region has an accessible name that points to the list', nm ?? '');
     // open a restroom from the map, come back: still on the map, same results
-    await page.locator(`${REGION} path.leaflet-interactive`).first().dispatchEvent('click');
+    await openFromPin(page, page.locator(`${REGION} path.leaflet-interactive`).first());
     await page.waitForURL(/\/location\//, { timeout: 5000 }).catch(() => {});
     await urlSettled(page);
-    check(/\/location\//.test(page.url()), 'a map pin opens that restroom');
+    check(/\/location\//.test(page.url()), 'a map pin selects that restroom and its card opens it');
     await page.goBack(); await urlSettled(page); await mapStatus(page, 'placeholder');
     check((await radioOn(page, 'Map')) === 'true' && (await mapInfo(page)).region, 'Back from a restroom returns to the map view');
     await ctx.close();
@@ -358,12 +361,12 @@ try {
   { // detail: inline map preview with and without location, one Navigate action, dispatch per platform
     const { ctx, page } = await newPage({ width: 390, height: 844 });
     await findNearest(page);
-    await page.getByRole('list').getByRole('link', { name: /Cody Library Restroom/ }).first().click(); await urlSettled(page); await openMap(page);
+    await page.getByRole('link', { name: /^Cody Library Restroom\./ }).first().click(); await urlSettled(page); await openMap(page);
     await page.getByRole('region', { name: /Map showing where Cody Library Restroom is/ }).waitFor({ state: 'visible' });
     await mapStatus(page, 'placeholder');
     const mi = await mapInfo(page);
-    check(mi.leaflet && mi.tilesLoaded > 0 && mi.pins >= 2 && mi.attribution, 'detail: inline map centered on the restroom shows its pin and my position, with attribution', JSON.stringify(mi));
-    check(await text(page, 'away (straight-line'), 'detail with location: straight-line distance label');
+    check(mi.leaflet && mi.tilesLoaded > 0 && mi.pins === 1 && mi.userDots === 1 && mi.attribution, 'detail: inline map centered on the restroom shows its pin and my position, with attribution', JSON.stringify(mi));
+    check(await text(page, 'Route distance and time unavailable'), 'detail with no routing server explains missing estimates');
     check(await page.getByRole('button', { name: /^Navigate/ }).count() === 1, 'detail: exactly one Navigate action');
     check(await page.getByRole('button', { name: 'Navigate in Google Maps' }).count() === 1, 'detail: desktop/Android browsers get Google Maps');
     await page.screenshot({ path: join(SHOTS, '390-detail-map.png'), fullPage: false });
@@ -379,7 +382,7 @@ try {
     await n.page.getByRole('region', { name: /Map showing where Cody Library Restroom is/ }).waitFor({ state: 'visible' });
     await mapStatus(n.page, 'placeholder');
     const ni = await mapInfo(n.page);
-    check(ni.leaflet && ni.tilesLoaded > 0 && ni.pins === 1, 'detail without location: map and the restroom pin only', JSON.stringify(ni));
+    check(ni.leaflet && ni.tilesLoaded > 0 && ni.pins === 1 && ni.userDots === 0, 'detail without location: map and the restroom pin only', JSON.stringify(ni));
     check(await text(n.page, 'Distance isn’t shown because your location isn’t shared'), 'detail without location: says why there is no distance');
     check(await n.page.getByRole('button', { name: /^Navigate/ }).count() === 1, 'detail without location: Navigate still available');
     await n.ctx.close();
@@ -524,7 +527,7 @@ try {
   { // zoom: the selected layer's maximum is respected and the view is otherwise kept
     const { ctx, page } = await newPage({ width: 390, height: 844 });
     await findNearest(page); await showMap(page); await mapStatus(page, 'placeholder');
-    for (let i = 0; i < 5; i++) await zoomClick(page, 'in'); // 14 -> 19 (street allows 19)
+    for (let i = 0; i < 19 && !(await page.locator('.leaflet-control-zoom-in.leaflet-disabled').count()); i++) await zoomClick(page, 'in'); // fitted zoom depends on the marker bounds
     let st = await layerState(page);
     check(st.zooms.join() === '19', 'zoom: street reaches 19', JSON.stringify(st.zooms));
     await layerBtn(page, 'Satellite').click();
@@ -555,9 +558,9 @@ try {
     await page.getByRole('radio', { name: 'List' }).click(); await showMap(page);
     st = await waitLayer(page, 'satellite', 'placeholder');
     check(st.layer === 'satellite' && st.satellite === 'true', 'the chosen layer survives List/Map switching (not silently reset to street)', JSON.stringify(st));
-    await page.locator('path.leaflet-interactive').first().click({ force: true }).catch(() => {});
+    await openFromPin(page, page.locator(`${REGION} path.leaflet-interactive`).first());
     await urlSettled(page);
-    check(/\/location\//.test(page.url()), 'a pin on the satellite layer still opens its restroom');
+    check(/\/location\//.test(page.url()), 'a pin on the satellite layer still selects its restroom and the card opens it');
     await ctx.close();
   }
 

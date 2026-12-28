@@ -15,7 +15,8 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Sequential browser exports and accessibility audits can exceed 30 minutes on hosted runners.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,6 +72,8 @@ jobs:
         run: npm run test:e2e:corrections
       - name: Home nearest-card expansion (real browser, mock backend; collapsed/expanded, honest unknowns, keyboard, 320/390/wide, 200% text)
         run: npm run test:e2e:home-card
+      - name: Home List Map interaction (BR-12B; real browser, mock backend; equal top controls, floating search, featured card, pin to card)
+        run: npm run test:e2e:home-map
       - name: Beta configuration guard (synthetic values; rejects mock, local, privileged, development-tile and unattributed configurations)
         run: npm run test:beta-config
       - name: Beta readiness probe (read-only allowlist, synthetic fakes only; no hosted request)
@@ -91,6 +94,15 @@ jobs:
         run: npm run test:e2e:compact-ui
       - name: Mobile QA mock backend self-test (no Metro; the Metro/bundle half is manual)
         run: npm run qa:selftest
+      - name: Verify phone layouts, listing hours and community corrections against local fixtures
+        run: QA_LAYOUT=after QA_CAPTURE_UI=1 QA_ARTIFACT_DIR="$RUNNER_TEMP/mobile-qa" npm run qa:browsercheck
+      - name: Save rendered QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-qa-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/mobile-qa/
+          retention-days: 7
       - name: Admin sign-in/MFA/queue UI test (real browser, mock backend)
         run: npm run test:e2e:admin
         env:

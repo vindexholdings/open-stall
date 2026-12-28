@@ -5,6 +5,6 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['apps/admin/**', '**/node_modules/**', '**/dist/**', '**/.expo/**', 'supabase/.temp/**'],
+    ignores: ['docs/design-reference/approved-prototype/icons.js', 'docs/design-reference/approved-prototype/leaflet.js', 'apps/admin/**', '**/node_modules/**', '**/dist/**', '**/.expo/**', 'supabase/.temp/**'],
   },
 ]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, compactFacts, amenityInventory, groupDetailFacts, homeCardDetails, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
+import { communityRatingDetail, communityRatingText, describeFacts, factMark, provenanceNotes, hoursLabel, compactFacts, listingFacts, amenityInventory, groupDetailFacts, homeCardDetails, quickFacts, ratingLabel, UNVERIFIED_EXPLANATION, verificationBadge } from './facts';
 import type { PublicLocation } from './publicLocation';
 
 const loc = { keyRequired: true, purchaseRequired: false, wheelchairAccessible: null, feeRequired: true } as PublicLocation;
@@ -216,5 +216,24 @@ describe('amenityInventory (BR-12A)', () => {
   });
   it('every item has an emoji icon and a label, and the key question is unambiguous', () => {
     for (const i of amenityInventory(base)) { expect(i.emoji.length).toBeGreaterThan(0); expect(i.label.length).toBeGreaterThan(2); }
+  });
+});
+
+describe('listingFacts (secondary Nearby rows, BR-12B)', () => {
+  const full = { keyRequired: true, purchaseRequired: false, feeRequired: null, wheelchairAccessible: true, genderNeutral: false, babyChanging: null, hasHotWater: true } as PublicLocation;
+  it('keeps required restrictions and available amenities; drops "not required" and confirmed-negative facts', () => {
+    const c = listingFacts(full);
+    expect(c.restrictions.map((x) => x.key)).toEqual(['key']);
+    expect(c.amenities.map((x) => x.key)).toEqual(['wheelchair', 'hotWater']);
+    expect(c.spoken).not.toMatch(/gender|purchase/i);
+  });
+  it('still reports unknowns as not reported and never infers absence', () => {
+    const c = listingFacts(full);
+    expect(c.unknown.map((x) => x.key)).toEqual(['fee', 'babyChanging']);
+    expect(c.spoken).toMatch(/Not reported: fee, baby changing/);
+    const empty = listingFacts({} as unknown as PublicLocation);
+    expect(empty.restrictions).toEqual([]);
+    expect(empty.amenities).toEqual([]);
+    expect(empty.unknown).toHaveLength(7);
   });
 });

@@ -83,6 +83,7 @@ const NEG = [
   ['attribution blank', withOver({ EXPO_PUBLIC_MAP_ATTRIBUTION: '   ' }), ['ATTR-MISSING']],
   ['attribution is the QA mock text', withOver({ EXPO_PUBLIC_MAP_ATTRIBUTION: 'QA mock tiles' }), ['ATTR-MOCK']],
   ['rewards progress live', withOver({ EXPO_PUBLIC_REWARDS_PROGRESS: 'live' }), ['REWARDS-ON']],
+  ...['http://localhost', 'https://demo.example.org', 'https://127.0.0.1'].map(url => ['unapproved routing '+url, withOver({ EXPO_PUBLIC_VALHALLA_URL: url }), ['ROUTING-UNAPPROVED']]),
   ['feedback on without approval', withOver({ EXPO_PUBLIC_FEEDBACK: '1' }), ['FEEDBACK-ON']],
   ['satellite placeholder switch on', withOver({ EXPO_PUBLIC_MAP_SATELLITE_PLACEHOLDER: '1' }), ['QA-PLACEHOLDER-SATELLITE']],
   ['satellite URL without its own attribution', withOver({ EXPO_PUBLIC_MAP_SATELLITE_URL: SAT_OK['EXPO_PUBLIC_MAP_SATELLITE_URL'] }), ['SAT-ATTR-MISSING']],

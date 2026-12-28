@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFilters, searchLocations, clearFilter, countActiveFilters, DEFAULT_FILTERS, describeActiveFilters, nextWiderRadius, RADIUS_CHOICES_MILES, radiusLabel, radiusMetersForMiles, resultsSummary, type LocationFilters } from './filters';
+import { parseSavedFilters, applyFilters, searchLocations, clearFilter, countActiveFilters, DEFAULT_FILTERS, describeActiveFilters, nextWiderRadius, RADIUS_CHOICES_MILES, radiusLabel, radiusMetersForMiles, resultsSummary, type LocationFilters } from './filters';
 import type { NearbyLocation } from './nearby';
 
 // Synthetic, in-memory fixtures only.
@@ -77,7 +77,7 @@ describe('countActiveFilters', () => {
 describe('active filter summary (R1)', () => {
   const all: LocationFilters = {
     radiusMeters: 5 * 1609.344, verifiedOnly: true, minRating: 4, wheelchairAccessible: true, genderNeutral: true,
-    babyChanging: true, hotWater: true, coldWaterOnly: true, key: 'not_required', purchase: 'free',
+    babyChanging: true, hotWater: true, coldWaterOnly: true, noFee: false, key: 'not_required', purchase: 'free',
   };
   it('lists nothing for the defaults and agrees with countActiveFilters', () => {
     expect(describeActiveFilters(DEFAULT_FILTERS)).toEqual([]);
@@ -163,5 +163,22 @@ describe('distance choices (D3)', () => {
   it('states the radius the way the chips do', () => {
     expect(radiusLabel(1609)).toBe('1 mi');
     expect(radiusLabel(radiusMetersForMiles(0.5))).toBe('0.5 mi');
+  });
+});
+
+describe('device filter preferences', () => {
+  it('does not infer a free restroom from a missing fee or purchase policy', () => {
+    const f = { ...DEFAULT_FILTERS, noFee: true };
+    expect(names(applyFilters([mk('unknown'), mk('paid', { feeRequired: true }), mk('free', { feeRequired: false })], f))).toEqual(['free']);
+    expect(describeActiveFilters(f)).toEqual([{ key: 'noFee', label: 'No fee' }]);
+    expect(clearFilter(f,'noFee')).toEqual(DEFAULT_FILTERS);
+    expect(parseSavedFilters(JSON.stringify(f))).toEqual(f);
+    const widened = { ...f, radiusMeters: radiusMetersForMiles(2) };
+    expect(parseSavedFilters(JSON.stringify(widened))).toEqual(widened);
+  });
+  it('rejects corrupted storage, locations and unrecognized filter values', () => {
+    for (const bad of [{ radiusMeters: 999999 }, { noFee: 'true' }, { key: 'yes' }, { minRating: -1 }, { query: 'private' }, { latitude: 45 }])
+      expect(parseSavedFilters(JSON.stringify({ ...DEFAULT_FILTERS, ...bad }))).toBeNull();
+    expect(parseSavedFilters('{')).toBeNull();
   });
 });

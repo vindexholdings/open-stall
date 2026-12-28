@@ -1,3 +1,13 @@
+# Open Stall · Backlog
+
+[GOVERNANCE.md](GOVERNANCE.md) controls all assignments, approvals and QA transitions.
+
+First resolve PR #20 CI failures and independent findings. Then verify the iPhone beta across launch, location permission, saved filters, Home and Map navigation, hours, profiles, reviews, moderated corrections, accessibility and native Back. Record independent device results before claiming beta readiness. Defer secondary features. Continue authorized unblocked beta work without owner relay.
+
+## Prior records
+
+Preserve requirements and evidence below. Earlier role assignments, schedules, priorities and status claims are historical.
+
 ## Workflow trial and parallel deliverables — 2026-12-13
 
 Implementation owner: Codex; independent technical/security review: Claude; product acceptance/research/data/beta strategy: this oversight chat. GOVERNANCE.md governs milestone handoffs. No hourly polling or new recurring schedules/event watches.
@@ -12,7 +22,15 @@ Implementation owner: Codex; independent technical/security review: Claude; prod
 
 Milestone communication only: concrete deliverable/review/correction/blocker; Jake retains physical visual, spending, hosted, production and unresolved policy gates. Written reviews/voting/AI stay staged behind core mapping; private notes never become public content. All earlier product requirements remain below; older Claude-only/hourly process labels are superseded.
 
+
 ## Current owner direction — 2026-12-12 mobile redesign (Work sequencing)
+
+## PR #20 follow-up · Dec 27
+
+- Confirmations are disabled. Review a separate append-only observation referencing a listing revision and known fields only. Require authenticated presence, server-side rate limits, provenance and moderation. Never apply observations as edits. A combined action must record a successful validated check-in before an observation. Schema work requires separate approval.
+- Verify pan/zoom and correction drafts through refresh on device. Retest scaled text and map targets. Track search without GPS and partial route matrices separately. Never substitute straight-line distances.
+- Treat listing hours as unconfirmed access until restroom-specific evidence is available.
+
 
 Owner's full feedback in this chat supersedes the prior BR-11A visual target. Physical iPhone launch succeeded; visual acceptance FAILED, Back clipped. Engineering acceptance remains historical; only Jake approves the updated physical-phone appearance. Palette A/professional utility brand, anonymous discovery, moderation/provenance and spending/hosted/production gates remain.
 

@@ -133,8 +133,8 @@ const styles = StyleSheet.create({
   // The bar GROWS with its content: items size to their label (never a fixed quarter of the width), and when the labels no longer
   // fit one row (large text on a narrow screen) the items wrap onto a second row instead of overlapping or pushing the page sideways.
   bar: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  item: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', minWidth: 72, maxWidth: '100%', minHeight: touchTarget.primary, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6 },
-  pill: { width: 56, height: 30, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  item: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', minWidth: 72, maxWidth: '100%', minHeight: touchTarget.primary, alignItems: 'center', justifyContent: 'center', gap: 1, paddingVertical: 3 },
+  pill: { width: 56, height: 24, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   pillOn: { backgroundColor: tiles.blue.bg },
-  label: { fontSize: typography.label.fontSize, lineHeight: typography.label.lineHeight, fontWeight: typography.label.fontWeight, textAlign: 'center' },
+  label: { fontSize: 12, lineHeight: 16, fontWeight: typography.label.fontWeight, textAlign: 'center' },
 });

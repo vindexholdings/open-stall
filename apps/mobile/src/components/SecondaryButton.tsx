@@ -23,16 +23,16 @@ export function SecondaryButton({ label, onPress, disabled = false, accessibilit
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: touchTarget.min,
+    minHeight: 44,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.primaryStrong,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.sm,
   },
   tall: { minHeight: touchTarget.primary },
   dimmed: { opacity: 0.6 },
-  label: { ...typography.heading, fontSize: 17, color: colors.primaryStrong },
+  label: { ...typography.heading, fontSize: 15, color: colors.primaryStrong },
 });

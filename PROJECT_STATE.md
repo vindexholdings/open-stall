@@ -1,12 +1,53 @@
+# Open Stall · Project State
+
+[GOVERNANCE.md](GOVERNANCE.md) controls all assignments, approvals and QA transitions.
+
+PR #20 on delivery/br12b-home-map targets claude-local. Preserve the Dec 27 corrections and hours work. Full CI, linked evidence, independent review and physical iPhone acceptance remain distinct gates. Check the live PR for the latest SHA and verdict.
+
+[TR-14](https://github.com/vindexholdings/open-stall/pull/20#issuecomment-8133024133) follow-up scopes the overflow notice to numbered maps, reserves space and tests selection and resize in the simulated native page. Cloud checkout passed 721 unit tests, typecheck and lint with isolated test HOME and allowlisted environment. Await exact revision CI, browser evidence and independent review before device acceptance.
+
+[Independent PASS for 5dc42af](https://github.com/vindexholdings/open-stall/pull/20#issuecomment-8132521384) covers browser QA only. TR-13 follow-up prioritizes the selected pin and reports overflow. QA-15/16 add true-position dots and prefer slots clear of the location dot where space allows. Verify dense layouts, zoom and pin selection on iPhone after fresh CI and independent review. Device acceptance remains open.
+
+## Prior records
+
+Preserve requirements and evidence below. Earlier role assignments, schedules, priorities and status claims are historical.
+
 # Current workflow — owner trial, 2026-12-13
 
 Codex is primary developer; Claude Code independently reviews technical/security risks; this oversight chat owns product strategy, data/research/provider/beta deliverables, milestone coordination and product acceptance. GOVERNANCE.md is authoritative. Hourly development coordination is discontinued; no replacement recurring schedule/subscriptions authorized. GitHub records do not trigger execution by themselves.
 
 Current product milestone: BR-12A accepted locally in f5ef8890dba3eb1872b4c89a8da89d7055cda8b6; BR-12B Home/List/Map interaction remains the next approved implementation package, now owned by Codex. Preserve any existing unmerged work; inspect delivery branches before continuing, do not duplicate or rebuild Claude's work. No fresh technical/product/device acceptance implied. Owner's full mobile requirements remain unchanged, and physical-iPhone visual acceptance is still pending. The earlier state text below is retained as history where superseded.
 
+
 # Project State
+
+## PR #20 · Dec 27 · pending CI and independent QA
+
+Follow [oversight](https://github.com/vindexholdings/open-stall/pull/20#issuecomment-8129178036) on delivery/br12b-home-map. This revision removes confirmation-as-edit writes, keeps moderated corrections and standalone check-in, retains the selected listing during correction, updates pin selection in place, and shows source hours without inferring restroom access. Browser evidence belongs in the mobile-qa CI artifact. Require green CI and independent review of the same full SHA before device acceptance. No routing endpoint approved.
+
+
+## PR #20 · Navigation visibility and community review
+
+The latest owner refinements supersede the earlier layout requirements below. [Browser comparison](docs/evidence/pr20/) · [Original prototype](docs/design-reference/approved-prototype/) · [Routing and sort semantics](docs/ROUTING.md).
+
+Check Home and the selected pin before any scroll. Both place travel mode and the primary action pair ahead of the inventory. The full profile retains actions below the inventory. Tap a compact state to explain or correct it. The verification controls submit attested proposals for human review. A confirmation sends only listed facts. A correction sends only changed, definite answers. Unknown-only locations offer correction and check-in without a blanket confirmation. Combined check-in and confirmation are separate steps. Check-in can succeed even if the proposal is canceled or rejected. Existing pending-submission limits apply.
+
+No paid provider or hosted change. Distance and time require approved routing configuration and opt-in. Local fixture evidence uses the unavailable state. Independent QA on the delivery SHA precedes any owner device request.
+
+
+## Approved interface implementation · PR #20
+
+Source commit `b9993ac`. Review on `delivery/br12b-home-map` against `claude-local`. [Rendered browser captures](docs/evidence/approved-ui/) use local QA data and placeholder tiles. Physical iPhone safe-area, VoiceOver and real map/navigation handoff still require device review.
+
+- Nearby ranks by straight-line distance after filtering. Remember filters on this device is opt-in, applies across accounts on that device and excludes queries and coordinates. Uncheck it and apply to forget. No fee requires an explicit free report.
+- Map numbers correspond to the accessible selection list. Open the selected card for the full inventory, corrections and Ratings & reviews.
+- The public rating is the existing average and count. The signed-in editor uses the existing personal rating and observation RPCs. Written reviews, votes, summaries and star distributions need a reviewed data contract and moderation safeguards. See PUBLIC_REVIEWS_FEASIBILITY.md. No hosted schema changes or routing provider added.
+- Run the [device checklist](MOBILE_QA.md) before accepting the native layout. Keep the branch unmerged pending owner review.
+
 Last updated: 2026-12-10 (local beta candidate COMPLETE and accepted locally by Work: M1-M4, SDK 58, OS-UX-DETAIL-01 (`48a3d1e`); real-beta preparation packages also accepted locally: OS-BETA-READINESS-01 audit (`070d1f7`), OS-BETA-FOUNDATION-01 (`4eb221b`), OS-BETA-AUTH-01 (`8111367`), OS-BETA-MAP-LAYERS-01 (`a638726`). OS-BETA-LEGAL-PREP-01 is in review with corrections applied. Local development/QA only, not a device, hosted or production claim.)
 Authority and single decision register: GOVERNANCE.md; latest CHATGPT REVIEW supplies the bounded current assignment. Older completed/historical entries below preserve provenance and do not reopen superseded owner gates.
+Handoff (2026-12-13): development transitions from Claude to Codex (trial). Entry point: CODEX_HANDOFF.md. Canonical `claude-local` = f5ef889; BR-12B (Home/List/Map) is on delivery/br12b-home-map awaiting review, not merged. Claude's hourly routine is stopped.
+BR-12B review update (2026-12-13) — Codex continued Claude's handoff in PR #20. See the Codex entry in HANDOFF.md for the current source, evidence and local results. Independent review, full CI and physical acceptance remain separate gates.
 Current milestone: LOCAL BETA CANDIDATE complete plus the accepted real-beta preparation packages (audit `070d1f7`; foundation `4eb221b`: configuration guard, feedback gate, restricted read-only probe; auth resilience `8111367`, delivery `f8f26cc`; optional Street/Satellite layers `a638726`, delivery `786dbc5`; all local/synthetic, none a hosted, device or provider result) plus the accepted compact detail refinement OS-UX-DETAIL-01 (corrected delivery `67c0ad01b79e04a0f41e0f8bb119b053f1c40276`, PR #7; Work acceptance `48a3d1e`; local development/QA only). Accepted M4 product source `dca2624a567144a6f0bffff646508dc66d44b742` (PR #5; Work disposition `bc4b4fe`); earlier accepted deliveries: M1 maps/navigation, M2 `816e753` (PR #3), M3 `fc7781e` (PR #4), SDK 58 `de63999`. Exact SHAs, CI runs and results are in HANDOFF.md and TESTING.md. App Feedback F1-F3 and rewards P1-P4 remain accepted locally.
 Active blocker: none for local work. Remaining gates are OWNER/DEVICE/PROVIDER gates (listed in MOBILE_QA.md section 13.4): physical iPhone/Android and Expo Go launch of this build, VoiceOver/TalkBack, native large text and keyboard overlap, real Google (and Apple) sign-in and hosted provider configuration, a real tile provider, live admin MFA, and the production/privacy/moderation/fraud/reward/retention policy gates. Standing constraint: disposable PG16 only, no hosted DB, migration promotion, activation or GitHub issue creation. Status: ACTIVE_BOUNDED_LOCAL_PREPARATION (Work releases one bounded real-beta preparation package at a time; every owner, device, provider and hosted gate above is still OPEN, and the ten-person independent phone beta is NOT met).
 Next authorized action (newest, 2026-12-12): BR-12A (profile map, complete amenity inventory, native safe-area, correction definitions) is DELIVERED on branch delivery/br12a-profile-amenities (source 512afcb), NEEDS_CHATGPT_REVIEW; owner phone re-check pending; BR-12B waits for Work's disposition.

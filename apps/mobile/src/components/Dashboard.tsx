@@ -10,8 +10,10 @@ import { useFocusStyle } from './focus';
  * One row: a labeled search over the restrooms already loaded (local only; it never looks anything up) and the Filters
  * button. The input's accessible name is "Search these restrooms"; the placeholder says what it searches.
  */
-export function SearchBar({ value, onChange, activeFilters, onOpenFilters, buttonRef }: {
-  value: string; onChange: (next: string) => void; activeFilters: number; onOpenFilters: () => void;
+export function SearchBar({ value, onChange, activeFilters = 0, onOpenFilters, buttonRef, showFilters = true }: {
+  value: string; onChange: (next: string) => void; activeFilters?: number; onOpenFilters?: () => void;
+  /** BR-12B: Home keeps Filters in its top row, so the floating search is the field alone. */
+  showFilters?: boolean;
   /** The Filters button, so focus can return to it when the filter sheet closes (native screen readers). */
   buttonRef?: Ref<HostInstance>;
 }) {
@@ -40,19 +42,21 @@ export function SearchBar({ value, onChange, activeFilters, onOpenFilters, butto
           </Pressable>
         ) : null}
       </View>
+      {showFilters ? (
       <Pressable
         ref={buttonRef}
         accessibilityRole="button"
         aria-haspopup="dialog"
         accessibilityLabel={activeFilters ? `Show filters, ${activeFilters} active` : 'Show filters'}
         accessibilityHint="Opens the filter choices."
-        onPress={onOpenFilters}
+        onPress={() => onOpenFilters?.()}
         {...btnFocus.handlers}
         style={({ pressed }) => [styles.filterBtn, activeFilters > 0 && styles.filterBtnOn, pressed && styles.dim, btnFocus.style]}
       >
         <Icon name="filter" size={20} color={activeFilters > 0 ? colors.onPrimaryStrong : tiles.teal.fg} inner={activeFilters > 0 ? colors.primaryStrong : colors.surface} />
         <Text style={[styles.filterText, activeFilters > 0 && styles.filterTextOn]}>{activeFilters ? `Filters (${activeFilters})` : 'Filters'}</Text>
       </Pressable>
+      ) : null}
     </View>
   );
 }
